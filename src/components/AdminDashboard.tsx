@@ -1,0 +1,824 @@
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowUpLeft,
+  BarChart3,
+  CheckCircle2,
+  Download,
+  FileAudio,
+  LayoutDashboard,
+  LogOut,
+  MessageCircle,
+  Plus,
+  Settings2,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
+import type { AdminSession } from "@/lib/admin-auth.server";
+import { adminLogin, adminLogout, adminSession } from "@/lib/admin-auth.functions";
+import {
+  adminAddReview,
+  adminAddTrack,
+  adminDeleteOrder,
+  adminDeleteReview,
+  adminDeleteTrack,
+  adminListOrders,
+  adminUpdateOrder,
+} from "@/lib/admin.functions";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import type { PublicTrack } from "@/lib/studio.server";
+
+type Track = PublicTrack;
+type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
+type Tab = "overview" | "tracks" | "orders" | "reviews";
+
+const STATUS: Record<string, string> = {
+  new: "جديد",
+  in_progress: "قيد التنفيذ",
+  delivered: "تم التسليم",
+  cancelled: "ملغي",
+};
+
+const orderCodeOf = (details: string) =>
+  details.match(/رقم الطلب:\s*(LAYL-[A-Z0-9-]+)/)?.[1] ?? "—";
+
+const waNum = (phone: string) => {
+  const digits = phone.replace(/\D/g, "");
+  return digits.startsWith("0") ? "966" + digits.slice(1) : digits;
+};
+
+const exportCsv = (rows: OrderRow[]) => {
+  const q = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  const head = [
+    "رقم الطلب",
+    "التاريخ",
+    "الاسم",
+    "الجوال",
+    "النوع",
+    "النسخة",
+    "الإضافات",
+    "المرجع",
+    "تاريخ المناسبة",
+    "التفاصيل",
+    "الحالة",
+  ];
+  const body = rows.map((order) =>
+    [
+      orderCodeOf(order.details),
+      order.created_at.slice(0, 10),
+      order.name,
+      order.phone,
+      order.work_type,
+      order.version,
+      order.addons.join("، "),
+      order.reference,
+      order.event_date ?? "",
+      order.details,
+      STATUS[order.status] ?? order.status,
+    ]
+      .map(q)
+      .join(","),
+  );
+  const url = URL.createObjectURL(
+    new Blob(["\ufeff" + [head.map(q).join(","), ...body].join("\n")], {
+      type: "text/csv;charset=utf-8",
+    }),
+  );
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "studio-layl-orders.csv";
+  anchor.click();
+  URL.revokeObjectURL(url);
+};
+
+export default function AdminDashboard() {
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    adminSession()
+      .then(setSession)
+      .catch(() => setSession(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return <AdminLoading />;
+  }
+  if (!session) {
+    return (
+      <AdminShell>
+        <AdminLogin onSuccess={setSession} />
+      </AdminShell>
+    );
+  }
+  if (session.role !== "admin") {
+    return (
+      <AdminShell>
+        <div className="admin-access-denied">
+          <ShieldCheck size={34} />
+          <h1>لا تملك صلاحية الإدارة</h1>
+          <p>هذه المساحة متاحة فقط للمستخدم صاحب دور admin.</p>
+          <button
+            className="admin-primary"
+            onClick={() => void adminLogout().then(() => setSession(null))}
+          >
+            <LogOut size={16} /> تسجيل الخروج
+          </button>
+        </div>
+      </AdminShell>
+    );
+  }
+  return (
+    <AdminWorkspace
+      session={session}
+      onLogout={() => void adminLogout().then(() => setSession(null))}
+    />
+  );
+}
+
+function AdminLoading() {
+  return (
+    <div className="admin-loading">
+      <img src="/logo.webp" alt="استوديو ليل" />
+      <span>جارٍ تجهيز مساحة الإدارة</span>
+    </div>
+  );
+}
+
+function AdminShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="admin-portal">
+      <header className="admin-mobile-head">
+        <a href="/" className="admin-brand">
+          <img src="/logo.webp" alt="استوديو ليل" />
+          <span>
+            STUDIO LAYL <small>ADMIN</small>
+          </span>
+        </a>
+        <a href="/" className="admin-back-link">
+          العودة للموقع <ArrowUpLeft size={15} />
+        </a>
+      </header>
+      <aside className="admin-sidebar">
+        <a href="/" className="admin-brand">
+          <img src="/logo.webp" alt="استوديو ليل" />
+          <span>
+            STUDIO LAYL <small>ADMIN CONSOLE</small>
+          </span>
+        </a>
+        <div className="admin-sidebar-rule" />
+        <div className="admin-side-caption">مساحة العمل</div>
+        <div className="admin-side-static">
+          <LayoutDashboard size={16} /> لوحة الإدارة
+        </div>
+        <div className="admin-sidebar-bottom">
+          <a href="/" className="admin-back-link">
+            <ArrowUpLeft size={15} /> العودة للموقع
+          </a>
+          <span className="admin-secure-note">
+            <ShieldCheck size={14} /> اتصال محمي
+          </span>
+        </div>
+      </aside>
+      <main className="admin-auth-main">{children}</main>
+    </div>
+  );
+}
+
+function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      onSuccess(await adminLogin({ data: { username, password } }));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "";
+      setMessage(
+        reason === "ADMIN_CONFIGURATION_MISSING"
+          ? "إعدادات الخادم ناقصة."
+          : reason === "ADMIN_DATABASE_UNAVAILABLE"
+            ? "تعذر الاتصال بقاعدة البيانات."
+            : "اسم المستخدم أو كلمة المرور غير صحيحة.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="admin-login-card">
+      <div className="admin-login-mark">
+        <ShieldCheck size={22} />
+      </div>
+      <div className="admin-kicker">مساحة خاصة · STUDIO LAYL</div>
+      <h1>مرحبًا بك في لوحة الإدارة</h1>
+      <p>أدر مكتبة الاستوديو والطلبات وآراء العملاء من مساحة واحدة هادئة وواضحة.</p>
+      <div className="admin-login-form">
+        <label>
+          اسم المستخدم
+          <input
+            dir="ltr"
+            autoComplete="username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+        </label>
+        <label>
+          كلمة المرور
+          <input
+            type="password"
+            dir="ltr"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void submit();
+            }}
+          />
+        </label>
+      </div>
+      <button
+        className="admin-primary admin-login-submit"
+        disabled={busy || username.length < 3 || password.length < 8}
+        onClick={() => void submit()}
+      >
+        {busy ? "جارٍ التحقق..." : "دخول آمن"} <ArrowUpLeft size={17} />
+      </button>
+      {message && (
+        <div className="admin-inline-error" role="alert">
+          {message}
+        </div>
+      )}
+      <small className="admin-login-foot">
+        <ShieldCheck size={13} /> بيانات الدخول مشفرة ومحمية
+      </small>
+    </div>
+  );
+}
+
+function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout: () => void }) {
+  const [tab, setTab] = useState<Tab>("overview");
+  const { data: tracks = [], isLoading: tracksLoading } = useQuery({
+    queryKey: ["tracks"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tracks")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as Track[];
+    },
+  });
+  const { data: orders = [] } = useQuery({
+    queryKey: ["orders"],
+    queryFn: () => adminListOrders(),
+  });
+  const { data: reviews = [] } = useQuery({
+    queryKey: ["testimonials"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("testimonials")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
+    { id: "overview", label: "نظرة عامة", icon: LayoutDashboard },
+    { id: "tracks", label: "الأعمال الصوتية", icon: FileAudio, count: tracks.length },
+    { id: "orders", label: "الطلبات", icon: MessageCircle, count: orders.length },
+    { id: "reviews", label: "آراء العملاء", icon: Users, count: reviews.length },
+  ];
+  const totalPlays = tracks.reduce((total, track) => total + track.plays, 0);
+  const newestOrder = orders[0];
+  return (
+    <div className="admin-workspace">
+      <aside className="admin-workspace-nav">
+        <div className="admin-workspace-nav-top">
+          <div className="admin-side-caption">التنقل</div>
+          {tabs.map(({ id, label, icon: Icon, count }) => (
+            <button
+              key={id}
+              className={tab === id ? "admin-nav-item active" : "admin-nav-item"}
+              onClick={() => setTab(id)}
+            >
+              <Icon size={17} />
+              <span>{label}</span>
+              {count !== undefined && <b>{count}</b>}
+            </button>
+          ))}
+        </div>
+        <div className="admin-workspace-user">
+          <div className="admin-avatar">{session.username.slice(0, 1).toUpperCase()}</div>
+          <div>
+            <strong>{session.username}</strong>
+            <small>مدير النظام</small>
+          </div>
+          <button onClick={onLogout} aria-label="تسجيل الخروج">
+            <LogOut size={15} />
+          </button>
+        </div>
+      </aside>
+      <section className="admin-content">
+        <header className="admin-topbar">
+          <div>
+            <span className="admin-kicker">STUDIO LAYL / ADMIN</span>
+            <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
+          </div>
+          <div className="admin-topbar-actions">
+            <span className="admin-live">
+              <i /> النظام متصل
+            </span>
+            <a href="/" aria-label="فتح الموقع">
+              <ArrowUpLeft size={17} />
+            </a>
+          </div>
+        </header>
+        <div className="admin-content-inner">
+          {tab === "overview" && (
+            <Overview
+              tracks={tracks}
+              orders={orders}
+              reviews={reviews}
+              totalPlays={totalPlays}
+              newestOrder={newestOrder}
+              onOpen={setTab}
+            />
+          )}
+          {tab === "tracks" && <TracksAdmin tracks={tracks} loading={tracksLoading} />}
+          {tab === "orders" && <OrdersBoard orders={orders} />}
+          {tab === "reviews" && <ReviewsAdmin reviews={reviews} />}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Overview({
+  tracks,
+  orders,
+  reviews,
+  totalPlays,
+  newestOrder,
+  onOpen,
+}: {
+  tracks: Track[];
+  orders: OrderRow[];
+  reviews: { id: string; name: string; body: string; city: string | null }[];
+  totalPlays: number;
+  newestOrder?: OrderRow;
+  onOpen: (tab: Tab) => void;
+}) {
+  const topTrack = [...tracks].sort((a, b) => b.plays - a.plays)[0];
+  return (
+    <>
+      <div className="admin-welcome">
+        <div>
+          <span className="admin-kicker">مساء الخير، مدير الاستوديو</span>
+          <h2>كل تفاصيل ليلك، في مكان واحد.</h2>
+          <p>تابع ما يُعرض، ما يُطلب، وما يقوله العملاء عن أعمالكم.</p>
+        </div>
+        <div className="admin-date">
+          {new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date())}
+        </div>
+      </div>
+      <div className="admin-stat-grid">
+        <StatCard
+          icon={FileAudio}
+          label="الأعمال في المكتبة"
+          value={tracks.length.toString()}
+          note="عمل منشور"
+        />
+        <StatCard
+          icon={BarChart3}
+          label="إجمالي التشغيل"
+          value={totalPlays.toLocaleString("ar-SA")}
+          note={topTrack ? `الأكثر: ${topTrack.title}` : "لا توجد بيانات بعد"}
+        />
+        <StatCard
+          icon={MessageCircle}
+          label="الطلبات الواردة"
+          value={orders.length.toString()}
+          note={
+            orders.filter((order) => order.status === "new").length
+              ? `${orders.filter((order) => order.status === "new").length} جديد`
+              : "كل الطلبات محدثة"
+          }
+        />
+        <StatCard
+          icon={Users}
+          label="آراء العملاء"
+          value={reviews.length.toString()}
+          note="رأي محفوظ"
+        />
+      </div>
+      <div className="admin-overview-grid">
+        <section className="admin-panel-card admin-focus-card">
+          <div className="admin-card-heading">
+            <div>
+              <span className="admin-kicker">أحدث حركة</span>
+              <h3>آخر طلب وصل</h3>
+            </div>
+            <button onClick={() => onOpen("orders")}>
+              عرض الكل <ArrowUpLeft size={14} />
+            </button>
+          </div>
+          {newestOrder ? (
+            <div className="admin-latest-order">
+              <div className="admin-order-avatar">{newestOrder.name.slice(0, 1)}</div>
+              <div>
+                <strong>{newestOrder.name}</strong>
+                <span>
+                  {newestOrder.work_type} · {orderCodeOf(newestOrder.details)}
+                </span>
+              </div>
+              <em>{STATUS[newestOrder.status] ?? newestOrder.status}</em>
+            </div>
+          ) : (
+            <div className="admin-empty">لا توجد طلبات بعد.</div>
+          )}
+        </section>
+        <section className="admin-panel-card">
+          <div className="admin-card-heading">
+            <div>
+              <span className="admin-kicker">مختارات المكتبة</span>
+              <h3>الأعمال الأكثر استماعًا</h3>
+            </div>
+            <button onClick={() => onOpen("tracks")}>
+              إدارة الأعمال <ArrowUpLeft size={14} />
+            </button>
+          </div>
+          <div className="admin-top-tracks">
+            {[...tracks]
+              .sort((a, b) => b.plays - a.plays)
+              .slice(0, 3)
+              .map((track, index) => (
+                <div key={track.id}>
+                  <b>0{index + 1}</b>
+                  <span>
+                    {track.title}
+                    <small>{track.category}</small>
+                  </span>
+                  <strong>{track.plays.toLocaleString("ar-SA")}</strong>
+                </div>
+              ))}
+            {!tracks.length && <div className="admin-empty">أضف أول عمل صوتي ليظهر هنا.</div>}
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  note,
+}: {
+  icon: typeof FileAudio;
+  label: string;
+  value: string;
+  note: string;
+}) {
+  return (
+    <div className="admin-stat-card">
+      <div className="admin-stat-icon">
+        <Icon size={18} />
+      </div>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{note}</small>
+    </div>
+  );
+}
+
+function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean }) {
+  const qc = useQueryClient();
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("زفات");
+  const [description, setDescription] = useState("");
+  const [artist, setArtist] = useState("استوديو ليل الأمسيات");
+  const [yt, setYt] = useState("");
+  const [lyrics, setLyrics] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const add = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      await adminAddTrack({
+        data: {
+          title: title.trim(),
+          category,
+          description: description.trim(),
+          artist: artist.trim() || "استوديو ليل الأمسيات",
+          youtubeUrl: yt.trim(),
+          lyrics: lyrics.trim(),
+        },
+      });
+      setTitle("");
+      setDescription("");
+      setYt("");
+      setLyrics("");
+      setMessage("تمت إضافة العمل إلى المكتبة.");
+      await qc.invalidateQueries({ queryKey: ["tracks"] });
+    } catch {
+      setMessage("تعذر حفظ العمل الآن.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="admin-section-stack">
+      <div className="admin-panel-card admin-form-card">
+        <div className="admin-card-heading">
+          <div>
+            <span className="admin-kicker">إضافة إلى المكتبة</span>
+            <h3>عمل صوتي جديد</h3>
+          </div>
+          <FileAudio size={20} />
+        </div>
+        <div className="admin-form-grid">
+          <label className="wide">
+            عنوان العمل
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="اسم العمل"
+            />
+          </label>
+          <label>
+            التصنيف
+            <select value={category} onChange={(event) => setCategory(event.target.value)}>
+              <option>زفات</option>
+              <option>شيلات</option>
+              <option>مخصص</option>
+            </select>
+          </label>
+          <label>
+            الفنان / المؤدي
+            <input value={artist} onChange={(event) => setArtist(event.target.value)} />
+          </label>
+          <label className="wide">
+            وصف العمل
+            <input
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="وصف قصير للعمل"
+            />
+          </label>
+          <label className="wide">
+            رابط يوتيوب
+            <input
+              dir="ltr"
+              value={yt}
+              onChange={(event) => setYt(event.target.value)}
+              placeholder="https://www.youtube.com/watch?v=..."
+            />
+          </label>
+          <label className="wide">
+            كلمات العمل <small>(اختياري)</small>
+            <textarea value={lyrics} onChange={(event) => setLyrics(event.target.value)} />
+          </label>
+        </div>
+        <div className="admin-form-actions">
+          <button
+            className="admin-primary"
+            disabled={!title.trim() || busy}
+            onClick={() => void add()}
+          >
+            <Plus size={16} /> {busy ? "جارٍ الحفظ..." : "إضافة العمل"}
+          </button>
+          {message && (
+            <span className="admin-success">
+              <CheckCircle2 size={15} /> {message}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="admin-panel-card">
+        <div className="admin-card-heading">
+          <div>
+            <span className="admin-kicker">المحتوى المنشور</span>
+            <h3>
+              مكتبة الأعمال <small>({tracks.length})</small>
+            </h3>
+          </div>
+        </div>
+        {loading ? (
+          <div className="admin-empty">جارٍ تحميل المكتبة...</div>
+        ) : (
+          <div className="admin-table">
+            {tracks.map((track) => (
+              <div className="admin-table-row" key={track.id}>
+                <div className="admin-track-index">
+                  <FileAudio size={15} />
+                </div>
+                <div className="admin-table-main">
+                  <strong>{track.title}</strong>
+                  <span>
+                    {track.artist} · {track.category}
+                  </span>
+                </div>
+                <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
+                <button
+                  className="admin-icon-danger"
+                  onClick={async () => {
+                    await adminDeleteTrack({ data: { id: track.id } });
+                    await qc.invalidateQueries({ queryKey: ["tracks"] });
+                  }}
+                  aria-label="حذف العمل"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            ))}
+            {!tracks.length && <div className="admin-empty">لا توجد أعمال منشورة بعد.</div>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
+  const qc = useQueryClient();
+  const { data: orders = initialOrders } = useQuery({
+    queryKey: ["orders"],
+    queryFn: () => adminListOrders(),
+    initialData: initialOrders,
+  });
+  return (
+    <div className="admin-section-stack">
+      <div className="admin-section-toolbar">
+        <div>
+          <span className="admin-kicker">رسائل العملاء</span>
+          <h2>
+            الطلبات الواردة <small>({orders.length})</small>
+          </h2>
+        </div>
+        <button className="admin-secondary" onClick={() => exportCsv(orders)}>
+          <Download size={15} /> تصدير CSV
+        </button>
+      </div>
+      <div className="admin-panel-card">
+        <div className="admin-table admin-orders-table">
+          {orders.map((order) => (
+            <div className="admin-table-row admin-order-row" key={order.id}>
+              <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
+              <div className="admin-table-main">
+                <strong>
+                  {order.name} <small>{order.work_type}</small>
+                </strong>
+                <span>
+                  <bdi dir="ltr">{orderCodeOf(order.details)}</bdi> ·{" "}
+                  {order.event_date || "التاريخ غير محدد"}
+                </span>
+                {order.phone && (
+                  <a
+                    href={`https://wa.me/${waNum(order.phone)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle size={13} /> {order.phone}
+                  </a>
+                )}
+              </div>
+              <select
+                value={order.status}
+                aria-label="حالة الطلب"
+                onChange={async (event) => {
+                  await adminUpdateOrder({ data: { id: order.id, status: event.target.value } });
+                  await qc.invalidateQueries({ queryKey: ["orders"] });
+                }}
+              >
+                {Object.entries(STATUS).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="admin-icon-danger"
+                onClick={async () => {
+                  await adminDeleteOrder({ data: { id: order.id } });
+                  await qc.invalidateQueries({ queryKey: ["orders"] });
+                }}
+                aria-label="حذف الطلب"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+          {!orders.length && <div className="admin-empty">لا توجد طلبات بعد.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ReviewsAdmin({
+  reviews: initialReviews,
+}: {
+  reviews: { id: string; name: string; body: string; city: string | null }[];
+}) {
+  const qc = useQueryClient();
+  const { data: reviews = initialReviews } = useQuery({
+    queryKey: ["testimonials"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("testimonials")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    initialData: initialReviews,
+  });
+  const [name, setName] = useState("");
+  const [city, setCity] = useState("");
+  const [body, setBody] = useState("");
+  return (
+    <div className="admin-section-stack">
+      <div className="admin-panel-card admin-form-card">
+        <div className="admin-card-heading">
+          <div>
+            <span className="admin-kicker">صوت العملاء</span>
+            <h3>إضافة رأي جديد</h3>
+          </div>
+          <Users size={20} />
+        </div>
+        <div className="admin-form-grid">
+          <label>
+            الاسم
+            <input value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <label>
+            المدينة
+            <input value={city} onChange={(event) => setCity(event.target.value)} />
+          </label>
+          <label className="wide">
+            نص الرأي <small>(من عميل حقيقي فقط)</small>
+            <textarea value={body} onChange={(event) => setBody(event.target.value)} />
+          </label>
+        </div>
+        <button
+          className="admin-primary"
+          disabled={!name.trim() || !body.trim()}
+          onClick={async () => {
+            await adminAddReview({
+              data: { name: name.trim(), city: city.trim(), body: body.trim() },
+            });
+            setName("");
+            setCity("");
+            setBody("");
+            await qc.invalidateQueries({ queryKey: ["testimonials"] });
+          }}
+        >
+          <Plus size={16} /> إضافة الرأي
+        </button>
+      </div>
+      <div className="admin-panel-card">
+        <div className="admin-card-heading">
+          <div>
+            <span className="admin-kicker">المنشور حاليًا</span>
+            <h3>
+              آراء العملاء <small>({reviews.length})</small>
+            </h3>
+          </div>
+        </div>
+        <div className="admin-reviews-list">
+          {reviews.map((review) => (
+            <div className="admin-review-row" key={review.id}>
+              <div className="admin-review-mark">“</div>
+              <div>
+                <p>{review.body}</p>
+                <strong>{review.name}</strong>
+                <span>{review.city || "عميل استوديو ليل"}</span>
+              </div>
+              <button
+                className="admin-icon-danger"
+                onClick={async () => {
+                  await adminDeleteReview({ data: { id: review.id } });
+                  await qc.invalidateQueries({ queryKey: ["testimonials"] });
+                }}
+                aria-label="حذف الرأي"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+          {!reviews.length && <div className="admin-empty">لا توجد آراء منشورة بعد.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
