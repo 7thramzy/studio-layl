@@ -94,3 +94,12 @@ export const submitOrder = createServerFn({ method: "POST" })
     }
     return { orderNumber: order.order_number };
   });
+
+export const incrementTrackPlay = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ trackId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.rpc("increment_plays", { track_id: data.trackId });
+    if (error) throw new Error("تعذر تحديث إحصائية التشغيل");
+    return { ok: true };
+  });
