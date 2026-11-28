@@ -892,7 +892,7 @@ function ReviewsAdmin({
       <div className="admin-panel-card">
         <div className="admin-card-heading">
           <div>
-            <span className="admin-kicker">المنشور حاليًا</span>
+            <span className="admin-kicker">مراجعة ونشر الآراء</span>
             <h3>
               آراء العملاء <small>({reviews.length})</small>
             </h3>
@@ -907,6 +907,18 @@ function ReviewsAdmin({
                 <strong>{review.name}</strong>
                 <span>{review.city || "عميل استوديو ليال"} · {review.status === "approved" ? "منشور" : review.status === "rejected" ? "مرفوض" : "بانتظار الموافقة"}</span>
               </div>
+              {!readOnly && review.status !== "rejected" && (
+                <button
+                  className="admin-secondary"
+                  onClick={async () => {
+                    await adminUpdateReviewStatus({ data: { id: review.id, status: "rejected" } });
+                    await qc.invalidateQueries({ queryKey: ["testimonials"] });
+                  }}
+                  aria-label="رفض نشر الرأي"
+                >
+                  رفض النشر
+                </button>
+              )}
               {!readOnly && review.status !== "approved" && <button
                 className="admin-primary"
                 onClick={async () => {
