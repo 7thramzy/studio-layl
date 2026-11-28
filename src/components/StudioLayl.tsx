@@ -64,56 +64,7 @@ const contactIcon = (href: string) => {
   if (href.includes("tiktok")) return <Music2 size={17} />;
   return <MessageCircle size={17} />;
 };
-// Synthesized preview used until a real audio file is uploaded for a work.
-let ac: AudioContext | undefined,
-  tmr = 0,
-  stp = 0;
-const tone = (f: number, d: number, ty: OscillatorType, v: number) => {
-  const a = ac!,
-    t = a.currentTime + 0.02,
-    o = a.createOscillator(),
-    g = a.createGain();
-  o.type = ty;
-  o.frequency.value = f;
-  g.gain.setValueAtTime(v, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g).connect(a.destination);
-  o.start(t);
-  o.stop(t + d);
-};
-const stopSynth = () => window.clearInterval(tmr);
-const startSynth = (m: string) => {
-  stopSynth();
-  const AC =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  ac = ac || new AC();
-  void ac.resume();
-  stp = 0;
-  const N = [220, 261.6, 329.6, 392, 329.6, 261.6, 293.7, 246.9];
-  const b = () => {
-    const k = stp++ % 16;
-    if (m === "fx") {
-      if (k % 8 === 0) tone((N[(k / 2) | 0] ?? 220) * 2, 1.4, "sine", 0.07);
-      return;
-    }
-    if (k % 4 === 0) tone(70, 0.25, "sine", 0.35);
-    if (k % 8 === 4 || k === 14) tone(1800, 0.07, "square", 0.05);
-    if (m === "pure" && k % 8 === 0) tone(220, 0.6, "sine", 0.05);
-    if (m === "full") {
-      if (k % 2 === 0) tone(N[(k / 2) | 0] ?? 220, 0.35, "triangle", 0.08);
-      if (k % 8 === 0) tone(110, 0.9, "sawtooth", 0.04);
-    }
-  };
-  b();
-  tmr = window.setInterval(b, 200);
-};
 const WHATSAPP_NUMBER = "966505174857";
-const makeOrderCode = () => {
-  const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `LAYL-${date}-${suffix}`;
-};
 const moodOf = (t: Track) => {
   const text = `${t.title} ${t.description} ${t.category}`;
   if (/ترحيب|عرضة|فخر|حماس|شيلة/i.test(text)) return "حماسي";
@@ -287,7 +238,6 @@ export default function App() {
     }
   };
   const stop = () => {
-    stopSynth();
     window.clearInterval(tk.current);
     audio.current?.pause();
     setPlaying(null);
@@ -297,7 +247,13 @@ export default function App() {
     setDock(t.id);
     setTime(0);
     setDur(0);
-    void supabase.rpc("increment_plays", { track_id: t.id }).then(() => undefined);
+    if (!t.audioUrl || !audio.current) {
+      notify("المعاينة الصوتية غير متاحة لهذا العمل حاليًا.");
+      return;
+    }
+    void supabase.rpc("increment_plays", { track_id: t.id }).then(({ error }) => {
+      if (error) console.warn("[Studio] Could not record play count", error);
+    });
     if (t.audioUrl && audio.current) {
       void loadWaveform(t);
       audio.current.src = t.audioUrl;
@@ -307,11 +263,6 @@ export default function App() {
         .play()
         .then(() => setPlaying(t.id))
         .catch(() => notify("تعذر تشغيل الملف؛ تحقق من المسار."));
-    } else {
-      startSynth(m);
-      setDur(30);
-      tk.current = window.setInterval(() => setTime((x) => Math.min(30, x + 0.25)), 250);
-      setPlaying(t.id);
     }
   };
   const loadWaveform = async (t: Track) => {
@@ -988,12 +939,12 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
       work_type: type,
       occasion,
       event_date: date || null,
-      details: savedDetails,
+      details,
       version: ver,
       addons: adds,
       reference: preset,
       phone: phone.trim(),
-    });
+    }).select("order_number").single();
     if (saveError) {
       setSaving(false);
       setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
