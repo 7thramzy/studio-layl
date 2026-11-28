@@ -84,6 +84,14 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin();
+    const { data: files, error: listError } = await db.storage.from("track-audio").list(data.id);
+    if (listError) throw new Error("تعذر فحص ملفات العمل");
+    if (files?.length) {
+      const { error: removeError } = await db.storage
+        .from("track-audio")
+        .remove(files.map((file) => `${data.id}/${file.name}`));
+      if (removeError) throw new Error("تعذر حذف الملف الصوتي");
+    }
     const { error } = await db.from("tracks").delete().eq("id", data.id);
     if (error) throw new Error("تعذر حذف العمل");
     return { ok: true };
