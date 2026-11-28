@@ -17,6 +17,8 @@ const trackInput = z.object({
   artist: z.string().trim().max(120),
   youtubeUrl: z.string().trim().max(500),
   lyrics: z.string().trim().max(5000),
+  featured: z.boolean().default(false),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
 });
 
 export const adminAddTrack = createServerFn({ method: "POST" })
@@ -32,11 +34,34 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         artist: data.artist || "استوديو ليال",
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
+        featured: data.featured,
+        sort_order: data.sortOrder,
       })
       .select("id")
       .single();
     if (error) throw new Error("تعذر إضافة العمل");
     return track;
+  });
+
+export const adminUpdateTrack = createServerFn({ method: "POST" })
+  .inputValidator(trackInput.extend({ id: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const { error } = await db
+      .from("tracks")
+      .update({
+        title: data.title,
+        category: data.category,
+        description: data.description,
+        artist: data.artist || "استوديو ليال",
+        youtube_url: data.youtubeUrl || null,
+        lyrics: data.lyrics,
+        featured: data.featured,
+        sort_order: data.sortOrder,
+      })
+      .eq("id", data.id);
+    if (error) throw new Error("تعذر تحديث بيانات العمل");
+    return { ok: true };
   });
 
 export const adminCreateTrackUpload = createServerFn({ method: "POST" })
@@ -71,6 +96,11 @@ export const adminAttachTrackAudio = createServerFn({ method: "POST" })
     const db = await requireAdmin(["admin", "editor"]);
     if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes(".."))
       throw new Error("Invalid audio path");
+    const { data: previous } = await db
+      .from("tracks")
+      .select("audio_path")
+      .eq("id", data.trackId)
+      .maybeSingle();
     const { data: track, error } = await db
       .from("tracks")
       .update({ audio_path: data.path })
@@ -78,6 +108,10 @@ export const adminAttachTrackAudio = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error || !track) throw new Error("تعذر ربط الملف بالعمل");
+    if (previous?.audio_path && previous.audio_path !== data.path) {
+      const { error: removeError } = await db.storage.from("track-audio").remove([previous.audio_path]);
+      if (removeError) console.warn("[Admin] Old audio cleanup failed", removeError);
+    }
     return { ok: true };
   });
 
