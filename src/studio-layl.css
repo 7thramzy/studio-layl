@@ -2613,3 +2613,30 @@ button:disabled, select:disabled {
   .admin-order-toolbar-actions { width: 100%; }
   .admin-order-search { flex: 1; width: 100%; min-width: 0; }
 }
+
+.admin-order-notes {
+  display: grid;
+  gap: 6px;
+  margin-top: 7px;
+}
+.admin-order-notes textarea {
+  width: min(420px, 100%);
+  min-height: 52px;
+  border: 1px solid rgba(33,31,25,.12);
+  border-radius: 7px;
+  background: #fffdfa;
+  color: #494337;
+  padding: 8px 10px;
+  font: 400 10px/1.7 Alexandria, sans-serif;
+  resize: vertical;
+}
+.admin-note-save {
+  justify-self: start;
+  border: 0;
+  border-radius: 7px;
+  background: rgba(183,150,55,.12);
+  color: #98751e;
+  padding: 7px 11px;
+  cursor: pointer;
+  font: 500 9px Alexandria, sans-serif;
+}
