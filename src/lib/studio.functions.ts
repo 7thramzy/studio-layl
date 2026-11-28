@@ -58,20 +58,33 @@ export const recommendTracks = createServerFn({ method: "POST" })
 
 const orderInput = z.object({
   name: z.string().trim().min(1).max(80),
-  workType: z.string().trim().min(1).max(80),
+  workType: z.enum(["زفة", "شيلة", "إهداء صوتي", "موسيقى خاصة"]),
   occasion: z.string().max(160).default(""),
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   details: z.string().max(1500).default(""),
   version: z.string().max(80).default(""),
   addons: z.array(z.string().max(100)).max(20).default([]),
   reference: z.string().max(200).default(""),
-  phone: z.string().max(30).default(""),
+  phone: z.string().max(30).regex(/^[+0-9()\-\s]*$/).default(""),
+  website: z.string().max(200).default(""),
 });
 
 export const submitOrder = createServerFn({ method: "POST" })
   .inputValidator(orderInput)
   .handler(async ({ data }) => {
+    if (data.website.trim()) throw new Error("تعذر إرسال الطلب");
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const { createHash } = await import("node:crypto");
+    const forwarded = getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim();
+    const clientIp = forwarded || getRequestHeader("x-real-ip")?.trim();
+    if (!clientIp) throw new Error("تعذر التحقق من مصدر الطلب. حاول مرة أخرى.");
+    const ipHash = createHash("sha256").update(clientIp).digest("hex");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: allowed, error: rateError } = await supabaseAdmin.rpc("consume_order_rate_limit", {
+      p_ip_hash: ipHash,
+      p_limit: 8,
+    });
+    if (rateError || !allowed) throw new Error("وصلت إلى الحد المؤقت للطلبات. حاول بعد قليل.");
     const { data: order, error } = await supabaseAdmin
       .from("orders")
       .insert({
