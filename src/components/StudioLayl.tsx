@@ -190,7 +190,7 @@ export default function App() {
       parallaxItems.forEach((item) => {
         const rect = item.getBoundingClientRect();
         const distance = midpoint - (rect.top + rect.height / 2);
-        const intensity = Number(item.dataset.parallax || 0.08);
+        const intensity = Number(item.dataset["parallax"] || 0.08);
         const offset = Math.max(-24, Math.min(24, distance * intensity));
         item.style.setProperty("--parallax-y", `${offset.toFixed(1)}px`);
       });
@@ -975,7 +975,7 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
           </label>
           <label>
             نوع العمل
-            <select value={type} onChange={(e) => setType(e.target.value)}>
+            <select value={type} onChange={(e) => setType(e.target.value as "زفة" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة")}>
               <option>زفة</option>
               <option>شيلة</option>
               <option>إهداء صوتي</option>
