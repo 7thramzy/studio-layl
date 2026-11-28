@@ -243,13 +243,14 @@ export default function App() {
   };
   const start = (t: Track) => {
     stop();
-    setDock(t.id);
     setTime(0);
     setDur(0);
     if (!t.audioUrl || !audio.current) {
+      setDock(null);
       notify("المعاينة الصوتية غير متاحة لهذا العمل حاليًا.");
       return;
     }
+    setDock(t.id);
     void supabase.rpc("increment_plays", { track_id: t.id }).then(({ error }) => {
       if (error) console.warn("[Studio] Could not record play count", error);
     });
@@ -946,7 +947,7 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
       setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
       return;
     }
-    const msg = `طلب جديد من موقع استوديو ليال\\nرقم الطلب: ${orderCode}\\nالاسم: ${name}\\nنوع العمل: ${type}\\nالمناسبة: ${occasion}\\nالتاريخ: ${date || "غير محدد"}\\nالجوال: ${phone || "غير محدد"}\\nالنسخة: ${ver}\\nالإضافات: ${adds.join("، ") || "لا يوجد"}\\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nنوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالجوال: ${phone || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     const whatsappWindow = window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     if (!whatsappWindow) window.location.assign(whatsappUrl);
