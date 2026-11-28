@@ -39,7 +39,8 @@ type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 type Tab = "overview" | "tracks" | "orders" | "reviews";
 
-const STATUS: Record<string, string> = {
+type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
+const STATUS: Record<OrderStatus, string> = {
   new: "جديد",
   contacted: "تم التواصل",
   in_progress: "قيد التنفيذ",
@@ -604,7 +605,7 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
           </label>
           <label>
             التصنيف
-            <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <select value={category} onChange={(event) => setCategory(event.target.value as "زفات" | "شيلات" | "مخصص")}>
               <option>زفات</option>
               <option>شيلات</option>
               <option>مخصص</option>
@@ -772,7 +773,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
                 value={order.status}
                 aria-label="حالة الطلب"
                 onChange={async (event) => {
-                  await adminUpdateOrder({ data: { id: order.id, status: event.target.value as keyof typeof STATUS } });
+                  await adminUpdateOrder({ data: { id: order.id, status: event.target.value as OrderStatus } });
                   await qc.invalidateQueries({ queryKey: ["orders"] });
                 }}
               >
