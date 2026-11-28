@@ -47,7 +47,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
   .inputValidator(trackInput.extend({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const { error } = await db
+    const { data: track, error } = await db
       .from("tracks")
       .update({
         title: data.title,
@@ -59,8 +59,10 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         featured: data.featured,
         sort_order: data.sortOrder,
       })
-      .eq("id", data.id);
-    if (error) throw new Error("تعذر تحديث بيانات العمل");
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
+    if (error || !track) throw new Error("تعذر تحديث بيانات العمل");
     return { ok: true };
   });
 
@@ -77,6 +79,8 @@ export const adminCreateTrackUpload = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
+    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id").eq("id", data.trackId).maybeSingle();
+    if (trackError || !existingTrack) throw new Error("العمل غير موجود");
     const path = `${data.trackId}/${crypto.randomUUID()}.${data.extension}`;
     const { data: signed, error } = await db.storage
       .from("track-audio")
