@@ -118,3 +118,20 @@ export const incrementTrackPlay = createServerFn({ method: "POST" })
     if (error) throw new Error("تعذر تحديث إحصائية التشغيل");
     return { ok: true };
   });
+
+export const refreshTrackAudio = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ trackId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: track, error: trackError } = await supabaseAdmin
+      .from("tracks")
+      .select("audio_path")
+      .eq("id", data.trackId)
+      .maybeSingle();
+    if (trackError || !track?.audio_path) throw new Error("AUDIO_NOT_AVAILABLE");
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("track-audio")
+      .createSignedUrl(track.audio_path, 60 * 60 * 6);
+    if (error || !signed?.signedUrl) throw new Error("AUDIO_NOT_AVAILABLE");
+    return { audioUrl: signed.signedUrl };
+  });
