@@ -146,7 +146,7 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
   const { data, error } = await db
     .from("orders")
     .select(
-      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone",
+      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes",
     )
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل الطلبات");
@@ -159,6 +159,15 @@ export const adminUpdateOrder = createServerFn({ method: "POST" })
     const db = await requireAdmin();
     const { error } = await db.from("orders").update({ status: data.status }).eq("id", data.id);
     if (error) throw new Error("تعذر تحديث الطلب");
+    return { ok: true };
+  });
+
+export const adminUpdateOrderNotes = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ id: z.string().uuid(), notes: z.string().trim().max(2000) }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin();
+    const { error } = await db.from("orders").update({ admin_notes: data.notes }).eq("id", data.id);
+    if (error) throw new Error("تعذر حفظ الملاحظة الداخلية");
     return { ok: true };
   });
 
