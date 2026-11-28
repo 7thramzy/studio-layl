@@ -129,9 +129,9 @@ export type Database = {
         Relationships: [];
       };
       testimonials: {
-        Row: { body: string; city: string; created_at: string; id: string; name: string };
-        Insert: { body: string; city?: string; created_at?: string; id?: string; name: string };
-        Update: { body?: string; city?: string; created_at?: string; id?: string; name?: string };
+        Row: { body: string; city: string; created_at: string; id: string; name: string; status: string };
+        Insert: { body: string; city?: string; created_at?: string; id?: string; name: string; status?: string };
+        Update: { body?: string; city?: string; created_at?: string; id?: string; name?: string; status?: string };
         Relationships: [];
       };
       user_roles: {
@@ -157,6 +157,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      consume_order_rate_limit: {
+        Args: { p_ip_hash: string; p_limit?: number };
+        Returns: boolean;
+      };
       increment_plays: {
         Args: { track_id: string };
         Returns: undefined;
