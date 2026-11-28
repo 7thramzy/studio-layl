@@ -271,8 +271,7 @@ export default function App() {
       const AC =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const context = ac || new AC();
-      ac = context;
+      const context = new AC();
       const buffer = await fetch(t.audioUrl)
         .then((response) => response.arrayBuffer())
         .then((data) => context.decodeAudioData(data));
