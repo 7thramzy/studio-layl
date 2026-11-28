@@ -79,7 +79,7 @@ const greeting = () => {
     ? "صباح يحمل لكم بداية جميلة"
     : h < 17
       ? "مساء يليق بتفاصيلكم"
-      : "ليلتكم أجمل مع استوديو ليل";
+      : "ليلتكم أجمل مع استوديو ليال";
 };
 const HERO_SLIDES = [
   {
@@ -238,11 +238,10 @@ export default function App() {
     }
   };
   const stop = () => {
-    window.clearInterval(tk.current);
     audio.current?.pause();
     setPlaying(null);
   };
-  const start = (t: Track, m: string) => {
+  const start = (t: Track) => {
     stop();
     setDock(t.id);
     setTime(0);
@@ -296,7 +295,7 @@ export default function App() {
   const pick = (t: Track) => {
     const m = t.versions.includes(mode) ? mode : t.versions[0] || "fx";
     setMode(m);
-    start(t, m);
+    start(t);
   };
   const play = (t: Track) => (playing === t.id ? stop() : pick(t));
   const step = (d: number) => {
@@ -343,12 +342,12 @@ export default function App() {
           <img
             className="brand-logo"
             src="/logo.webp"
-            alt="شعار ليل الأمسيات"
+            alt="شعار استوديو ليال"
             width={44}
             height={44}
           />
           <span>
-            <b>ليل الأمسيات</b>
+            <b>استوديو ليال</b>
             <small>زفات وشيلات</small>
           </span>
         </a>
@@ -443,7 +442,7 @@ export default function App() {
                 <img
                   className="hero-visual-image"
                   src="/banner-hero.webp"
-                  alt="هوية استوديو ليل الصوتية"
+                  alt="هوية استوديو ليال الصوتية"
                   width={1800}
                   height={298}
                   fetchPriority="high"
@@ -452,7 +451,7 @@ export default function App() {
               </picture>
               <div className="hero-visual-shade" />
               <div className="hero-visual-mark">
-                <img src="/logo.webp" alt="شعار استوديو ليل" width={92} height={92} />
+                <img src="/logo.webp" alt="شعار استوديو ليال" width={92} height={92} />
                 <span>YOUR MOMENT / OUR SOUND</span>
               </div>
               <span className="hero-card-count">
@@ -685,7 +684,7 @@ export default function App() {
             <br />
             كلما عادت الذاكرة إلى تلك الليلة.
           </p>
-          <small>استوديو ليل — نصنع صوت لحظتكم</small>
+          <small>استوديو ليال — نصنع صوت لحظتكم</small>
         </section>
         <section className="custom motion-reveal" data-reveal>
           <div className="custom-icon parallax-target" data-parallax="0.04">
@@ -710,12 +709,12 @@ export default function App() {
             <img
               className="brand-logo"
               src="/logo.webp"
-              alt="شعار ليل الأمسيات"
+              alt="شعار استوديو ليال"
               width={44}
               height={44}
             />
             <span>
-              <b>ليل الأمسيات</b>
+              <b>استوديو ليال</b>
               <small>زفات وشيلات</small>
             </span>
           </a>
@@ -753,7 +752,7 @@ export default function App() {
           })}
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} استوديو ليل. جميع الحقوق محفوظة.</span>
+          <span>© {new Date().getFullYear()} استوديو ليال. جميع الحقوق محفوظة.</span>
           <span>صوت يليق ببداية الحكاية.</span>
         </div>
       </footer>
@@ -809,7 +808,6 @@ export default function App() {
                 className={mode === v ? "tab active" : "tab"}
                 onClick={() => {
                   setMode(v);
-                  if (playing === cur.id && !cur.audioUrl) startSynth(v);
                 }}
               >
                 {VL[v]}
