@@ -1,6 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
+export type PublicTestimonial = {
+  id: string;
+  name: string;
+  city: string;
+  body: string;
+  createdAt: string;
+};
+
 export type PublicTrack = {
   id: string;
   title: string;
@@ -71,4 +79,21 @@ export async function loadTracks(): Promise<PublicTrack[]> {
     console.error("[Studio] Failed to load published tracks", error);
     throw error;
   }
+}
+
+export async function loadTestimonials(): Promise<PublicTestimonial[]> {
+  const { data, error } = await publicClient()
+    .from("testimonials")
+    .select("id,name,city,body,created_at")
+    .eq("status", "approved")
+    .order("created_at", { ascending: false })
+    .limit(6);
+  if (error) throw new Error("TESTIMONIALS_QUERY_FAILED");
+  return (data ?? []).map((item) => ({
+    id: item.id,
+    name: item.name,
+    city: item.city,
+    body: item.body,
+    createdAt: item.created_at,
+  }));
 }
