@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-async function requireAdmin() {
+type AdminRole = "admin" | "editor" | "viewer";
+async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
   const { getAdminSession } = await import("./admin-auth.server");
   const session = await getAdminSession();
-  if (!session || session.role !== "admin") throw new Error("Admin access required");
+  if (!session || !allowedRoles.includes(session.role)) throw new Error("Admin access required");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
@@ -21,7 +22,7 @@ const trackInput = z.object({
 export const adminAddTrack = createServerFn({ method: "POST" })
   .inputValidator(trackInput)
   .handler(async ({ data }) => {
-    const db = await requireAdmin();
+    const db = await requireAdmin(["admin", "editor"]);
     const { data: track, error } = await db
       .from("tracks")
       .insert({
@@ -55,7 +56,7 @@ export const adminCreateTrackUpload = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const db = await requireAdmin();
+    const db = await requireAdmin(["admin", "editor"]);
     const path = `${data.trackId}/${crypto.randomUUID()}.${data.extension}`;
     const { data: signed, error } = await db.storage
       .from("track-audio")
@@ -67,7 +68,7 @@ export const adminCreateTrackUpload = createServerFn({ method: "POST" })
 export const adminAttachTrackAudio = createServerFn({ method: "POST" })
   .inputValidator(z.object({ trackId: z.string().uuid(), path: z.string().min(1).max(500) }))
   .handler(async ({ data }) => {
-    const db = await requireAdmin();
+    const db = await requireAdmin(["admin", "editor"]);
     if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes(".."))
       throw new Error("Invalid audio path");
     const { data: track, error } = await db
@@ -83,7 +84,7 @@ export const adminAttachTrackAudio = createServerFn({ method: "POST" })
 export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
-    const db = await requireAdmin();
+    const db = await requireAdmin(["admin", "editor"]);
     const { data: files, error: listError } = await db.storage.from("track-audio").list(data.id);
     if (listError) throw new Error("تعذر فحص ملفات العمل");
     if (files?.length) {
@@ -106,23 +107,42 @@ export const adminAddReview = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const db = await requireAdmin();
-    const { error } = await db.from("testimonials").insert(data);
+    const db = await requireAdmin(["admin", "editor"]);
+    const { error } = await db.from("testimonials").insert({ ...data, status: "pending" });
     if (error) throw new Error("تعذر إضافة الرأي");
+    return { ok: true };
+  });
+
+export const adminListReviews = createServerFn({ method: "GET" }).handler(async () => {
+  const db = await requireAdmin(["admin", "editor", "viewer"]);
+  const { data, error } = await db
+    .from("testimonials")
+    .select("id,name,city,body,status,created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error("تعذر تحميل آراء العملاء");
+  return data ?? [];
+});
+
+export const adminUpdateReviewStatus = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ id: z.string().uuid(), status: z.enum(["approved", "rejected"]) }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const { error } = await db.from("testimonials").update({ status: data.status }).eq("id", data.id);
+    if (error) throw new Error("تعذر تحديث حالة الرأي");
     return { ok: true };
   });
 
 export const adminDeleteReview = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
-    const db = await requireAdmin();
+    const db = await requireAdmin(["admin", "editor"]);
     const { error } = await db.from("testimonials").delete().eq("id", data.id);
     if (error) throw new Error("تعذر حذف الرأي");
     return { ok: true };
   });
 
 export const adminListOrders = createServerFn({ method: "GET" }).handler(async () => {
-  const db = await requireAdmin();
+  const db = await requireAdmin(["admin", "editor", "viewer"]);
   const { data, error } = await db
     .from("orders")
     .select(
