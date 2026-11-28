@@ -77,11 +77,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "استوديو ليل" },
-      { name: "description", content: "استوديو ليل — زفات وشيلات" },
+      { title: "استوديو ليال" },
+      { name: "description", content: "استوديو ليال — زفات وشيلات" },
       { name: "author", content: "Studio Layl" },
-      { property: "og:title", content: "استوديو ليل" },
-      { property: "og:description", content: "استوديو ليل — زفات وشيلات" },
+      { property: "og:title", content: "استوديو ليال" },
+      { property: "og:description", content: "استوديو ليال — زفات وشيلات" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@StudioLayl" },
@@ -160,9 +160,9 @@ function RootShell({ children }: { children: ReactNode }) {
         `}</style>
       </head>
       <body>
-        <div id="layl-splash" role="status" aria-label="جارٍ تحميل استوديو ليل">
+        <div id="layl-splash" role="status" aria-label="جارٍ تحميل استوديو ليال">
           <div className="splash-inner">
-            <img src="/logo.webp" alt="استوديو ليل" width="92" height="92" />
+            <img src="/logo.webp" alt="استوديو ليال" width="92" height="92" />
             <span>STUDIO LAYL</span>
           </div>
         </div>
