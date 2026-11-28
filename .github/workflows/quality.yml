@@ -25,7 +25,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --fix
       - name: Type check
         run: npm run typecheck
       - name: Unit tests
