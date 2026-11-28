@@ -33,6 +33,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { PublicTrack } from "@/lib/studio.server";
+import { listTracks } from "@/lib/studio.functions";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -275,12 +276,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
   const { data: tracks = [], isLoading: tracksLoading } = useQuery({
     queryKey: ["tracks"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("tracks")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data as Track[];
+      return listTracks();
     },
   });
   const { data: orders = [] } = useQuery({
@@ -374,7 +370,7 @@ function Overview({
   orders: OrderRow[];
   reviews: { id: string; name: string; body: string; city: string | null; status: string }[];
   totalPlays: number;
-  newestOrder?: OrderRow;
+  newestOrder: OrderRow | undefined;
   onOpen: (tab: Tab) => void;
 }) {
   const topTrack = [...tracks].sort((a, b) => b.plays - a.plays)[0];
@@ -504,7 +500,7 @@ function StatCard({
 function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: boolean; readOnly: boolean }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("زفات");
+  const [category, setCategory] = useState<"زفات" | "شيلات" | "مخصص">("زفات");
   const [description, setDescription] = useState("");
   const [artist, setArtist] = useState("استوديو ليال");
   const [audioFile, setAudioFile] = useState<File | null>(null);
@@ -776,7 +772,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
                 value={order.status}
                 aria-label="حالة الطلب"
                 onChange={async (event) => {
-                  await adminUpdateOrder({ data: { id: order.id, status: event.target.value } });
+                  await adminUpdateOrder({ data: { id: order.id, status: event.target.value as keyof typeof STATUS } });
                   await qc.invalidateQueries({ queryKey: ["orders"] });
                 }}
               >
