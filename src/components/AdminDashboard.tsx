@@ -72,7 +72,7 @@ const exportCsv = (rows: OrderRow[]) => {
   ];
   const body = rows.map((order) =>
     [
-      (order.order_number || orderCodeOf(order.details)),
+      (order.order_number || (order.order_number || orderCodeOf(order.details))),
       order.created_at.slice(0, 10),
       order.name,
       order.phone,
@@ -442,7 +442,7 @@ function Overview({
               <div>
                 <strong>{newestOrder.name}</strong>
                 <span>
-                  {newestOrder.work_type} · {orderCodeOf(newestOrder.details)}
+                  {newestOrder.work_type} · {(newestOrder.order_number || orderCodeOf(newestOrder.details))}
                 </span>
               </div>
               <em>{STATUS[newestOrder.status] ?? newestOrder.status}</em>
@@ -743,7 +743,7 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
                   {order.name} <small>{order.work_type}</small>
                 </strong>
                 <span>
-                  <bdi dir="ltr">{orderCodeOf(order.details)}</bdi> ·{" "}
+                  <bdi dir="ltr">{(order.order_number || orderCodeOf(order.details))}</bdi> ·{" "}
                   {order.event_date || "التاريخ غير محدد"}
                 </span>
                 {order.phone && (
