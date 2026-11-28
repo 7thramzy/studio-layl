@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { loadTracks } from "./studio.server";
+import { loadTracks, loadTestimonials } from "./studio.server";
 
 export const listTracks = createServerFn({ method: "GET" }).handler(async () => loadTracks());
+
+export const listTestimonials = createServerFn({ method: "GET" }).handler(async () => loadTestimonials());
 
 const words = (value: string) =>
   value
