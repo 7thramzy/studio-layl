@@ -26,6 +26,8 @@ import {
   adminDeleteReview,
   adminDeleteTrack,
   adminListOrders,
+  adminListReviews,
+  adminUpdateReviewStatus,
   adminUpdateOrder,
 } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -287,14 +289,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
   });
   const { data: reviews = [] } = useQuery({
     queryKey: ["testimonials"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("testimonials")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => adminListReviews(),
   });
   const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
     { id: "overview", label: "نظرة عامة", icon: LayoutDashboard },
@@ -377,7 +372,7 @@ function Overview({
 }: {
   tracks: Track[];
   orders: OrderRow[];
-  reviews: { id: string; name: string; body: string; city: string | null }[];
+  reviews: { id: string; name: string; body: string; city: string | null; status: string }[];
   totalPlays: number;
   newestOrder?: OrderRow;
   onOpen: (tab: Tab) => void;
@@ -792,19 +787,12 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
 function ReviewsAdmin({
   reviews: initialReviews,
 }: {
-  reviews: { id: string; name: string; body: string; city: string | null }[];
+  reviews: { id: string; name: string; body: string; city: string | null; status: string }[];
 }) {
   const qc = useQueryClient();
   const { data: reviews = initialReviews } = useQuery({
     queryKey: ["testimonials"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("testimonials")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => adminListReviews(),
     initialData: initialReviews,
   });
   const [name, setName] = useState("");
@@ -866,8 +854,18 @@ function ReviewsAdmin({
               <div>
                 <p>{review.body}</p>
                 <strong>{review.name}</strong>
-                <span>{review.city || "عميل استوديو ليل"}</span>
+                <span>{review.city || "عميل استوديو ليال"} · {review.status === "approved" ? "منشور" : review.status === "rejected" ? "مرفوض" : "بانتظار الموافقة"}</span>
               </div>
+              {review.status !== "approved" && <button
+                className="admin-primary"
+                onClick={async () => {
+                  await adminUpdateReviewStatus({ data: { id: review.id, status: "approved" } });
+                  await qc.invalidateQueries({ queryKey: ["testimonials"] });
+                }}
+                aria-label="الموافقة على نشر الرأي"
+              >
+                <CheckCircle2 size={15} /> موافقة
+              </button>}
               <button
                 className="admin-icon-danger"
                 onClick={async () => {
