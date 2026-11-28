@@ -59,6 +59,19 @@ function setSessionCookie(token: string, maxAge = SESSION_MAX_AGE) {
 
 export async function loginAdmin(username: string, password: string) {
   const db = createAdminDb();
+  const ip =
+    getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ||
+    getRequestHeader("x-real-ip")?.trim() ||
+    "unknown";
+  const rateKey = createHash("sha256")
+    .update(`${username.trim().toLowerCase()}|${ip}`)
+    .digest("hex");
+  const { data: allowed, error: rateError } = await db.rpc("consume_admin_login_attempt", {
+    p_key_hash: rateKey,
+    p_limit: 5,
+  });
+  if (rateError) throw new Error("ADMIN_DATABASE_UNAVAILABLE");
+  if (!allowed) throw new Error("ADMIN_RATE_LIMITED");
   const { data: user, error: userLookupError } = await db
     .from("admin_users")
     .select("id,username,password_hash,display_name,role,is_active")

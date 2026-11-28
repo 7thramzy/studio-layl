@@ -10,6 +10,7 @@ import {
   LogOut,
   MessageCircle,
   Plus,
+  Pencil,
   Settings2,
   ShieldCheck,
   Trash2,
@@ -20,6 +21,7 @@ import { adminLogin, adminLogout, adminSession } from "@/lib/admin-auth.function
 import {
   adminAddReview,
   adminAddTrack,
+  adminUpdateTrack,
   adminCreateTrackUpload,
   adminAttachTrackAudio,
   adminDeleteOrder,
@@ -29,16 +31,19 @@ import {
   adminListReviews,
   adminUpdateReviewStatus,
   adminUpdateOrder,
+  adminUpdateOrderNotes,
 } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { PublicTrack } from "@/lib/studio.server";
+import { listTracks } from "@/lib/studio.functions";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 type Tab = "overview" | "tracks" | "orders" | "reviews";
 
-const STATUS: Record<string, string> = {
+type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
+const STATUS: Record<OrderStatus, string> = {
   new: "جديد",
   contacted: "تم التواصل",
   in_progress: "قيد التنفيذ",
@@ -48,6 +53,8 @@ const STATUS: Record<string, string> = {
   delivered: "تم التسليم",
   cancelled: "ملغي",
 };
+
+const statusLabel = (status: string) => STATUS[status as OrderStatus] ?? status;
 
 const orderCodeOf = (details: string) =>
   details.match(/رقم الطلب:\s*(LAYL-[A-Z0-9-]+)/)?.[1] ?? "—";
@@ -84,7 +91,7 @@ const exportCsv = (rows: OrderRow[]) => {
       order.reference,
       order.event_date ?? "",
       order.details,
-      STATUS[order.status] ?? order.status,
+      statusLabel(order.status),
     ]
       .map(q)
       .join(","),
@@ -122,7 +129,7 @@ export default function AdminDashboard() {
       </AdminShell>
     );
   }
-  if (session.role !== "admin") {
+  if (!["admin", "editor", "viewer"].includes(session.role)) {
     return (
       <AdminShell>
         <div className="admin-access-denied">
@@ -275,12 +282,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
   const { data: tracks = [], isLoading: tracksLoading } = useQuery({
     queryKey: ["tracks"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("tracks")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data as Track[];
+      return listTracks();
     },
   });
   const { data: orders = [] } = useQuery({
@@ -320,7 +322,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           <div className="admin-avatar">{session.username.slice(0, 1).toUpperCase()}</div>
           <div>
             <strong>{session.username}</strong>
-            <small>مدير النظام</small>
+            <small>{session.role === "admin" ? "مدير النظام" : session.role === "editor" ? "محرر المحتوى" : "مشاهدة فقط"}</small>
           </div>
           <button onClick={onLogout} aria-label="تسجيل الخروج">
             <LogOut size={15} />
@@ -353,9 +355,9 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
               onOpen={setTab}
             />
           )}
-          {tab === "tracks" && <TracksAdmin tracks={tracks} loading={tracksLoading} />}
-          {tab === "orders" && <OrdersBoard orders={orders} />}
-          {tab === "reviews" && <ReviewsAdmin reviews={reviews} />}
+          {tab === "tracks" && <TracksAdmin tracks={tracks} loading={tracksLoading} readOnly={session.role === "viewer"} />}
+          {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
+          {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
         </div>
       </section>
     </div>
@@ -374,7 +376,7 @@ function Overview({
   orders: OrderRow[];
   reviews: { id: string; name: string; body: string; city: string | null; status: string }[];
   totalPlays: number;
-  newestOrder?: OrderRow;
+  newestOrder: OrderRow | undefined;
   onOpen: (tab: Tab) => void;
 }) {
   const topTrack = [...tracks].sort((a, b) => b.plays - a.plays)[0];
@@ -440,7 +442,7 @@ function Overview({
                   {newestOrder.work_type} · {(newestOrder.order_number || orderCodeOf(newestOrder.details))}
                 </span>
               </div>
-              <em>{STATUS[newestOrder.status] ?? newestOrder.status}</em>
+              <em>{statusLabel(newestOrder.status)}</em>
             </div>
           ) : (
             <div className="admin-empty">لا توجد طلبات بعد.</div>
@@ -501,31 +503,52 @@ function StatCard({
   );
 }
 
-function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean }) {
+function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: boolean; readOnly: boolean }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("زفات");
+  const [category, setCategory] = useState<"زفات" | "شيلات" | "مخصص">("زفات");
   const [description, setDescription] = useState("");
   const [artist, setArtist] = useState("استوديو ليال");
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [featured, setFeatured] = useState(false);
+  const [sortOrder, setSortOrder] = useState(0);
   const [yt, setYt] = useState("");
   const [lyrics, setLyrics] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const add = async () => {
+  const resetForm = () => {
+    setTitle("");
+    setCategory("زفات");
+    setDescription("");
+    setArtist("استوديو ليال");
+    setAudioFile(null);
+    setYt("");
+    setLyrics("");
+    setFeatured(false);
+    setSortOrder(0);
+    setEditingId(null);
+  };
+  const editTrack = (track: Track) => {
+    setEditingId(track.id);
+    setTitle(track.title);
+    setCategory(track.category as "زفات" | "شيلات" | "مخصص");
+    setDescription(track.description);
+    setArtist(track.artist);
+    setYt(track.youtubeUrl ?? "");
+    setLyrics(track.lyrics);
+    setFeatured(track.featured);
+    setSortOrder(track.sortOrder);
+    setAudioFile(null);
+    setMessage("");
+  };
+  const save = async () => {
     if (audioFile && audioFile.size > 50 * 1024 * 1024) {
       setMessage("حجم الملف يتجاوز الحد المسموح (50MB).");
       return;
     }
     const extension = audioFile?.name.split(".").pop()?.toLowerCase();
-    const audioTypes: Record<string, string> = {
-      mp3: "audio/mpeg",
-      m4a: "audio/mp4",
-      aac: "audio/aac",
-      wav: "audio/wav",
-      ogg: "audio/ogg",
-      flac: "audio/flac",
-    };
+    const audioTypes: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac" };
     const contentType = extension ? audioTypes[extension] : undefined;
     if (audioFile && (!extension || !contentType)) {
       setMessage("صيغة الملف غير مدعومة. استخدم MP3 أو M4A أو AAC أو WAV أو OGG أو FLAC.");
@@ -534,65 +557,46 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
     setBusy(true);
     setMessage("");
     let createdTrackId: string | undefined;
+    let targetTrackId = editingId;
     try {
-      const created = await adminAddTrack({
-        data: {
-          title: title.trim(),
-          category,
-          description: description.trim(),
-          artist: artist.trim() || "استوديو ليال",
-          youtubeUrl: yt.trim(),
-          lyrics: lyrics.trim(),
-        },
-      });
-      createdTrackId = created.id;
-      if (audioFile && extension && contentType) {
+      const trackData = { title: title.trim(), category, description: description.trim(), artist: artist.trim() || "استوديو ليال", youtubeUrl: yt.trim(), lyrics: lyrics.trim(), featured, sortOrder };
+      if (editingId) {
+        await adminUpdateTrack({ data: { ...trackData, id: editingId } });
+      } else {
+        const created = await adminAddTrack({ data: trackData });
+        createdTrackId = created.id;
+        targetTrackId = created.id;
+      }
+      if (audioFile && extension && contentType && targetTrackId) {
         const signed = await adminCreateTrackUpload({
           data: {
-            trackId: created.id,
+            trackId: targetTrackId,
             extension: extension as "mp3" | "m4a" | "aac" | "wav" | "ogg" | "flac",
-            contentType: contentType as
-              | "audio/mpeg"
-              | "audio/mp4"
-              | "audio/aac"
-              | "audio/wav"
-              | "audio/x-wav"
-              | "audio/ogg"
-              | "audio/flac",
+            contentType: contentType as "audio/mpeg" | "audio/mp4" | "audio/aac" | "audio/wav" | "audio/x-wav" | "audio/ogg" | "audio/flac",
           },
         });
-        const { error: uploadError } = await supabase.storage
-          .from("track-audio")
-          .uploadToSignedUrl(signed.path, signed.token, audioFile, {
-            contentType,
-            upsert: false,
-          });
+        const { error: uploadError } = await supabase.storage.from("track-audio").uploadToSignedUrl(signed.path, signed.token, audioFile, { contentType, upsert: false });
         if (uploadError) throw uploadError;
-        await adminAttachTrackAudio({ data: { trackId: created.id, path: signed.path } });
+        await adminAttachTrackAudio({ data: { trackId: targetTrackId, path: signed.path } });
       }
-      setTitle("");
-      setDescription("");
-      setAudioFile(null);
-      setYt("");
-      setLyrics("");
-      setMessage("تمت إضافة العمل إلى المكتبة.");
+      resetForm();
+      setMessage(editingId ? "تم تحديث بيانات العمل." : "تمت إضافة العمل إلى المكتبة.");
       await qc.invalidateQueries({ queryKey: ["tracks"] });
     } catch {
-      if (createdTrackId) {
-        await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
-      }
-      setMessage("تعذر حفظ العمل أو رفع الملف الصوتي. لم يُنشر العمل.");
+      if (createdTrackId) await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
+      setMessage("تعذر حفظ بيانات العمل أو رفع الملف الصوتي.");
     } finally {
       setBusy(false);
     }
   };
   return (
     <div className="admin-section-stack">
+      {!readOnly && (
       <div className="admin-panel-card admin-form-card">
         <div className="admin-card-heading">
           <div>
-            <span className="admin-kicker">إضافة إلى المكتبة</span>
-            <h3>عمل صوتي جديد</h3>
+            <span className="admin-kicker">{editingId ? "تحديث المكتبة" : "إضافة إلى المكتبة"}</span>
+            <h3>{editingId ? "تعديل بيانات العمل" : "عمل صوتي جديد"}</h3>
           </div>
           <FileAudio size={20} />
         </div>
@@ -607,7 +611,7 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
           </label>
           <label>
             التصنيف
-            <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <select value={category} onChange={(event) => setCategory(event.target.value as "زفات" | "شيلات" | "مخصص")}>
               <option>زفات</option>
               <option>شيلات</option>
               <option>مخصص</option>
@@ -647,22 +651,36 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
             كلمات العمل <small>(اختياري)</small>
             <textarea value={lyrics} onChange={(event) => setLyrics(event.target.value)} />
           </label>
+          <label>
+            <input type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />
+            اختيار الاستوديو
+          </label>
+          <label>
+            ترتيب الظهور
+            <input type="number" min={0} max={9999} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value))} />
+          </label>
         </div>
         <div className="admin-form-actions">
           <button
             className="admin-primary"
             disabled={!title.trim() || busy}
-            onClick={() => void add()}
+            onClick={() => void save()}
           >
-            <Plus size={16} /> {busy ? "جارٍ الحفظ..." : "إضافة العمل"}
+            <Plus size={16} /> {busy ? "جارٍ الحفظ..." : editingId ? "حفظ التعديلات" : "إضافة العمل"}
           </button>
           {message && (
             <span className="admin-success">
               <CheckCircle2 size={15} /> {message}
             </span>
           )}
+          {editingId && (
+            <button className="admin-secondary" onClick={resetForm} disabled={busy}>
+              إلغاء التعديل
+            </button>
+          )}
         </div>
       </div>
+      )}
       <div className="admin-panel-card">
         <div className="admin-card-heading">
           <div>
@@ -688,6 +706,12 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
                   </span>
                 </div>
                 <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
+                {!readOnly && (
+                  <button className="admin-icon-edit" onClick={() => editTrack(track)} aria-label="تعديل العمل">
+                    <Pencil size={15} />
+                  </button>
+                )}
+                {!readOnly && (
                 <button
                   className="admin-icon-danger"
                   onClick={async () => {
@@ -698,6 +722,7 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
                 >
                   <Trash2 size={16} />
                 </button>
+                )}
               </div>
             ))}
             {!tracks.length && <div className="admin-empty">لا توجد أعمال منشورة بعد.</div>}
@@ -708,29 +733,46 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
   );
 }
 
-function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
+function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
   const qc = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const { data: orders = initialOrders } = useQuery({
     queryKey: ["orders"],
     queryFn: () => adminListOrders(),
     initialData: initialOrders,
   });
+  const filteredOrders = orders.filter((order) =>
+    `${order.order_number} ${order.name} ${order.phone} ${order.work_type} ${statusLabel(order.status)}`
+      .toLocaleLowerCase("ar")
+      .includes(search.trim().toLocaleLowerCase("ar")),
+  );
   return (
     <div className="admin-section-stack">
       <div className="admin-section-toolbar">
         <div>
           <span className="admin-kicker">رسائل العملاء</span>
           <h2>
-            الطلبات الواردة <small>({orders.length})</small>
+            الطلبات الواردة <small>({filteredOrders.length})</small>
           </h2>
         </div>
-        <button className="admin-secondary" onClick={() => exportCsv(orders)}>
-          <Download size={15} /> تصدير CSV
-        </button>
+        <div className="admin-order-toolbar-actions">
+          <input
+            className="admin-order-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="ابحث بالاسم أو الرقم أو الجوال..."
+            aria-label="البحث في الطلبات"
+          />
+          <button className="admin-secondary" onClick={() => exportCsv(orders)}>
+            <Download size={15} /> تصدير CSV
+          </button>
+        </div>
       </div>
       <div className="admin-panel-card">
         <div className="admin-table admin-orders-table">
-          {orders.map((order) => (
+          {filteredOrders.map((order) => (
             <div className="admin-table-row admin-order-row" key={order.id}>
               <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
               <div className="admin-table-main">
@@ -750,12 +792,38 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
                     <MessageCircle size={13} /> {order.phone}
                   </a>
                 )}
+                {!readOnly && (
+                  <div className="admin-order-notes">
+                    <textarea
+                      value={notes[order.id] ?? order.admin_notes}
+                      onChange={(event) =>
+                        setNotes((current) => ({ ...current, [order.id]: event.target.value }))
+                      }
+                      rows={2}
+                      maxLength={2000}
+                      placeholder="ملاحظة داخلية لا تظهر للعميل..."
+                      aria-label="ملاحظة داخلية للطلب"
+                    />
+                    <button
+                      className="admin-note-save"
+                      onClick={async () => {
+                        await adminUpdateOrderNotes({
+                          data: { id: order.id, notes: notes[order.id] ?? order.admin_notes },
+                        });
+                        await qc.invalidateQueries({ queryKey: ["orders"] });
+                      }}
+                    >
+                      حفظ الملاحظة
+                    </button>
+                  </div>
+                )}
               </div>
               <select
+                disabled={readOnly}
                 value={order.status}
                 aria-label="حالة الطلب"
                 onChange={async (event) => {
-                  await adminUpdateOrder({ data: { id: order.id, status: event.target.value } });
+                  await adminUpdateOrder({ data: { id: order.id, status: event.target.value as OrderStatus } });
                   await qc.invalidateQueries({ queryKey: ["orders"] });
                 }}
               >
@@ -765,6 +833,7 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
                   </option>
                 ))}
               </select>
+              {!readOnly && (
               <button
                 className="admin-icon-danger"
                 onClick={async () => {
@@ -775,9 +844,10 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
               >
                 <Trash2 size={16} />
               </button>
+              )}
             </div>
           ))}
-          {!orders.length && <div className="admin-empty">لا توجد طلبات بعد.</div>}
+          {!filteredOrders.length && <div className="admin-empty">{search ? "لا توجد نتائج مطابقة للبحث." : "لا توجد طلبات بعد."}</div>}
         </div>
       </div>
     </div>
@@ -786,8 +856,10 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
 
 function ReviewsAdmin({
   reviews: initialReviews,
+  readOnly,
 }: {
   reviews: { id: string; name: string; body: string; city: string | null; status: string }[];
+  readOnly: boolean;
 }) {
   const qc = useQueryClient();
   const { data: reviews = initialReviews } = useQuery({
@@ -800,6 +872,7 @@ function ReviewsAdmin({
   const [body, setBody] = useState("");
   return (
     <div className="admin-section-stack">
+      {!readOnly && (
       <div className="admin-panel-card admin-form-card">
         <div className="admin-card-heading">
           <div>
@@ -838,10 +911,11 @@ function ReviewsAdmin({
           <Plus size={16} /> إضافة الرأي
         </button>
       </div>
+      )}
       <div className="admin-panel-card">
         <div className="admin-card-heading">
           <div>
-            <span className="admin-kicker">المنشور حاليًا</span>
+            <span className="admin-kicker">مراجعة ونشر الآراء</span>
             <h3>
               آراء العملاء <small>({reviews.length})</small>
             </h3>
@@ -856,7 +930,19 @@ function ReviewsAdmin({
                 <strong>{review.name}</strong>
                 <span>{review.city || "عميل استوديو ليال"} · {review.status === "approved" ? "منشور" : review.status === "rejected" ? "مرفوض" : "بانتظار الموافقة"}</span>
               </div>
-              {review.status !== "approved" && <button
+              {!readOnly && review.status !== "rejected" && (
+                <button
+                  className="admin-secondary"
+                  onClick={async () => {
+                    await adminUpdateReviewStatus({ data: { id: review.id, status: "rejected" } });
+                    await qc.invalidateQueries({ queryKey: ["testimonials"] });
+                  }}
+                  aria-label="رفض نشر الرأي"
+                >
+                  رفض النشر
+                </button>
+              )}
+              {!readOnly && review.status !== "approved" && <button
                 className="admin-primary"
                 onClick={async () => {
                   await adminUpdateReviewStatus({ data: { id: review.id, status: "approved" } });
@@ -866,6 +952,7 @@ function ReviewsAdmin({
               >
                 <CheckCircle2 size={15} /> موافقة
               </button>}
+              {!readOnly && (
               <button
                 className="admin-icon-danger"
                 onClick={async () => {
@@ -876,6 +963,7 @@ function ReviewsAdmin({
               >
                 <Trash2 size={16} />
               </button>
+              )}
             </div>
           ))}
           {!reviews.length && <div className="admin-empty">لا توجد آراء منشورة بعد.</div>}

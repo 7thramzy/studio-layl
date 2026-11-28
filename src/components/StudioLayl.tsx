@@ -190,7 +190,7 @@ export default function App() {
       parallaxItems.forEach((item) => {
         const rect = item.getBoundingClientRect();
         const distance = midpoint - (rect.top + rect.height / 2);
-        const intensity = Number(item.dataset.parallax || 0.08);
+        const intensity = Number(item.dataset["parallax"] || 0.08);
         const offset = Math.max(-24, Math.min(24, distance * intensity));
         item.style.setProperty("--parallax-y", `${offset.toFixed(1)}px`);
       });
@@ -380,27 +380,27 @@ export default function App() {
         >
           <div className="hero-copy">
             <div className="eyebrow">
-              <i /> {HERO_SLIDES[heroSlide].kicker}
+              <i /> {HERO_SLIDES[heroSlide]!.kicker}
             </div>
             <p className="greeting">{greeting()}</p>
             <div className="hero-slide-copy" key={heroSlide}>
-              <h1>{HERO_SLIDES[heroSlide].title}</h1>
-              <p className="lead">{HERO_SLIDES[heroSlide].body}</p>
+              <h1>{HERO_SLIDES[heroSlide]!.title}</h1>
+              <p className="lead">{HERO_SLIDES[heroSlide]!.body}</p>
             </div>
             <div className="hero-actions">
               <button
                 className="gold-btn"
                 onClick={() => {
-                  if (HERO_SLIDES[heroSlide].filter === "مخصص") setRequest(true);
+                  if (HERO_SLIDES[heroSlide]!.filter === "مخصص") setRequest(true);
                   else {
-                    setCategory(HERO_SLIDES[heroSlide].filter);
+                    setCategory(HERO_SLIDES[heroSlide]!.filter);
                     const library = document.querySelector<HTMLElement>("#library");
                     if (library)
                       window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
                   }
                 }}
               >
-                {HERO_SLIDES[heroSlide].cta} <ArrowUpLeft size={17} />
+                {HERO_SLIDES[heroSlide]!.cta} <ArrowUpLeft size={17} />
               </button>
               <a href="#library" className="listen">
                 <span>
@@ -445,10 +445,10 @@ export default function App() {
             </div>
             <div className="hero-card-content">
               <div className="hero-card-kicker">
-                <i /> {HERO_SLIDES[heroSlide].kicker}
+                <i /> {HERO_SLIDES[heroSlide]!.kicker}
               </div>
-              <h3>{HERO_SLIDES[heroSlide].title}</h3>
-              <p>{HERO_SLIDES[heroSlide].body}</p>
+              <h3>{HERO_SLIDES[heroSlide]!.title}</h3>
+              <p>{HERO_SLIDES[heroSlide]!.body}</p>
             </div>
           </div>
           <div className="hero-controls">
@@ -897,7 +897,7 @@ function TrackDetailsModal({
 function RequestModal({ close, preset }: { close: () => void; preset: string }) {
   const saveOrder = useServerFn(submitOrder);
   const [name, setName] = useState(""),
-    [type, setType] = useState("زفة"),
+    [type, setType] = useState<"زفة" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة">("زفة"),
     [occasion, setOccasion] = useState(""),
     [date, setDate] = useState(""),
     [details, setDetails] = useState(preset ? "مرجع: " + preset : ""),
@@ -975,7 +975,7 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
           </label>
           <label>
             نوع العمل
-            <select value={type} onChange={(e) => setType(e.target.value)}>
+            <select value={type} onChange={(e) => setType(e.target.value as "زفة" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة")}>
               <option>زفة</option>
               <option>شيلة</option>
               <option>إهداء صوتي</option>

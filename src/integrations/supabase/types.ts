@@ -31,6 +31,7 @@ export type Database = {
       };
       orders: {
         Row: {
+          admin_notes: string;
           created_at: string;
           details: string;
           event_date: string | null;
@@ -46,6 +47,7 @@ export type Database = {
           phone: string;
         };
         Insert: {
+          admin_notes?: string;
           created_at?: string;
           details?: string;
           event_date?: string | null;
@@ -61,6 +63,7 @@ export type Database = {
           phone?: string;
         };
         Update: {
+          admin_notes?: string;
           created_at?: string;
           details?: string;
           event_date?: string | null;

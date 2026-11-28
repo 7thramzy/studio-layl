@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { orderInputSchema } from "./order-validation";
 import { loadTracks, loadTestimonials } from "./studio.server";
 
 export const listTracks = createServerFn({ method: "GET" }).handler(async () => loadTracks());
@@ -58,21 +59,8 @@ export const recommendTracks = createServerFn({ method: "POST" })
     };
   });
 
-const orderInput = z.object({
-  name: z.string().trim().min(1).max(80),
-  workType: z.enum(["زفة", "شيلة", "إهداء صوتي", "موسيقى خاصة"]),
-  occasion: z.string().max(160).default(""),
-  eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  details: z.string().max(1500).default(""),
-  version: z.string().max(80).default(""),
-  addons: z.array(z.string().max(100)).max(20).default([]),
-  reference: z.string().max(200).default(""),
-  phone: z.string().max(30).regex(/^[+0-9()\-\s]*$/).default(""),
-  website: z.string().max(200).default(""),
-});
-
 export const submitOrder = createServerFn({ method: "POST" })
-  .inputValidator(orderInput)
+  .inputValidator(orderInputSchema)
   .handler(async ({ data }) => {
     if (data.website.trim()) throw new Error("تعذر إرسال الطلب");
     const { getRequestHeader } = await import("@tanstack/react-start/server");
