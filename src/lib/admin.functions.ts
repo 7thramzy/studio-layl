@@ -28,7 +28,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         title: data.title,
         category: data.category,
         description: data.description,
-        artist: data.artist || "استوديو ليل الأمسيات",
+        artist: data.artist || "استوديو ليال",
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
       })
@@ -76,7 +76,7 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
   const { data, error } = await db
     .from("orders")
     .select(
-      "id,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone",
+      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone",
     )
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل الطلبات");
@@ -84,7 +84,7 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
 });
 
 export const adminUpdateOrder = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ id: z.string().uuid(), status: z.string().min(1).max(40) }))
+  .inputValidator(z.object({ id: z.string().uuid(), status: z.enum(["new", "contacted", "in_progress", "awaiting_review", "revision_requested", "ready", "delivered", "cancelled"]) }))
   .handler(async ({ data }) => {
     const db = await requireAdmin();
     const { error } = await db.from("orders").update({ status: data.status }).eq("id", data.id);
