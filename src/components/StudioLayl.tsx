@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { listTracks, recommendTracks } from "@/lib/studio.functions";
+import { listTracks, recommendTracks, submitOrder } from "@/lib/studio.functions";
 import type { PublicTrack } from "@/lib/studio.server";
 import {
   AudioLines,
@@ -915,6 +915,7 @@ function TrackDetailsModal({
   );
 }
 function RequestModal({ close, preset }: { close: () => void; preset: string }) {
+  const saveOrder = useServerFn(submitOrder);
   const [name, setName] = useState(""),
     [type, setType] = useState("زفة"),
     [occasion, setOccasion] = useState(""),
@@ -930,19 +931,23 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
     if (!name.trim() || saving) return;
     setSaving(true);
     setError("");
-    const { data: savedOrderRows, error: saveError } = await supabase.rpc("submit_order", {
-      p_name: name.trim(),
-      p_work_type: type,
-      p_occasion: occasion,
-      p_event_date: date || null,
-      p_details: details,
-      p_version: ver,
-      p_addons: adds,
-      p_reference: preset,
-      p_phone: phone.trim(),
-    });
-    const orderCode = savedOrderRows?.[0]?.order_number;
-    if (saveError || !orderCode) {
+    let orderCode = "";
+    try {
+      const savedOrder = await saveOrder({
+        data: {
+          name: name.trim(),
+          workType: type,
+          occasion,
+          eventDate: date || null,
+          details,
+          version: ver,
+          addons: adds,
+          reference: preset,
+          phone: phone.trim(),
+        },
+      });
+      orderCode = savedOrder.orderNumber;
+    } catch {
       setSaving(false);
       setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
       return;
