@@ -16,6 +16,7 @@ export type PublicTrack = {
   duration: string;
   description: string;
   featured: boolean;
+  sortOrder: number;
   audioUrl: string | null;
   artist: string;
   versions: string[];
@@ -45,7 +46,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
     const { data, error } = await publicClient()
       .from("tracks")
       .select(
-        "id,title,category,duration,description,featured,audio_path,artist,versions,youtube_url,lyrics,plays",
+        "id,title,category,duration,description,featured,sort_order,audio_path,artist,versions,youtube_url,lyrics,plays",
       )
       .order("sort_order")
       .order("created_at", { ascending: false });
@@ -68,6 +69,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       duration: t.duration,
       description: t.description,
       featured: t.featured,
+      sortOrder: t.sort_order,
       artist: t.artist,
       versions: t.versions,
       youtubeUrl: t.youtube_url,
