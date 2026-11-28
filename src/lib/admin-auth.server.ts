@@ -1,4 +1,5 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { readCookieValue, verifyPasswordHash } from "./admin-auth-utils";
 import { createClient } from "@supabase/supabase-js";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 
@@ -23,30 +24,12 @@ function createAdminDb() {
   });
 }
 
-function verifyPassword(password: string, encoded: string) {
-  const [algorithm, cost, r, p, salt, expected] = encoded.split("$");
-  if (algorithm !== "scrypt" || !cost || !r || !p || !salt || !expected) return false;
-  try {
-    const actual = scryptSync(password, salt, 64, {
-      N: Number(cost),
-      r: Number(r),
-      p: Number(p),
-    });
-    const expectedBuffer = Buffer.from(expected, "hex");
-    return actual.length === expectedBuffer.length && timingSafeEqual(actual, expectedBuffer);
-  } catch {
-    return false;
-  }
-}
-
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
 function readCookie(name: string) {
-  const raw = getRequestHeader("cookie") ?? "";
-  const entry = raw.split(";").find((part) => part.trim().startsWith(`${name}=`));
-  return entry ? decodeURIComponent(entry.trim().slice(name.length + 1)) : null;
+  return readCookieValue(getRequestHeader("cookie") ?? "", name);
 }
 
 function setSessionCookie(token: string, maxAge = SESSION_MAX_AGE) {
@@ -81,17 +64,22 @@ export async function loginAdmin(username: string, password: string) {
   if (!user) {
     throw new Error("ADMIN_INVALID_CREDENTIALS");
   }
-  if (!user.is_active || !verifyPassword(password, user.password_hash)) {
+  if (!user.is_active || !["admin", "editor", "viewer"].includes(user.role) || !verifyPasswordHash(password, user.password_hash)) {
     throw new Error("ADMIN_INVALID_CREDENTIALS");
   }
   const token = randomBytes(32).toString("base64url");
-  await db.from("admin_sessions").delete().eq("user_id", user.id);
-  const { error } = await db.from("admin_sessions").insert({
-    token_hash: hashToken(token),
+  const tokenHash = hashToken(token);
+  const { error: insertError } = await db.from("admin_sessions").insert({
+    token_hash: tokenHash,
     user_id: user.id,
     expires_at: new Date(Date.now() + SESSION_MAX_AGE * 1000).toISOString(),
   });
-  if (error) throw new Error("تعذر إنشاء جلسة الدخول");
+  if (insertError) throw new Error("تعذر إنشاء جلسة الدخول");
+  const { error: revokeError } = await db.from("admin_sessions").delete().eq("user_id", user.id).neq("token_hash", tokenHash);
+  if (revokeError) {
+    await db.from("admin_sessions").update({ revoked_at: new Date().toISOString() }).eq("token_hash", tokenHash);
+    throw new Error("تعذر تحديث جلسة الدخول");
+  }
   await db
     .from("admin_users")
     .update({ last_login_at: new Date().toISOString() })
@@ -109,19 +97,19 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   const token = readCookie(SESSION_COOKIE);
   if (!token) return null;
   const db = createAdminDb();
-  const { data: session } = await db
+  const { data: session, error: sessionError } = await db
     .from("admin_sessions")
     .select("user_id,expires_at,revoked_at")
     .eq("token_hash", hashToken(token))
     .maybeSingle();
-  if (!session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now())
+  if (sessionError || !session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now())
     return null;
-  const { data: user } = await db
+  const { data: user, error: userError } = await db
     .from("admin_users")
     .select("id,username,display_name,role,is_active")
     .eq("id", session.user_id)
     .maybeSingle();
-  if (!user || !user.is_active) return null;
+  if (userError || !user || !user.is_active || !["admin", "editor", "viewer"].includes(user.role)) return null;
   return {
     id: user.id,
     username: user.username,
