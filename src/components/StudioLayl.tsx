@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listTracks, recommendTracks, submitOrder, incrementTrackPlay } from "@/lib/studio.functions";
+import { listTracks, listTestimonials, recommendTracks, submitOrder, incrementTrackPlay } from "@/lib/studio.functions";
 import type { PublicTrack } from "@/lib/studio.server";
 import {
   AudioLines,
@@ -1082,6 +1082,38 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
         </small>
       </div>
     </div>
+  );
+}
+function Reviews() {
+  const fetchReviews = useServerFn(listTestimonials);
+  const { data: reviews = [], isLoading } = useQuery({
+    queryKey: ["public-testimonials"],
+    queryFn: () => fetchReviews(),
+    staleTime: 5 * 60 * 1000,
+  });
+  if (isLoading || reviews.length === 0) return null;
+  return (
+    <section className="section testimonials motion-reveal" aria-labelledby="testimonials-title" data-reveal>
+      <div className="section-head">
+        <div>
+          <div className="eyebrow"><i /> تجارب العملاء</div>
+          <h2 id="testimonials-title">كلمات <em>تبقى</em></h2>
+        </div>
+        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليال.</p>
+      </div>
+      <div className="testimonial-grid">
+        {reviews.map((review) => (
+          <article className="testimonial-card" key={review.id}>
+            <span className="testimonial-quote" aria-hidden="true">“</span>
+            <p>{review.body}</p>
+            <div>
+              <strong>{review.name}</strong>
+              {review.city && <small>{review.city}</small>}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 function Recommender({
