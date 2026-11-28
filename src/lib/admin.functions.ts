@@ -69,15 +69,10 @@ export const adminCreateTrackUpload = createServerFn({ method: "POST" })
     z.object({
       trackId: z.string().uuid(),
       extension: z.enum(["mp3", "m4a", "aac", "wav", "ogg", "flac"]),
-      contentType: z.enum([
-        "audio/mpeg",
-        "audio/mp4",
-        "audio/aac",
-        "audio/wav",
-        "audio/x-wav",
-        "audio/ogg",
-        "audio/flac",
-      ]),
+      contentType: z.enum(["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/x-wav", "audio/ogg", "audio/flac"]),
+    }).superRefine(({ extension, contentType }, context) => {
+      const allowed: Record<string, string[]> = { mp3: ["audio/mpeg"], m4a: ["audio/mp4"], aac: ["audio/aac"], wav: ["audio/wav", "audio/x-wav"], ogg: ["audio/ogg"], flac: ["audio/flac"] };
+      if (!allowed[extension]?.includes(contentType)) context.addIssue({ code: "custom", message: "Audio extension and MIME type do not match" });
     }),
   )
   .handler(async ({ data }) => {
@@ -94,13 +89,17 @@ export const adminAttachTrackAudio = createServerFn({ method: "POST" })
   .inputValidator(z.object({ trackId: z.string().uuid(), path: z.string().min(1).max(500) }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes(".."))
-      throw new Error("Invalid audio path");
-    const { data: previous } = await db
+    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes("..") || data.path.includes("\\")) throw new Error("Invalid audio path");
+    const fileName = data.path.slice(data.trackId.length + 1);
+    if (!fileName || fileName.includes("/")) throw new Error("Invalid audio path");
+    const { data: files, error: listError } = await db.storage.from("track-audio").list(data.trackId, { limit: 100, search: fileName });
+    if (listError || !files?.some((file) => file.name === fileName)) throw new Error("الملف الصوتي غير موجود");
+    const { data: previous, error: previousError } = await db
       .from("tracks")
       .select("audio_path")
       .eq("id", data.trackId)
       .maybeSingle();
+    if (previousError || !previous) throw new Error("العمل غير موجود");
     const { data: track, error } = await db
       .from("tracks")
       .update({ audio_path: data.path })
@@ -119,16 +118,21 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const { data: files, error: listError } = await db.storage.from("track-audio").list(data.id);
-    if (listError) throw new Error("تعذر فحص ملفات العمل");
-    if (files?.length) {
-      const { error: removeError } = await db.storage
-        .from("track-audio")
-        .remove(files.map((file) => `${data.id}/${file.name}`));
+    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id").eq("id", data.id).maybeSingle();
+    if (trackError || !existingTrack) throw new Error("العمل غير موجود");
+    const files: string[] = [];
+    for (let offset = 0; ; offset += 100) {
+      const { data: page, error: listError } = await db.storage.from("track-audio").list(data.id, { limit: 100, offset });
+      if (listError) throw new Error("تعذر فحص ملفات العمل");
+      files.push(...(page ?? []).map((file) => `${data.id}/${file.name}`));
+      if (!page || page.length < 100) break;
+    }
+    if (files.length) {
+      const { error: removeError } = await db.storage.from("track-audio").remove(files);
       if (removeError) throw new Error("تعذر حذف الملف الصوتي");
     }
-    const { error } = await db.from("tracks").delete().eq("id", data.id);
-    if (error) throw new Error("تعذر حذف العمل");
+    const { data: deleted, error } = await db.from("tracks").delete().eq("id", data.id).select("id").maybeSingle();
+    if (error || !deleted) throw new Error("تعذر حذف العمل");
     return { ok: true };
   });
 
@@ -142,8 +146,8 @@ export const adminAddReview = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const { error } = await db.from("testimonials").insert({ ...data, status: "pending" });
-    if (error) throw new Error("تعذر إضافة الرأي");
+    const { data: review, error } = await db.from("testimonials").insert({ ...data, status: "pending" }).select("id").single();
+    if (error || !review) throw new Error("تعذر إضافة الرأي");
     return { ok: true };
   });
 
@@ -161,8 +165,8 @@ export const adminUpdateReviewStatus = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid(), status: z.enum(["approved", "rejected"]) }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const { error } = await db.from("testimonials").update({ status: data.status }).eq("id", data.id);
-    if (error) throw new Error("تعذر تحديث حالة الرأي");
+    const { data: review, error } = await db.from("testimonials").update({ status: data.status }).eq("id", data.id).select("id").maybeSingle();
+    if (error || !review) throw new Error("تعذر تحديث حالة الرأي");
     return { ok: true };
   });
 
@@ -170,8 +174,8 @@ export const adminDeleteReview = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const { error } = await db.from("testimonials").delete().eq("id", data.id);
-    if (error) throw new Error("تعذر حذف الرأي");
+    const { data: deleted, error } = await db.from("testimonials").delete().eq("id", data.id).select("id").maybeSingle();
+    if (error || !deleted) throw new Error("تعذر حذف الرأي");
     return { ok: true };
   });
 
@@ -191,8 +195,8 @@ export const adminUpdateOrder = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid(), status: z.enum(["new", "contacted", "in_progress", "awaiting_review", "revision_requested", "ready", "delivered", "cancelled"]) }))
   .handler(async ({ data }) => {
     const db = await requireAdmin();
-    const { error } = await db.from("orders").update({ status: data.status }).eq("id", data.id);
-    if (error) throw new Error("تعذر تحديث الطلب");
+    const { data: order, error } = await db.from("orders").update({ status: data.status }).eq("id", data.id).select("id").maybeSingle();
+    if (error || !order) throw new Error("تعذر تحديث الطلب");
     return { ok: true };
   });
 
@@ -200,8 +204,8 @@ export const adminUpdateOrderNotes = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid(), notes: z.string().trim().max(2000) }))
   .handler(async ({ data }) => {
     const db = await requireAdmin();
-    const { error } = await db.from("orders").update({ admin_notes: data.notes }).eq("id", data.id);
-    if (error) throw new Error("تعذر حفظ الملاحظة الداخلية");
+    const { data: order, error } = await db.from("orders").update({ admin_notes: data.notes }).eq("id", data.id).select("id").maybeSingle();
+    if (error || !order) throw new Error("تعذر حفظ الملاحظة الداخلية");
     return { ok: true };
   });
 
@@ -209,7 +213,7 @@ export const adminDeleteOrder = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin();
-    const { error } = await db.from("orders").delete().eq("id", data.id);
-    if (error) throw new Error("تعذر حذف الطلب");
+    const { data: deleted, error } = await db.from("orders").delete().eq("id", data.id).select("id").maybeSingle();
+    if (error || !deleted) throw new Error("تعذر حذف الطلب");
     return { ok: true };
   });
