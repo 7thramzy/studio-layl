@@ -54,6 +54,8 @@ const STATUS: Record<OrderStatus, string> = {
   cancelled: "ملغي",
 };
 
+const statusLabel = (status: string) => STATUS[status as OrderStatus] ?? status;
+
 const orderCodeOf = (details: string) =>
   details.match(/رقم الطلب:\s*(LAYL-[A-Z0-9-]+)/)?.[1] ?? "—";
 
@@ -89,7 +91,7 @@ const exportCsv = (rows: OrderRow[]) => {
       order.reference,
       order.event_date ?? "",
       order.details,
-      STATUS[order.status] ?? order.status,
+      statusLabel(order.status),
     ]
       .map(q)
       .join(","),
@@ -440,7 +442,7 @@ function Overview({
                   {newestOrder.work_type} · {(newestOrder.order_number || orderCodeOf(newestOrder.details))}
                 </span>
               </div>
-              <em>{STATUS[newestOrder.status] ?? newestOrder.status}</em>
+              <em>{statusLabel(newestOrder.status)}</em>
             </div>
           ) : (
             <div className="admin-empty">لا توجد طلبات بعد.</div>
@@ -741,7 +743,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
     initialData: initialOrders,
   });
   const filteredOrders = orders.filter((order) =>
-    `${order.order_number} ${order.name} ${order.phone} ${order.work_type} ${STATUS[order.status] ?? order.status}`
+    `${order.order_number} ${order.name} ${order.phone} ${order.work_type} ${statusLabel(order.status)}`
       .toLocaleLowerCase("ar")
       .includes(search.trim().toLocaleLowerCase("ar")),
   );
