@@ -14,7 +14,6 @@ export type AdminSession = {
   role: AdminRole;
 };
 
-type AdminDb = ReturnType<typeof createAdminDb>;
 function createAdminDb() {
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
@@ -120,13 +119,16 @@ export async function getAdminSession(): Promise<AdminSession | null> {
 
 export async function logoutAdmin() {
   const token = readCookie(SESSION_COOKIE);
+  let revokeError: { message: string } | null = null;
   if (token) {
     const db = createAdminDb();
-    await db
+    const { error } = await db
       .from("admin_sessions")
       .update({ revoked_at: new Date().toISOString() })
       .eq("token_hash", hashToken(token));
+    revokeError = error;
   }
   setSessionCookie("", 0);
+  if (revokeError) throw new Error("تعذر إبطال جلسة الدخول بالكامل");
   return { ok: true };
 }
