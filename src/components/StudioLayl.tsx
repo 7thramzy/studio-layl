@@ -922,6 +922,7 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
     [date, setDate] = useState(""),
     [details, setDetails] = useState(preset ? "مرجع: " + preset : ""),
     [phone, setPhone] = useState(""),
+    [website, setWebsite] = useState(""),
     [ver, setVer] = useState(VL["daf"] ?? "إيقاع ودف"),
     [adds, setAdds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false),
@@ -931,6 +932,8 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
     if (!name.trim() || saving) return;
     setSaving(true);
     setError("");
+    const whatsappWindow = window.open("about:blank", "_blank");
+    if (whatsappWindow) whatsappWindow.opener = null;
     let orderCode = "";
     try {
       const savedOrder = await saveOrder({
@@ -944,18 +947,20 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
           addons: adds,
           reference: preset,
           phone: phone.trim(),
+          website,
         },
       });
       orderCode = savedOrder.orderNumber;
     } catch {
+      whatsappWindow?.close();
       setSaving(false);
       setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
       return;
     }
     const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nنوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالجوال: ${phone || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
-    const whatsappWindow = window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-    if (!whatsappWindow) window.location.assign(whatsappUrl);
+    if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
+    else window.location.assign(whatsappUrl);
     setSavedCode(orderCode);
     setSaving(false);
   };
@@ -971,6 +976,15 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
         <h2>لنبدأ حكايتكم.</h2>
         <p className="intro">كلما كانت التفاصيل أوضح، اقتربنا أكثر من العمل الذي تتخيلونه.</p>
         <div className="form">
+          <label className="website-field" aria-hidden="true">
+            Website
+            <input
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
+          </label>
           <label>
             الاسم
             <input
