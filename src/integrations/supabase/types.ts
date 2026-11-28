@@ -157,6 +157,20 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      submit_order: {
+        Args: {
+          p_name: string;
+          p_work_type: string;
+          p_occasion?: string;
+          p_event_date?: string | null;
+          p_details?: string;
+          p_version?: string;
+          p_addons?: string[];
+          p_reference?: string;
+          p_phone?: string;
+        };
+        Returns: { order_number: string }[];
+      };
       increment_plays: {
         Args: { track_id: string };
         Returns: undefined;
