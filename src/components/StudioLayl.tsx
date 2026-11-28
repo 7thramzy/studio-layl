@@ -932,25 +932,24 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
     if (!name.trim() || saving) return;
     setSaving(true);
     setError("");
-    const orderCode = makeOrderCode();
-    const savedDetails = `رقم الطلب: ${orderCode}\n${details}`;
-    const { error: saveError } = await supabase.from("orders").insert({
-      name: name.trim(),
-      work_type: type,
-      occasion,
-      event_date: date || null,
-      details,
-      version: ver,
-      addons: adds,
-      reference: preset,
-      phone: phone.trim(),
-    }).select("order_number").single();
-    if (saveError) {
+    const { data: savedOrderRows, error: saveError } = await supabase.rpc("submit_order", {
+      p_name: name.trim(),
+      p_work_type: type,
+      p_occasion: occasion,
+      p_event_date: date || null,
+      p_details: details,
+      p_version: ver,
+      p_addons: adds,
+      p_reference: preset,
+      p_phone: phone.trim(),
+    });
+    const orderCode = savedOrderRows?.[0]?.order_number;
+    if (saveError || !orderCode) {
       setSaving(false);
       setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
       return;
     }
-    const msg = `طلب جديد من موقع استوديو ليل\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nنوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالجوال: ${phone || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليال\\nرقم الطلب: ${orderCode}\\nالاسم: ${name}\\nنوع العمل: ${type}\\nالمناسبة: ${occasion}\\nالتاريخ: ${date || "غير محدد"}\\nالجوال: ${phone || "غير محدد"}\\nالنسخة: ${ver}\\nالإضافات: ${adds.join("، ") || "لا يوجد"}\\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     const whatsappWindow = window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     if (!whatsappWindow) window.location.assign(whatsappUrl);
