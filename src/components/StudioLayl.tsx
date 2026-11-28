@@ -897,7 +897,7 @@ function TrackDetailsModal({
 function RequestModal({ close, preset }: { close: () => void; preset: string }) {
   const saveOrder = useServerFn(submitOrder);
   const [name, setName] = useState(""),
-    [type, setType] = useState("زفة"),
+    [type, setType] = useState<"زفة" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة">("زفة"),
     [occasion, setOccasion] = useState(""),
     [date, setDate] = useState(""),
     [details, setDetails] = useState(preset ? "مرجع: " + preset : ""),
