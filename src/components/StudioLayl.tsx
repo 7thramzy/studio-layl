@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { listTracks, recommendTracks, submitOrder } from "@/lib/studio.functions";
+import { listTracks, recommendTracks, submitOrder, incrementTrackPlay } from "@/lib/studio.functions";
 import type { PublicTrack } from "@/lib/studio.server";
 import {
   AudioLines,
@@ -112,6 +112,7 @@ export default function App() {
         : null) || "dark",
   );
   const fetchTracks = useServerFn(listTracks);
+  const recordTrackPlay = useServerFn(incrementTrackPlay);
   const { data: tracks = [], isLoading: loadingTracks } = useQuery({
     queryKey: ["tracks"],
     queryFn: () => fetchTracks(),
@@ -251,8 +252,8 @@ export default function App() {
       return;
     }
     setDock(t.id);
-    void supabase.rpc("increment_plays", { track_id: t.id }).then(({ error }) => {
-      if (error) console.warn("[Studio] Could not record play count", error);
+    void recordTrackPlay({ data: { trackId: t.id } }).catch((error) => {
+      console.warn("[Studio] Could not record play count", error);
     });
     if (t.audioUrl && audio.current) {
       void loadWaveform(t);
