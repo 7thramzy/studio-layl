@@ -145,11 +145,10 @@ export default function App() {
     [detailsFor, setDetailsFor] = useState<Track | null>(null);
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
-  const [waveforms, setWaveforms] = useState<Record<string, number[]>>({});
   const audio = useRef<HTMLAudioElement>(null),
     tk = useRef(0),
     deep = useRef(false),
-    waveformBusy = useRef(new Set<string>());
+    countedPlays = useRef(new Set<string>());
   useEffect(() => {
     document.documentElement.dataset["theme"] = theme;
     localStorage.setItem("layl-theme", theme);
@@ -251,11 +250,7 @@ export default function App() {
       return;
     }
     setDock(t.id);
-    void recordTrackPlay({ data: { trackId: t.id } }).catch((error) => {
-      console.warn("[Studio] Could not record play count", error);
-    });
     if (t.audioUrl && audio.current) {
-      void loadWaveform(t);
       audio.current.src = t.audioUrl;
       const savedPosition = Number(localStorage.getItem(`layl-position-${t.id}`) || 0);
       if (savedPosition > 0) audio.current.currentTime = savedPosition;
@@ -263,33 +258,6 @@ export default function App() {
         .play()
         .then(() => setPlaying(t.id))
         .catch(() => notify("تعذر تشغيل الملف؛ تحقق من المسار."));
-    }
-  };
-  const loadWaveform = async (t: Track) => {
-    if (!t.audioUrl || waveforms[t.id] || waveformBusy.current.has(t.id)) return;
-    waveformBusy.current.add(t.id);
-    try {
-      const AC =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const context = new AC();
-      const buffer = await fetch(t.audioUrl)
-        .then((response) => response.arrayBuffer())
-        .then((data) => context.decodeAudioData(data));
-      const channel = buffer.getChannelData(0);
-      const bars = 19;
-      const size = Math.max(1, Math.floor(channel.length / bars));
-      const values = Array.from({ length: bars }, (_, i) => {
-        let peak = 0;
-        for (let j = i * size; j < Math.min(channel.length, (i + 1) * size); j += 1)
-          peak = Math.max(peak, Math.abs(channel[j]));
-        return Math.max(18, Math.round(peak * 100));
-      });
-      setWaveforms((old) => ({ ...old, [t.id]: values }));
-    } catch {
-      notify("تعذر تجهيز الموجة الصوتية، ستستمر المعاينة بشكل طبيعي.");
-    } finally {
-      waveformBusy.current.delete(t.id);
     }
   };
   const pick = (t: Track) => {
@@ -329,6 +297,15 @@ export default function App() {
     <div className="shell">
       <audio
         ref={audio}
+        preload="none"
+        onPlay={() => {
+          if (cur?.id && !countedPlays.current.has(cur.id)) {
+            countedPlays.current.add(cur.id);
+            void recordTrackPlay({ data: { trackId: cur.id } }).catch((error) => {
+              console.warn("[Studio] Could not record play count", error);
+            });
+          }
+        }}
         onEnded={() => setPlaying(null)}
         onTimeUpdate={(e) => {
           setTime(e.currentTarget.currentTime);
@@ -585,12 +562,8 @@ export default function App() {
             {visible.map((t, i) => (
               <article className="track motion-item" id={"w-" + t.id} key={t.id}>
                 <div className="cover">
-                  <div className={waveforms[t.id] ? "wave real" : "wave"}>
-                    {(waveforms[t.id] ?? Array.from({ length: 19 }, () => null)).map(
-                      (height, n) => (
-                        <i key={n} style={height ? { height: `${height}%` } : undefined} />
-                      ),
-                    )}
+                  <div className="wave" aria-hidden="true">
+                    {Array.from({ length: 19 }, (_, n) => <i key={n} />)}
                   </div>
                   <span className="num">{String(i + 1).padStart(2, "0")}</span>
                   <button className="play" onClick={() => play(t)} aria-label="تشغيل">
