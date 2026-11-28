@@ -247,6 +247,11 @@ export default function App() {
     setDur(0);
     if (!t.audioUrl || !audio.current) {
       setDock(null);
+      if (!t.audioUrl && t.youtubeUrl) {
+        window.open(t.youtubeUrl, "_blank", "noopener,noreferrer");
+        notify("فتحنا معاينة العمل على يوتيوب.");
+        return;
+      }
       notify("المعاينة الصوتية غير متاحة لهذا العمل حاليًا.");
       return;
     }
