@@ -29,6 +29,7 @@ import {
   adminListReviews,
   adminUpdateReviewStatus,
   adminUpdateOrder,
+  adminUpdateOrderNotes,
 } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -712,6 +713,7 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
 function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const { data: orders = initialOrders } = useQuery({
     queryKey: ["orders"],
     queryFn: () => adminListOrders(),
@@ -766,6 +768,31 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
                   >
                     <MessageCircle size={13} /> {order.phone}
                   </a>
+                )}
+                {!readOnly && (
+                  <div className="admin-order-notes">
+                    <textarea
+                      value={notes[order.id] ?? order.admin_notes}
+                      onChange={(event) =>
+                        setNotes((current) => ({ ...current, [order.id]: event.target.value }))
+                      }
+                      rows={2}
+                      maxLength={2000}
+                      placeholder="ملاحظة داخلية لا تظهر للعميل..."
+                      aria-label="ملاحظة داخلية للطلب"
+                    />
+                    <button
+                      className="admin-note-save"
+                      onClick={async () => {
+                        await adminUpdateOrderNotes({
+                          data: { id: order.id, notes: notes[order.id] ?? order.admin_notes },
+                        });
+                        await qc.invalidateQueries({ queryKey: ["orders"] });
+                      }}
+                    >
+                      حفظ الملاحظة
+                    </button>
+                  </div>
                 )}
               </div>
               <select
