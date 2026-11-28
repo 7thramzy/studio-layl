@@ -38,6 +38,48 @@ export const adminAddTrack = createServerFn({ method: "POST" })
     return track;
   });
 
+export const adminCreateTrackUpload = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      trackId: z.string().uuid(),
+      extension: z.enum(["mp3", "m4a", "aac", "wav", "ogg", "flac"]),
+      contentType: z.enum([
+        "audio/mpeg",
+        "audio/mp4",
+        "audio/aac",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/ogg",
+        "audio/flac",
+      ]),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const db = await requireAdmin();
+    const path = `${data.trackId}/${crypto.randomUUID()}.${data.extension}`;
+    const { data: signed, error } = await db.storage
+      .from("track-audio")
+      .createSignedUploadUrl(path, { upsert: false });
+    if (error || !signed) throw new Error("تعذر تجهيز رفع الملف الصوتي");
+    return { path, token: signed.token };
+  });
+
+export const adminAttachTrackAudio = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ trackId: z.string().uuid(), path: z.string().min(1).max(500) }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin();
+    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes(".."))
+      throw new Error("Invalid audio path");
+    const { data: track, error } = await db
+      .from("tracks")
+      .update({ audio_path: data.path })
+      .eq("id", data.trackId)
+      .select("id")
+      .single();
+    if (error || !track) throw new Error("تعذر ربط الملف بالعمل");
+    return { ok: true };
+  });
+
 export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
