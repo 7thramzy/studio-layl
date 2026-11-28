@@ -122,7 +122,7 @@ export default function AdminDashboard() {
       </AdminShell>
     );
   }
-  if (session.role !== "admin") {
+  if (!["admin", "editor", "viewer"].includes(session.role)) {
     return (
       <AdminShell>
         <div className="admin-access-denied">
@@ -320,7 +320,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           <div className="admin-avatar">{session.username.slice(0, 1).toUpperCase()}</div>
           <div>
             <strong>{session.username}</strong>
-            <small>مدير النظام</small>
+            <small>{session.role === "admin" ? "مدير النظام" : session.role === "editor" ? "محرر المحتوى" : "مشاهدة فقط"}</small>
           </div>
           <button onClick={onLogout} aria-label="تسجيل الخروج">
             <LogOut size={15} />
@@ -353,9 +353,9 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
               onOpen={setTab}
             />
           )}
-          {tab === "tracks" && <TracksAdmin tracks={tracks} loading={tracksLoading} />}
-          {tab === "orders" && <OrdersBoard orders={orders} />}
-          {tab === "reviews" && <ReviewsAdmin reviews={reviews} />}
+          {tab === "tracks" && <TracksAdmin tracks={tracks} loading={tracksLoading} readOnly={session.role === "viewer"} />}
+          {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
+          {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
         </div>
       </section>
     </div>
@@ -501,7 +501,7 @@ function StatCard({
   );
 }
 
-function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean }) {
+function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: boolean; readOnly: boolean }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("زفات");
@@ -588,6 +588,7 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
   };
   return (
     <div className="admin-section-stack">
+      {!readOnly && (
       <div className="admin-panel-card admin-form-card">
         <div className="admin-card-heading">
           <div>
@@ -663,6 +664,7 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
           )}
         </div>
       </div>
+      )}
       <div className="admin-panel-card">
         <div className="admin-card-heading">
           <div>
@@ -688,6 +690,7 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
                   </span>
                 </div>
                 <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
+                {!readOnly && (
                 <button
                   className="admin-icon-danger"
                   onClick={async () => {
@@ -698,6 +701,7 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
                 >
                   <Trash2 size={16} />
                 </button>
+                )}
               </div>
             ))}
             {!tracks.length && <div className="admin-empty">لا توجد أعمال منشورة بعد.</div>}
@@ -708,7 +712,7 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
   );
 }
 
-function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
+function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
   const qc = useQueryClient();
   const { data: orders = initialOrders } = useQuery({
     queryKey: ["orders"],
@@ -752,6 +756,7 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
                 )}
               </div>
               <select
+                disabled={readOnly}
                 value={order.status}
                 aria-label="حالة الطلب"
                 onChange={async (event) => {
@@ -765,6 +770,7 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
                   </option>
                 ))}
               </select>
+              {!readOnly && (
               <button
                 className="admin-icon-danger"
                 onClick={async () => {
@@ -775,6 +781,7 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
               >
                 <Trash2 size={16} />
               </button>
+              )}
             </div>
           ))}
           {!orders.length && <div className="admin-empty">لا توجد طلبات بعد.</div>}
@@ -786,8 +793,10 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
 
 function ReviewsAdmin({
   reviews: initialReviews,
+  readOnly,
 }: {
   reviews: { id: string; name: string; body: string; city: string | null; status: string }[];
+  readOnly: boolean;
 }) {
   const qc = useQueryClient();
   const { data: reviews = initialReviews } = useQuery({
@@ -800,6 +809,7 @@ function ReviewsAdmin({
   const [body, setBody] = useState("");
   return (
     <div className="admin-section-stack">
+      {!readOnly && (
       <div className="admin-panel-card admin-form-card">
         <div className="admin-card-heading">
           <div>
@@ -838,6 +848,7 @@ function ReviewsAdmin({
           <Plus size={16} /> إضافة الرأي
         </button>
       </div>
+      )}
       <div className="admin-panel-card">
         <div className="admin-card-heading">
           <div>
@@ -856,7 +867,7 @@ function ReviewsAdmin({
                 <strong>{review.name}</strong>
                 <span>{review.city || "عميل استوديو ليال"} · {review.status === "approved" ? "منشور" : review.status === "rejected" ? "مرفوض" : "بانتظار الموافقة"}</span>
               </div>
-              {review.status !== "approved" && <button
+              {!readOnly && review.status !== "approved" && <button
                 className="admin-primary"
                 onClick={async () => {
                   await adminUpdateReviewStatus({ data: { id: review.id, status: "approved" } });
@@ -866,6 +877,7 @@ function ReviewsAdmin({
               >
                 <CheckCircle2 size={15} /> موافقة
               </button>}
+              {!readOnly && (
               <button
                 className="admin-icon-danger"
                 onClick={async () => {
@@ -876,6 +888,7 @@ function ReviewsAdmin({
               >
                 <Trash2 size={16} />
               </button>
+              )}
             </div>
           ))}
           {!reviews.length && <div className="admin-empty">لا توجد آراء منشورة بعد.</div>}
