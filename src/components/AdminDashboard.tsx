@@ -10,6 +10,7 @@ import {
   LogOut,
   MessageCircle,
   Plus,
+  Pencil,
   Settings2,
   ShieldCheck,
   Trash2,
@@ -20,6 +21,7 @@ import { adminLogin, adminLogout, adminSession } from "@/lib/admin-auth.function
 import {
   adminAddReview,
   adminAddTrack,
+  adminUpdateTrack,
   adminCreateTrackUpload,
   adminAttachTrackAudio,
   adminDeleteOrder,
@@ -506,24 +508,45 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
   const [description, setDescription] = useState("");
   const [artist, setArtist] = useState("استوديو ليال");
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [featured, setFeatured] = useState(false);
+  const [sortOrder, setSortOrder] = useState(0);
   const [yt, setYt] = useState("");
   const [lyrics, setLyrics] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const add = async () => {
+  const resetForm = () => {
+    setTitle("");
+    setCategory("زفات");
+    setDescription("");
+    setArtist("استوديو ليال");
+    setAudioFile(null);
+    setYt("");
+    setLyrics("");
+    setFeatured(false);
+    setSortOrder(0);
+    setEditingId(null);
+  };
+  const editTrack = (track: Track) => {
+    setEditingId(track.id);
+    setTitle(track.title);
+    setCategory(track.category as "زفات" | "شيلات" | "مخصص");
+    setDescription(track.description);
+    setArtist(track.artist);
+    setYt(track.youtubeUrl ?? "");
+    setLyrics(track.lyrics);
+    setFeatured(track.featured);
+    setSortOrder(track.sortOrder);
+    setAudioFile(null);
+    setMessage("");
+  };
+  const save = async () => {
     if (audioFile && audioFile.size > 50 * 1024 * 1024) {
       setMessage("حجم الملف يتجاوز الحد المسموح (50MB).");
       return;
     }
     const extension = audioFile?.name.split(".").pop()?.toLowerCase();
-    const audioTypes: Record<string, string> = {
-      mp3: "audio/mpeg",
-      m4a: "audio/mp4",
-      aac: "audio/aac",
-      wav: "audio/wav",
-      ogg: "audio/ogg",
-      flac: "audio/flac",
-    };
+    const audioTypes: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac" };
     const contentType = extension ? audioTypes[extension] : undefined;
     if (audioFile && (!extension || !contentType)) {
       setMessage("صيغة الملف غير مدعومة. استخدم MP3 أو M4A أو AAC أو WAV أو OGG أو FLAC.");
@@ -532,54 +555,34 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
     setBusy(true);
     setMessage("");
     let createdTrackId: string | undefined;
+    let targetTrackId = editingId;
     try {
-      const created = await adminAddTrack({
-        data: {
-          title: title.trim(),
-          category,
-          description: description.trim(),
-          artist: artist.trim() || "استوديو ليال",
-          youtubeUrl: yt.trim(),
-          lyrics: lyrics.trim(),
-        },
-      });
-      createdTrackId = created.id;
-      if (audioFile && extension && contentType) {
+      const trackData = { title: title.trim(), category, description: description.trim(), artist: artist.trim() || "استوديو ليال", youtubeUrl: yt.trim(), lyrics: lyrics.trim(), featured, sortOrder };
+      if (editingId) {
+        await adminUpdateTrack({ data: { ...trackData, id: editingId } });
+      } else {
+        const created = await adminAddTrack({ data: trackData });
+        createdTrackId = created.id;
+        targetTrackId = created.id;
+      }
+      if (audioFile && extension && contentType && targetTrackId) {
         const signed = await adminCreateTrackUpload({
           data: {
-            trackId: created.id,
+            trackId: targetTrackId,
             extension: extension as "mp3" | "m4a" | "aac" | "wav" | "ogg" | "flac",
-            contentType: contentType as
-              | "audio/mpeg"
-              | "audio/mp4"
-              | "audio/aac"
-              | "audio/wav"
-              | "audio/x-wav"
-              | "audio/ogg"
-              | "audio/flac",
+            contentType: contentType as "audio/mpeg" | "audio/mp4" | "audio/aac" | "audio/wav" | "audio/x-wav" | "audio/ogg" | "audio/flac",
           },
         });
-        const { error: uploadError } = await supabase.storage
-          .from("track-audio")
-          .uploadToSignedUrl(signed.path, signed.token, audioFile, {
-            contentType,
-            upsert: false,
-          });
+        const { error: uploadError } = await supabase.storage.from("track-audio").uploadToSignedUrl(signed.path, signed.token, audioFile, { contentType, upsert: false });
         if (uploadError) throw uploadError;
-        await adminAttachTrackAudio({ data: { trackId: created.id, path: signed.path } });
+        await adminAttachTrackAudio({ data: { trackId: targetTrackId, path: signed.path } });
       }
-      setTitle("");
-      setDescription("");
-      setAudioFile(null);
-      setYt("");
-      setLyrics("");
-      setMessage("تمت إضافة العمل إلى المكتبة.");
+      resetForm();
+      setMessage(editingId ? "تم تحديث بيانات العمل." : "تمت إضافة العمل إلى المكتبة.");
       await qc.invalidateQueries({ queryKey: ["tracks"] });
     } catch {
-      if (createdTrackId) {
-        await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
-      }
-      setMessage("تعذر حفظ العمل أو رفع الملف الصوتي. لم يُنشر العمل.");
+      if (createdTrackId) await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
+      setMessage("تعذر حفظ بيانات العمل أو رفع الملف الصوتي.");
     } finally {
       setBusy(false);
     }
@@ -590,8 +593,8 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
       <div className="admin-panel-card admin-form-card">
         <div className="admin-card-heading">
           <div>
-            <span className="admin-kicker">إضافة إلى المكتبة</span>
-            <h3>عمل صوتي جديد</h3>
+            <span className="admin-kicker">{editingId ? "تحديث المكتبة" : "إضافة إلى المكتبة"}</span>
+            <h3>{editingId ? "تعديل بيانات العمل" : "عمل صوتي جديد"}</h3>
           </div>
           <FileAudio size={20} />
         </div>
@@ -646,19 +649,32 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
             كلمات العمل <small>(اختياري)</small>
             <textarea value={lyrics} onChange={(event) => setLyrics(event.target.value)} />
           </label>
+          <label>
+            <input type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />
+            اختيار الاستوديو
+          </label>
+          <label>
+            ترتيب الظهور
+            <input type="number" min={0} max={9999} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value))} />
+          </label>
         </div>
         <div className="admin-form-actions">
           <button
             className="admin-primary"
             disabled={!title.trim() || busy}
-            onClick={() => void add()}
+            onClick={() => void save()}
           >
-            <Plus size={16} /> {busy ? "جارٍ الحفظ..." : "إضافة العمل"}
+            <Plus size={16} /> {busy ? "جارٍ الحفظ..." : editingId ? "حفظ التعديلات" : "إضافة العمل"}
           </button>
           {message && (
             <span className="admin-success">
               <CheckCircle2 size={15} /> {message}
             </span>
+          )}
+          {editingId && (
+            <button className="admin-secondary" onClick={resetForm} disabled={busy}>
+              إلغاء التعديل
+            </button>
           )}
         </div>
       </div>
@@ -688,6 +704,11 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
                   </span>
                 </div>
                 <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
+                {!readOnly && (
+                  <button className="admin-icon-edit" onClick={() => editTrack(track)} aria-label="تعديل العمل">
+                    <Pencil size={15} />
+                  </button>
+                )}
                 {!readOnly && (
                 <button
                   className="admin-icon-danger"
