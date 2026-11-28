@@ -714,27 +714,43 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
 
 function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
   const qc = useQueryClient();
+  const [search, setSearch] = useState("");
   const { data: orders = initialOrders } = useQuery({
     queryKey: ["orders"],
     queryFn: () => adminListOrders(),
     initialData: initialOrders,
   });
+  const filteredOrders = orders.filter((order) =>
+    `${order.order_number} ${order.name} ${order.phone} ${order.work_type} ${STATUS[order.status] ?? order.status}`
+      .toLocaleLowerCase("ar")
+      .includes(search.trim().toLocaleLowerCase("ar")),
+  );
   return (
     <div className="admin-section-stack">
       <div className="admin-section-toolbar">
         <div>
           <span className="admin-kicker">رسائل العملاء</span>
           <h2>
-            الطلبات الواردة <small>({orders.length})</small>
+            الطلبات الواردة <small>({filteredOrders.length})</small>
           </h2>
         </div>
-        <button className="admin-secondary" onClick={() => exportCsv(orders)}>
-          <Download size={15} /> تصدير CSV
-        </button>
+        <div className="admin-order-toolbar-actions">
+          <input
+            className="admin-order-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="ابحث بالاسم أو الرقم أو الجوال..."
+            aria-label="البحث في الطلبات"
+          />
+          <button className="admin-secondary" onClick={() => exportCsv(orders)}>
+            <Download size={15} /> تصدير CSV
+          </button>
+        </div>
       </div>
       <div className="admin-panel-card">
         <div className="admin-table admin-orders-table">
-          {orders.map((order) => (
+          {filteredOrders.map((order) => (
             <div className="admin-table-row admin-order-row" key={order.id}>
               <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
               <div className="admin-table-main">
@@ -784,7 +800,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
               )}
             </div>
           ))}
-          {!orders.length && <div className="admin-empty">لا توجد طلبات بعد.</div>}
+          {!filteredOrders.length && <div className="admin-empty">{search ? "لا توجد نتائج مطابقة للبحث." : "لا توجد طلبات بعد."}</div>}
         </div>
       </div>
     </div>
