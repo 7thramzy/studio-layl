@@ -36,7 +36,11 @@ type Tab = "overview" | "tracks" | "orders" | "reviews";
 
 const STATUS: Record<string, string> = {
   new: "جديد",
+  contacted: "تم التواصل",
   in_progress: "قيد التنفيذ",
+  awaiting_review: "بانتظار المراجعة",
+  revision_requested: "مطلوب تعديل",
+  ready: "جاهز للتسليم",
   delivered: "تم التسليم",
   cancelled: "ملغي",
 };
@@ -66,7 +70,7 @@ const exportCsv = (rows: OrderRow[]) => {
   ];
   const body = rows.map((order) =>
     [
-      orderCodeOf(order.details),
+      (order.order_number || orderCodeOf(order.details)),
       order.created_at.slice(0, 10),
       order.name,
       order.phone,
