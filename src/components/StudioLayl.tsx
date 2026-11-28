@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
 import { listTracks, recommendTracks, submitOrder, incrementTrackPlay } from "@/lib/studio.functions";
 import type { PublicTrack } from "@/lib/studio.server";
 import {
