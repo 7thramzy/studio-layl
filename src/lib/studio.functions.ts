@@ -60,7 +60,7 @@ const orderInput = z.object({
   name: z.string().trim().min(1).max(80),
   workType: z.string().trim().min(1).max(80),
   occasion: z.string().max(160).default(""),
-  eventDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).nullable().optional(),
+  eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   details: z.string().max(1500).default(""),
   version: z.string().max(80).default(""),
   addons: z.array(z.string().max(100)).max(20).default([]),
