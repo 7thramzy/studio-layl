@@ -16,51 +16,6 @@ export type PublicTrack = {
   plays: number;
 };
 
-const DEMO_TRACKS: PublicTrack[] = [
-  {
-    id: "demo-zaffa-layali",
-    title: "زفة ليالي العمر",
-    category: "زفات",
-    duration: "03:18",
-    description: "إحساس ملكي هادئ لبداية ليلة لا تُنسى.",
-    featured: true,
-    audioUrl: null,
-    artist: "استوديو ليل",
-    versions: ["daf", "full"],
-    youtubeUrl: null,
-    lyrics: "ليلة فرح تضيء بالحب والتهاني...",
-    plays: 248,
-  },
-  {
-    id: "demo-shilat-fakhr",
-    title: "شيلة يوم الفخر",
-    category: "شيلات",
-    duration: "02:42",
-    description: "إيقاع حماسي يرفع صوت الإنجاز ويحتفي بالوصول.",
-    featured: true,
-    audioUrl: null,
-    artist: "استوديو ليل",
-    versions: ["full", "pure"],
-    youtubeUrl: null,
-    lyrics: "هذا يوم الفخر والفرحة لها عنوان...",
-    plays: 196,
-  },
-  {
-    id: "demo-welcome-naghma",
-    title: "نغمة الترحيب",
-    category: "مخصص",
-    duration: "02:56",
-    description: "ترحيب دافئ يفتح المناسبة بإيقاع أنيق ومتزن.",
-    featured: false,
-    audioUrl: null,
-    artist: "استوديو ليل",
-    versions: ["daf", "pure"],
-    youtubeUrl: null,
-    lyrics: "يا هلا بمن حضر، يا مرحبًا بالفرح...",
-    plays: 137,
-  },
-];
-
 function publicClient() {
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
   return createClient<Database>(process.env["SUPABASE_URL"]!, key, {
@@ -86,7 +41,8 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       )
       .order("sort_order")
       .order("created_at", { ascending: false });
-    if (error || !data?.length) return DEMO_TRACKS;
+    if (error) throw new Error(`TRACKS_QUERY_FAILED: ${error.message}`);
+    if (!data?.length) return [];
     const paths = data.map((t) => t.audio_path).filter((p): p is string => !!p);
     const urls = new Map<string, string>();
     if (paths.length) {
@@ -111,7 +67,8 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       plays: t.plays,
       audioUrl: t.audio_path ? (urls.get(t.audio_path) ?? null) : null,
     }));
-  } catch {
-    return DEMO_TRACKS;
+  } catch (error) {
+    console.error("[Studio] Failed to load published tracks", error);
+    throw error;
   }
 }
