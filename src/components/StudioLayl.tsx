@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listTracks, listTestimonials, recommendTracks, submitOrder, incrementTrackPlay } from "@/lib/studio.functions";
+import { listTracks, listTestimonials, recommendTracks, submitOrder, incrementTrackPlay, refreshTrackAudio } from "@/lib/studio.functions";
 import type { PublicTrack } from "@/lib/studio.server";
 import {
   AudioLines,
@@ -112,6 +112,8 @@ export default function App() {
   );
   const fetchTracks = useServerFn(listTracks);
   const recordTrackPlay = useServerFn(incrementTrackPlay);
+  const refreshAudio = useServerFn(refreshTrackAudio);
+  const queryClient = useQueryClient();
   const { data: tracks = [], isLoading: loadingTracks } = useQuery({
     queryKey: ["tracks"],
     queryFn: () => fetchTracks(),
@@ -146,7 +148,6 @@ export default function App() {
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const audio = useRef<HTMLAudioElement>(null),
-    tk = useRef(0),
     deep = useRef(false),
     countedPlays = useRef(new Set<string>());
   useEffect(() => {
@@ -240,7 +241,7 @@ export default function App() {
     audio.current?.pause();
     setPlaying(null);
   };
-  const start = (t: Track) => {
+  const start = async (t: Track) => {
     stop();
     setTime(0);
     setDur(0);
@@ -250,14 +251,20 @@ export default function App() {
       return;
     }
     setDock(t.id);
-    if (t.audioUrl && audio.current) {
-      audio.current.src = t.audioUrl;
+    try {
+      const refreshed = await refreshAudio({ data: { trackId: t.id } });
+      queryClient.setQueryData<Track[]>(["tracks"], (current) =>
+        current?.map((item) => item.id === t.id ? { ...item, audioUrl: refreshed.audioUrl } : item),
+      );
+      if (!audio.current) throw new Error("Audio player unavailable");
+      audio.current.src = refreshed.audioUrl;
       const savedPosition = Number(localStorage.getItem(`layl-position-${t.id}`) || 0);
       if (savedPosition > 0) audio.current.currentTime = savedPosition;
-      void audio.current
-        .play()
-        .then(() => setPlaying(t.id))
-        .catch(() => notify("تعذر تشغيل الملف؛ تحقق من المسار."));
+      await audio.current.play();
+      setPlaying(t.id);
+    } catch {
+      setPlaying(null);
+      notify("تعذر تشغيل المعاينة الآن. حاول مرة أخرى لاحقًا.");
     }
   };
   const pick = (t: Track) => {
