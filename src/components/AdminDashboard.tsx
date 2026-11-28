@@ -20,6 +20,8 @@ import { adminLogin, adminLogout, adminSession } from "@/lib/admin-auth.function
 import {
   adminAddReview,
   adminAddTrack,
+  adminCreateTrackUpload,
+  adminAttachTrackAudio,
   adminDeleteOrder,
   adminDeleteReview,
   adminDeleteTrack,
@@ -36,7 +38,11 @@ type Tab = "overview" | "tracks" | "orders" | "reviews";
 
 const STATUS: Record<string, string> = {
   new: "جديد",
+  contacted: "تم التواصل",
   in_progress: "قيد التنفيذ",
+  awaiting_review: "بانتظار المراجعة",
+  revision_requested: "مطلوب تعديل",
+  ready: "جاهز للتسليم",
   delivered: "تم التسليم",
   cancelled: "ملغي",
 };
@@ -66,7 +72,7 @@ const exportCsv = (rows: OrderRow[]) => {
   ];
   const body = rows.map((order) =>
     [
-      orderCodeOf(order.details),
+      (order.order_number || (order.order_number || orderCodeOf(order.details))),
       order.created_at.slice(0, 10),
       order.name,
       order.phone,
@@ -436,7 +442,7 @@ function Overview({
               <div>
                 <strong>{newestOrder.name}</strong>
                 <span>
-                  {newestOrder.work_type} · {orderCodeOf(newestOrder.details)}
+                  {newestOrder.work_type} · {(newestOrder.order_number || orderCodeOf(newestOrder.details))}
                 </span>
               </div>
               <em>{STATUS[newestOrder.status] ?? newestOrder.status}</em>
@@ -505,33 +511,82 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("زفات");
   const [description, setDescription] = useState("");
-  const [artist, setArtist] = useState("استوديو ليل الأمسيات");
+  const [artist, setArtist] = useState("استوديو ليال");
+  const [audioFile, setAudioFile] = useState<File | null>(null);
   const [yt, setYt] = useState("");
   const [lyrics, setLyrics] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const add = async () => {
+    if (audioFile && audioFile.size > 50 * 1024 * 1024) {
+      setMessage("حجم الملف يتجاوز الحد المسموح (50MB).");
+      return;
+    }
+    const extension = audioFile?.name.split(".").pop()?.toLowerCase();
+    const audioTypes: Record<string, string> = {
+      mp3: "audio/mpeg",
+      m4a: "audio/mp4",
+      aac: "audio/aac",
+      wav: "audio/wav",
+      ogg: "audio/ogg",
+      flac: "audio/flac",
+    };
+    const contentType = extension ? audioTypes[extension] : undefined;
+    if (audioFile && (!extension || !contentType)) {
+      setMessage("صيغة الملف غير مدعومة. استخدم MP3 أو M4A أو AAC أو WAV أو OGG أو FLAC.");
+      return;
+    }
     setBusy(true);
     setMessage("");
+    let createdTrackId: string | undefined;
     try {
-      await adminAddTrack({
+      const created = await adminAddTrack({
         data: {
           title: title.trim(),
           category,
           description: description.trim(),
-          artist: artist.trim() || "استوديو ليل الأمسيات",
+          artist: artist.trim() || "استوديو ليال",
           youtubeUrl: yt.trim(),
           lyrics: lyrics.trim(),
         },
       });
+      createdTrackId = created.id;
+      if (audioFile && extension && contentType) {
+        const signed = await adminCreateTrackUpload({
+          data: {
+            trackId: created.id,
+            extension: extension as "mp3" | "m4a" | "aac" | "wav" | "ogg" | "flac",
+            contentType: contentType as
+              | "audio/mpeg"
+              | "audio/mp4"
+              | "audio/aac"
+              | "audio/wav"
+              | "audio/x-wav"
+              | "audio/ogg"
+              | "audio/flac",
+          },
+        });
+        const { error: uploadError } = await supabase.storage
+          .from("track-audio")
+          .uploadToSignedUrl(signed.path, signed.token, audioFile, {
+            contentType,
+            upsert: false,
+          });
+        if (uploadError) throw uploadError;
+        await adminAttachTrackAudio({ data: { trackId: created.id, path: signed.path } });
+      }
       setTitle("");
       setDescription("");
+      setAudioFile(null);
       setYt("");
       setLyrics("");
       setMessage("تمت إضافة العمل إلى المكتبة.");
       await qc.invalidateQueries({ queryKey: ["tracks"] });
     } catch {
-      setMessage("تعذر حفظ العمل الآن.");
+      if (createdTrackId) {
+        await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
+      }
+      setMessage("تعذر حفظ العمل أو رفع الملف الصوتي. لم يُنشر العمل.");
     } finally {
       setBusy(false);
     }
@@ -574,6 +629,15 @@ function TracksAdmin({ tracks, loading }: { tracks: Track[]; loading: boolean })
               onChange={(event) => setDescription(event.target.value)}
               placeholder="وصف قصير للعمل"
             />
+          </label>
+          <label className="wide">
+            الملف الصوتي <small>(اختياري · حتى 50MB)</small>
+            <input
+              type="file"
+              accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/x-wav,audio/ogg,audio/flac,.mp3,.m4a,.aac,.wav,.ogg,.flac"
+              onChange={(event) => setAudioFile(event.target.files?.[0] ?? null)}
+            />
+            {audioFile && <small>{audioFile.name}</small>}
           </label>
           <label className="wide">
             رابط يوتيوب
@@ -679,7 +743,7 @@ function OrdersBoard({ orders: initialOrders }: { orders: OrderRow[] }) {
                   {order.name} <small>{order.work_type}</small>
                 </strong>
                 <span>
-                  <bdi dir="ltr">{orderCodeOf(order.details)}</bdi> ·{" "}
+                  <bdi dir="ltr">{(order.order_number || orderCodeOf(order.details))}</bdi> ·{" "}
                   {order.event_date || "التاريخ غير محدد"}
                 </span>
                 {order.phone && (

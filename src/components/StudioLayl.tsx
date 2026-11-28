@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
-import { listTracks, recommendTracks } from "@/lib/studio.functions";
+import { listTracks, recommendTracks, submitOrder, incrementTrackPlay } from "@/lib/studio.functions";
 import type { PublicTrack } from "@/lib/studio.server";
 import {
   AudioLines,
@@ -64,56 +63,7 @@ const contactIcon = (href: string) => {
   if (href.includes("tiktok")) return <Music2 size={17} />;
   return <MessageCircle size={17} />;
 };
-// Synthesized preview used until a real audio file is uploaded for a work.
-let ac: AudioContext | undefined,
-  tmr = 0,
-  stp = 0;
-const tone = (f: number, d: number, ty: OscillatorType, v: number) => {
-  const a = ac!,
-    t = a.currentTime + 0.02,
-    o = a.createOscillator(),
-    g = a.createGain();
-  o.type = ty;
-  o.frequency.value = f;
-  g.gain.setValueAtTime(v, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g).connect(a.destination);
-  o.start(t);
-  o.stop(t + d);
-};
-const stopSynth = () => window.clearInterval(tmr);
-const startSynth = (m: string) => {
-  stopSynth();
-  const AC =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  ac = ac || new AC();
-  void ac.resume();
-  stp = 0;
-  const N = [220, 261.6, 329.6, 392, 329.6, 261.6, 293.7, 246.9];
-  const b = () => {
-    const k = stp++ % 16;
-    if (m === "fx") {
-      if (k % 8 === 0) tone((N[(k / 2) | 0] ?? 220) * 2, 1.4, "sine", 0.07);
-      return;
-    }
-    if (k % 4 === 0) tone(70, 0.25, "sine", 0.35);
-    if (k % 8 === 4 || k === 14) tone(1800, 0.07, "square", 0.05);
-    if (m === "pure" && k % 8 === 0) tone(220, 0.6, "sine", 0.05);
-    if (m === "full") {
-      if (k % 2 === 0) tone(N[(k / 2) | 0] ?? 220, 0.35, "triangle", 0.08);
-      if (k % 8 === 0) tone(110, 0.9, "sawtooth", 0.04);
-    }
-  };
-  b();
-  tmr = window.setInterval(b, 200);
-};
 const WHATSAPP_NUMBER = "966505174857";
-const makeOrderCode = () => {
-  const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `LAYL-${date}-${suffix}`;
-};
 const moodOf = (t: Track) => {
   const text = `${t.title} ${t.description} ${t.category}`;
   if (/ترحيب|عرضة|فخر|حماس|شيلة/i.test(text)) return "حماسي";
@@ -128,7 +78,7 @@ const greeting = () => {
     ? "صباح يحمل لكم بداية جميلة"
     : h < 17
       ? "مساء يليق بتفاصيلكم"
-      : "ليلتكم أجمل مع استوديو ليل";
+      : "ليلتكم أجمل مع استوديو ليال";
 };
 const HERO_SLIDES = [
   {
@@ -161,6 +111,7 @@ export default function App() {
         : null) || "dark",
   );
   const fetchTracks = useServerFn(listTracks);
+  const recordTrackPlay = useServerFn(incrementTrackPlay);
   const { data: tracks = [], isLoading: loadingTracks } = useQuery({
     queryKey: ["tracks"],
     queryFn: () => fetchTracks(),
@@ -287,17 +238,22 @@ export default function App() {
     }
   };
   const stop = () => {
-    stopSynth();
-    window.clearInterval(tk.current);
     audio.current?.pause();
     setPlaying(null);
   };
-  const start = (t: Track, m: string) => {
+  const start = (t: Track) => {
     stop();
-    setDock(t.id);
     setTime(0);
     setDur(0);
-    void supabase.rpc("increment_plays", { track_id: t.id }).then(() => undefined);
+    if (!t.audioUrl || !audio.current) {
+      setDock(null);
+      notify("المعاينة الصوتية غير متاحة لهذا العمل حاليًا.");
+      return;
+    }
+    setDock(t.id);
+    void recordTrackPlay({ data: { trackId: t.id } }).catch((error) => {
+      console.warn("[Studio] Could not record play count", error);
+    });
     if (t.audioUrl && audio.current) {
       void loadWaveform(t);
       audio.current.src = t.audioUrl;
@@ -307,11 +263,6 @@ export default function App() {
         .play()
         .then(() => setPlaying(t.id))
         .catch(() => notify("تعذر تشغيل الملف؛ تحقق من المسار."));
-    } else {
-      startSynth(m);
-      setDur(30);
-      tk.current = window.setInterval(() => setTime((x) => Math.min(30, x + 0.25)), 250);
-      setPlaying(t.id);
     }
   };
   const loadWaveform = async (t: Track) => {
@@ -321,8 +272,7 @@ export default function App() {
       const AC =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const context = ac || new AC();
-      ac = context;
+      const context = new AC();
       const buffer = await fetch(t.audioUrl)
         .then((response) => response.arrayBuffer())
         .then((data) => context.decodeAudioData(data));
@@ -345,7 +295,7 @@ export default function App() {
   const pick = (t: Track) => {
     const m = t.versions.includes(mode) ? mode : t.versions[0] || "fx";
     setMode(m);
-    start(t, m);
+    start(t);
   };
   const play = (t: Track) => (playing === t.id ? stop() : pick(t));
   const step = (d: number) => {
@@ -392,12 +342,12 @@ export default function App() {
           <img
             className="brand-logo"
             src="/logo.webp"
-            alt="شعار ليل الأمسيات"
+            alt="شعار استوديو ليال"
             width={44}
             height={44}
           />
           <span>
-            <b>ليل الأمسيات</b>
+            <b>استوديو ليال</b>
             <small>زفات وشيلات</small>
           </span>
         </a>
@@ -492,7 +442,7 @@ export default function App() {
                 <img
                   className="hero-visual-image"
                   src="/banner-hero.webp"
-                  alt="هوية استوديو ليل الصوتية"
+                  alt="هوية استوديو ليال الصوتية"
                   width={1800}
                   height={298}
                   fetchPriority="high"
@@ -501,7 +451,7 @@ export default function App() {
               </picture>
               <div className="hero-visual-shade" />
               <div className="hero-visual-mark">
-                <img src="/logo.webp" alt="شعار استوديو ليل" width={92} height={92} />
+                <img src="/logo.webp" alt="شعار استوديو ليال" width={92} height={92} />
                 <span>YOUR MOMENT / OUR SOUND</span>
               </div>
               <span className="hero-card-count">
@@ -734,7 +684,7 @@ export default function App() {
             <br />
             كلما عادت الذاكرة إلى تلك الليلة.
           </p>
-          <small>استوديو ليل — نصنع صوت لحظتكم</small>
+          <small>استوديو ليال — نصنع صوت لحظتكم</small>
         </section>
         <section className="custom motion-reveal" data-reveal>
           <div className="custom-icon parallax-target" data-parallax="0.04">
@@ -759,12 +709,12 @@ export default function App() {
             <img
               className="brand-logo"
               src="/logo.webp"
-              alt="شعار ليل الأمسيات"
+              alt="شعار استوديو ليال"
               width={44}
               height={44}
             />
             <span>
-              <b>ليل الأمسيات</b>
+              <b>استوديو ليال</b>
               <small>زفات وشيلات</small>
             </span>
           </a>
@@ -802,7 +752,7 @@ export default function App() {
           })}
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} استوديو ليل. جميع الحقوق محفوظة.</span>
+          <span>© {new Date().getFullYear()} استوديو ليال. جميع الحقوق محفوظة.</span>
           <span>صوت يليق ببداية الحكاية.</span>
         </div>
       </footer>
@@ -858,7 +808,6 @@ export default function App() {
                 className={mode === v ? "tab active" : "tab"}
                 onClick={() => {
                   setMode(v);
-                  if (playing === cur.id && !cur.audioUrl) startSynth(v);
                 }}
               >
                 {VL[v]}
@@ -966,6 +915,7 @@ function TrackDetailsModal({
   );
 }
 function RequestModal({ close, preset }: { close: () => void; preset: string }) {
+  const saveOrder = useServerFn(submitOrder);
   const [name, setName] = useState(""),
     [type, setType] = useState("زفة"),
     [occasion, setOccasion] = useState(""),
@@ -981,25 +931,28 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
     if (!name.trim() || saving) return;
     setSaving(true);
     setError("");
-    const orderCode = makeOrderCode();
-    const savedDetails = `رقم الطلب: ${orderCode}\n${details}`;
-    const { error: saveError } = await supabase.from("orders").insert({
-      name: name.trim(),
-      work_type: type,
-      occasion,
-      event_date: date || null,
-      details: savedDetails,
-      version: ver,
-      addons: adds,
-      reference: preset,
-      phone: phone.trim(),
-    });
-    if (saveError) {
+    let orderCode = "";
+    try {
+      const savedOrder = await saveOrder({
+        data: {
+          name: name.trim(),
+          workType: type,
+          occasion,
+          eventDate: date || null,
+          details,
+          version: ver,
+          addons: adds,
+          reference: preset,
+          phone: phone.trim(),
+        },
+      });
+      orderCode = savedOrder.orderNumber;
+    } catch {
       setSaving(false);
       setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
       return;
     }
-    const msg = `طلب جديد من موقع استوديو ليل\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nنوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالجوال: ${phone || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nنوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالجوال: ${phone || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     const whatsappWindow = window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     if (!whatsappWindow) window.location.assign(whatsappUrl);

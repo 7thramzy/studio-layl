@@ -36,6 +36,7 @@ export type Database = {
           event_date: string | null;
           id: string;
           name: string;
+          order_number: string;
           occasion: string;
           work_type: string;
           version: string;
@@ -50,6 +51,7 @@ export type Database = {
           event_date?: string | null;
           id?: string;
           name: string;
+          order_number?: string;
           occasion?: string;
           work_type: string;
           version?: string;
@@ -64,6 +66,7 @@ export type Database = {
           event_date?: string | null;
           id?: string;
           name?: string;
+          order_number?: string;
           occasion?: string;
           work_type?: string;
           version?: string;

@@ -28,7 +28,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         title: data.title,
         category: data.category,
         description: data.description,
-        artist: data.artist || "استوديو ليل الأمسيات",
+        artist: data.artist || "استوديو ليال",
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
       })
@@ -38,10 +38,60 @@ export const adminAddTrack = createServerFn({ method: "POST" })
     return track;
   });
 
+export const adminCreateTrackUpload = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      trackId: z.string().uuid(),
+      extension: z.enum(["mp3", "m4a", "aac", "wav", "ogg", "flac"]),
+      contentType: z.enum([
+        "audio/mpeg",
+        "audio/mp4",
+        "audio/aac",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/ogg",
+        "audio/flac",
+      ]),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const db = await requireAdmin();
+    const path = `${data.trackId}/${crypto.randomUUID()}.${data.extension}`;
+    const { data: signed, error } = await db.storage
+      .from("track-audio")
+      .createSignedUploadUrl(path, { upsert: false });
+    if (error || !signed) throw new Error("تعذر تجهيز رفع الملف الصوتي");
+    return { path, token: signed.token };
+  });
+
+export const adminAttachTrackAudio = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ trackId: z.string().uuid(), path: z.string().min(1).max(500) }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin();
+    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes(".."))
+      throw new Error("Invalid audio path");
+    const { data: track, error } = await db
+      .from("tracks")
+      .update({ audio_path: data.path })
+      .eq("id", data.trackId)
+      .select("id")
+      .single();
+    if (error || !track) throw new Error("تعذر ربط الملف بالعمل");
+    return { ok: true };
+  });
+
 export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin();
+    const { data: files, error: listError } = await db.storage.from("track-audio").list(data.id);
+    if (listError) throw new Error("تعذر فحص ملفات العمل");
+    if (files?.length) {
+      const { error: removeError } = await db.storage
+        .from("track-audio")
+        .remove(files.map((file) => `${data.id}/${file.name}`));
+      if (removeError) throw new Error("تعذر حذف الملف الصوتي");
+    }
     const { error } = await db.from("tracks").delete().eq("id", data.id);
     if (error) throw new Error("تعذر حذف العمل");
     return { ok: true };
@@ -76,7 +126,7 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
   const { data, error } = await db
     .from("orders")
     .select(
-      "id,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone",
+      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone",
     )
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل الطلبات");
@@ -84,7 +134,7 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
 });
 
 export const adminUpdateOrder = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ id: z.string().uuid(), status: z.string().min(1).max(40) }))
+  .inputValidator(z.object({ id: z.string().uuid(), status: z.enum(["new", "contacted", "in_progress", "awaiting_review", "revision_requested", "ready", "delivered", "cancelled"]) }))
   .handler(async ({ data }) => {
     const db = await requireAdmin();
     const { error } = await db.from("orders").update({ status: data.status }).eq("id", data.id);

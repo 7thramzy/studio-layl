@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { loadTracks } from "./studio.server";
 
 export const listTracks = createServerFn({ method: "GET" }).handler(async () => loadTracks());
@@ -53,4 +54,52 @@ export const recommendTracks = createServerFn({ method: "POST" })
       })),
       error: null,
     };
+  });
+
+const orderInput = z.object({
+  name: z.string().trim().min(1).max(80),
+  workType: z.string().trim().min(1).max(80),
+  occasion: z.string().max(160).default(""),
+  eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  details: z.string().max(1500).default(""),
+  version: z.string().max(80).default(""),
+  addons: z.array(z.string().max(100)).max(20).default([]),
+  reference: z.string().max(200).default(""),
+  phone: z.string().max(30).default(""),
+});
+
+export const submitOrder = createServerFn({ method: "POST" })
+  .inputValidator(orderInput)
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order, error } = await supabaseAdmin
+      .from("orders")
+      .insert({
+        name: data.name,
+        work_type: data.workType,
+        occasion: data.occasion,
+        event_date: data.eventDate || null,
+        details: data.details,
+        version: data.version,
+        addons: data.addons,
+        reference: data.reference,
+        phone: data.phone,
+        status: "new",
+      })
+      .select("order_number")
+      .single();
+    if (error || !order) {
+      console.error("[Studio] Order save failed", error);
+      throw new Error("تعذر حفظ الطلب الآن");
+    }
+    return { orderNumber: order.order_number };
+  });
+
+export const incrementTrackPlay = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ trackId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.rpc("increment_plays", { track_id: data.trackId });
+    if (error) throw new Error("تعذر تحديث إحصائية التشغيل");
+    return { ok: true };
   });
