@@ -1029,6 +1029,8 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
     const whatsappWindow = window.open("about:blank", "_blank");
     if (whatsappWindow) whatsappWindow.opener = null;
     let orderCode = "";
+    let savedItems: { title: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
+    let savedTotal = 0;
     try {
       const savedOrder = await saveOrder({
         data: {
@@ -1046,14 +1048,16 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
         },
       });
       orderCode = savedOrder.orderNumber;
+      savedItems = savedOrder.items;
+      savedTotal = savedOrder.totalAmount;
     } catch {
       whatsappWindow?.close();
       setSaving(false);
       setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
       return;
     }
-    const itemLines = savedOrder.items.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("ar-SA")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("ar-SA")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالجوال: ${phone || "غير محدد"}\n${savedOrder.items.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedOrder.totalAmount.toLocaleString("ar-SA")} ر.س\n` : ""}المناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("ar-SA")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("ar-SA")} ر.س`).join("\n");
+    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("ar-SA")} ر.س\n` : ""}المناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
