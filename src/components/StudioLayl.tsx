@@ -539,7 +539,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         <section className="section category-showcase motion-reveal" aria-label="تصنيفات الاستوديو" data-reveal>
           <div className="section-head">
             <div><div className="eyebrow"><i /> اكتشف حسب المناسبة</div><h2>اختر <em>حكايتك</em></h2></div>
-            <p>ثلاث وجهات واضحة، وكل واحدة تأخذك مباشرة إلى الأعمال المناسبة لها.</p>
+            <p>تصنيفات متنوعة، وكل قسم يأخذك مباشرة إلى الأعمال المناسبة له.</p>
           </div>
           <div className="category-cards">
             {categories.map((item,index)=>{
