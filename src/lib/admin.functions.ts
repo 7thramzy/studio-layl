@@ -41,7 +41,7 @@ export const adminListImageAssets = createServerFn({method:"GET"}).handler(async
  if(error)throw new Error("تعذر تحميل مكتبة الصور");
  return (data??[]).filter((f)=>f.name?.endsWith(".webp")).map((f)=>{const path="admin/"+f.name;const {data:asset}=db.storage.from("studio-images").getPublicUrl(path);return {path,url:asset.publicUrl,createdAt:f.created_at??null,size:f.metadata?.size??null};});
 });
-export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValidator(z.object({path:z.string().regex(/^admin\\/[a-f0-9-]{36}\\.webp$/i)})).handler(async({data})=>{
+export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValidator(z.object({path:z.string().min(10).max(220).refine((v)=>v.startsWith("admin/")&&v.endsWith(".webp")&&!v.includes("..")&&!v.includes("\\"))})).handler(async({data})=>{
  const db=await requireAdmin(["admin"]); const url=db.storage.from("studio-images").getPublicUrl(data.path).data.publicUrl;
  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url)]);
  if(checks.some((r)=>r.error))throw new Error("تعذر التحقق من ارتباط الصورة"); if(checks.some((r)=>(r.count??0)>0))throw new Error("لا يمكن حذف الصورة لأنها مستخدمة في الموقع");
