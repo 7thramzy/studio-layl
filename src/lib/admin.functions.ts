@@ -42,7 +42,7 @@ export const adminListImageAssets = createServerFn({method:"GET"}).handler(async
  return (data??[]).filter((f)=>f.name?.endsWith(".webp")).map((f)=>{const path="admin/"+f.name;const {data:asset}=db.storage.from("studio-images").getPublicUrl(path);return {path,url:asset.publicUrl,createdAt:f.created_at??null,size:f.metadata?.size??null};});
 });
 export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValidator(z.object({path:z.string().min(10).max(220).refine((v)=>v.startsWith("admin/")&&v.endsWith(".webp")&&!v.includes("..")&&!v.includes("\\"))})).handler(async({data})=>{
- const db=await requireAdmin(["admin"]); const url=db.storage.from("studio-images").getPublicUrl(data.path).data.publicUrl;
+ const db=await requireAdmin(["admin","editor"]); const url=db.storage.from("studio-images").getPublicUrl(data.path).data.publicUrl;
  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url)]);
  if(checks.some((r)=>r.error))throw new Error("تعذر التحقق من ارتباط الصورة"); if(checks.some((r)=>(r.count??0)>0))throw new Error("لا يمكن حذف الصورة لأنها مستخدمة في الموقع");
  const {error}=await db.storage.from("studio-images").remove([data.path]); if(error)throw new Error("تعذر حذف الصورة"); return {ok:true};
@@ -204,7 +204,7 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
 
 export const adminMoveTrack = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),direction:z.enum(["up","down"])})).handler(async({data})=>{
  const db=await requireAdmin(["admin","editor"]); const {data:current,error}=await db.from("tracks").select("id,sort_order").eq("id",data.id).maybeSingle(); if(error||!current)throw new Error("العمل غير موجود");
- let query=db.from("tracks").select("id,sort_order").order("sort_order",{ascending:data.direction==="down"}); const {data:rows,error:readError}=await query.limit(200); if(readError)throw new Error("تعذر ترتيب الأعمال");
+ const {data:rows,error:readError}=await db.from("tracks").select("id,sort_order").order("sort_order").limit(1000); if(readError)throw new Error("تعذر ترتيب الأعمال");
  const ordered=(rows??[]).sort((a,b)=>a.sort_order-b.sort_order); const index=ordered.findIndex(x=>x.id===data.id); const target=ordered[index+(data.direction==="up"?-1:1)]; if(!target)return {ok:true};
  const {error:first}=await db.from("tracks").update({sort_order:target.sort_order}).eq("id",current.id); if(first)throw new Error("تعذر تحديث ترتيب العمل"); const {error:second}=await db.from("tracks").update({sort_order:current.sort_order}).eq("id",target.id); if(second)throw new Error("تم تحديث عنصر واحد؛ أعد تحميل القائمة لمراجعة الترتيب"); return {ok:true};
 });
