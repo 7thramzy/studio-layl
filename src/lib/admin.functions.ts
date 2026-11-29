@@ -102,6 +102,8 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
   .inputValidator(trackInput.extend({ id: z.string().uuid() }).superRefine(validateTrackPricing))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
+    const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url").eq("id", data.id).maybeSingle();
+    if (previousTrackError || !previousTrack) throw new Error("العمل غير موجود");
     const { data: track, error } = await db
       .from("tracks")
       .update({
@@ -121,6 +123,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !track) throw new Error("تعذر تحديث بيانات العمل");
+    if (previousTrack.cover_image_url !== (data.coverImageUrl || null)) await cleanupImageIfUnused(db, previousTrack.cover_image_url);
     return { ok: true };
   });
 
@@ -180,7 +183,7 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id").eq("id", data.id).maybeSingle();
+    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id,cover_image_url").eq("id", data.id).maybeSingle();
     if (trackError || !existingTrack) throw new Error("العمل غير موجود");
     const files: string[] = [];
     for (let offset = 0; ; offset += 100) {
@@ -195,6 +198,7 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
     }
     const { data: deleted, error } = await db.from("tracks").delete().eq("id", data.id).select("id").maybeSingle();
     if (error || !deleted) throw new Error("تعذر حذف العمل");
+    await cleanupImageIfUnused(db, existingTrack.cover_image_url);
     return { ok: true };
   });
 
@@ -246,11 +250,22 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
   const { data, error } = await db
     .from("orders")
     .select(
-      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes,items,total_amount",
+      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes,items,total_amount,archived_at",
     )
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }).limit(500);
   if (error) throw new Error("تعذر تحميل الطلبات");
   return data ?? [];
+});
+
+export const adminArchiveOrder = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),archived:z.boolean()})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]);
+ const {data:row,error}=await db.from("orders").update({archived_at:data.archived?new Date().toISOString():null}).eq("id",data.id).select("id").maybeSingle();
+ if(error||!row)throw new Error("تعذر تحديث أرشفة الطلب"); return {ok:true};
+});
+export const adminListOrderHistory = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor","viewer"]);
+ const {data:rows,error}=await db.from("order_status_history").select("id,old_status,new_status,created_at").eq("order_id",data.id).order("created_at",{ascending:false}).limit(30);
+ if(error)throw new Error("تعذر تحميل سجل الطلب"); return rows??[];
 });
 
 export const adminUpdateOrder = createServerFn({ method: "POST" })
