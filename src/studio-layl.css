@@ -2706,3 +2706,8 @@ button:disabled, select:disabled {
 .best-seller-card>small{font-size:10px;color:var(--muted)}
 .best-seller-card>strong{color:var(--gold);font-size:13px}
 .best-seller-card>.listen{justify-self:start}
+
+.admin-order-items{display:grid;gap:5px;margin-top:9px;padding:10px 12px;border:1px solid rgba(183,150,55,.2);border-radius:8px;background:rgba(183,150,55,.045)}
+.admin-order-items>b{font-size:10px;color:var(--gold)}
+.admin-order-items>span{font-size:10px;color:var(--text)}
+.admin-order-items>strong{margin-top:3px;font-size:11px;color:var(--gold)}
