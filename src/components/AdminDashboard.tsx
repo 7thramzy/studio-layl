@@ -77,6 +77,8 @@ const exportCsv = (rows: OrderRow[]) => {
     "المرجع",
     "تاريخ المناسبة",
     "التفاصيل",
+    "الأعمال المختارة",
+    "الإجمالي (ر.س)",
     "الحالة",
   ];
   const body = rows.map((order) =>
@@ -91,6 +93,11 @@ const exportCsv = (rows: OrderRow[]) => {
       order.reference,
       order.event_date ?? "",
       order.details,
+      Array.isArray(order.items) ? order.items.map((raw) => {
+        const item = raw as { title?: string; quantity?: number; unitPrice?: number };
+        return String(item.title ?? "") + " × " + String(item.quantity ?? 0) + " @ " + String(item.unitPrice ?? 0);
+      }).join("؛ ") : "",
+      String(order.total_amount ?? 0),
       statusLabel(order.status),
     ]
       .map(q)
@@ -812,6 +819,15 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
                   >
                     <MessageCircle size={13} /> {order.phone}
                   </a>
+                )}
+                {Array.isArray(order.items) && order.items.length > 0 && (
+                  <div className="admin-order-items">
+                    <b>محتويات السلة</b>
+                    {(order.items as Array<{ title: string; category: string; quantity: number; unitPrice: number; lineTotal: number }>).map((item, index) => (
+                      <span key={index}>{item.title} × {item.quantity} — {item.lineTotal.toLocaleString("ar-SA")} ر.س</span>
+                    ))}
+                    <strong>الإجمالي: {Number(order.total_amount).toLocaleString("ar-SA")} ر.س</strong>
+                  </div>
                 )}
                 {!readOnly && (
                   <div className="admin-order-notes">
