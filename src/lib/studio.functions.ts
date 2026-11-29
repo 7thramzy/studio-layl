@@ -1,11 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { orderInputSchema } from "./order-validation";
-import { loadTracks, loadTestimonials } from "./studio.server";
+import { loadTracks, loadTestimonials, loadCategories } from "./studio.server";
 
 export const listTracks = createServerFn({ method: "GET" }).handler(async () => loadTracks());
 
 export const listTestimonials = createServerFn({ method: "GET" }).handler(async () => loadTestimonials());
+export const listCategories = createServerFn({ method: "GET" }).handler(async () => loadCategories());
 
 const words = (value: string) =>
   value

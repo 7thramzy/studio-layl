@@ -12,7 +12,7 @@ async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
 
 const trackInput = z.object({
   title: z.string().trim().min(1).max(160),
-  category: z.enum(["زفات", "زفات عرايس", "زفات مسار", "شيلات", "مخصص"]),
+  category: z.string().trim().min(1).max(80),
   description: z.string().trim().max(500),
   artist: z.string().trim().max(120),
   youtubeUrl: z.string().trim().max(500),
@@ -227,3 +227,48 @@ export const adminDeleteOrder = createServerFn({ method: "POST" })
     if (error || !deleted) throw new Error("تعذر حذف الطلب");
     return { ok: true };
   });
+
+
+const categoryInput = z.object({
+ name:z.string().trim().min(1).max(80),
+ slug:z.string().trim().min(1).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+ subtitle:z.string().trim().max(180).default(""),
+ coverImageUrl:z.string().trim().max(1000).default(""),
+ sortOrder:z.number().int().min(0).max(9999).default(0),
+ isActive:z.boolean().default(true),
+});
+export const adminListCategories = createServerFn({method:"GET"}).handler(async()=>{
+ const db=await requireAdmin(["admin","editor","viewer"]);
+ const {data,error}=await db.from("categories").select("id,name,slug,subtitle,cover_image_url,sort_order,is_active,created_at").order("sort_order").order("name");
+ if(error) throw new Error("تعذر تحميل التصنيفات");
+ return data??[];
+});
+export const adminAddCategory = createServerFn({method:"POST"}).inputValidator(categoryInput).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]);
+ const {data:row,error}=await db.from("categories").insert({name:data.name,slug:data.slug,subtitle:data.subtitle,cover_image_url:data.coverImageUrl,sort_order:data.sortOrder,is_active:data.isActive}).select("id").single();
+ if(error||!row) throw new Error(error?.code==="23505"?"اسم التصنيف أو رابطه مستخدم بالفعل":"تعذر إضافة التصنيف");
+ return {ok:true,id:row.id};
+});
+export const adminUpdateCategory = createServerFn({method:"POST"}).inputValidator(categoryInput.extend({id:z.string().uuid()})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]);
+ const {data:old,error:readError}=await db.from("categories").select("name").eq("id",data.id).maybeSingle();
+ if(readError||!old) throw new Error("التصنيف غير موجود");
+ const {data:duplicateName}=await db.from("categories").select("id").eq("name",data.name).neq("id",data.id).maybeSingle();
+ const {data:duplicateSlug}=await db.from("categories").select("id").eq("slug",data.slug).neq("id",data.id).maybeSingle();
+ if(duplicateName||duplicateSlug)throw new Error("اسم التصنيف أو رابطه مستخدم بالفعل");
+ if(old.name!==data.name){const {error}=await db.from("tracks").update({category:data.name}).eq("category",old.name);if(error)throw new Error("تعذر تحديث تصنيفات الأعمال");}
+ const {data:row,error}=await db.from("categories").update({name:data.name,slug:data.slug,subtitle:data.subtitle,cover_image_url:data.coverImageUrl,sort_order:data.sortOrder,is_active:data.isActive,updated_at:new Date().toISOString()}).eq("id",data.id).select("id").maybeSingle();
+ if(error||!row){if(old.name!==data.name)await db.from("tracks").update({category:old.name}).eq("category",data.name);throw new Error(error?.code==="23505"?"اسم التصنيف أو رابطه مستخدم بالفعل":"تعذر تحديث التصنيف");}
+ return {ok:true};
+});
+export const adminDeleteCategory = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
+ const db=await requireAdmin(["admin"]);
+ const {data:row,error:readError}=await db.from("categories").select("name").eq("id",data.id).maybeSingle();
+ if(readError||!row)throw new Error("التصنيف غير موجود");
+ const {count,error}=await db.from("tracks").select("id",{count:"exact",head:true}).eq("category",row.name);
+ if(error)throw new Error("تعذر التحقق من الأعمال المرتبطة");
+ if((count??0)>0)throw new Error(`لا يمكن حذف التصنيف؛ توجد ${count} أعمال مرتبطة به. انقلها إلى تصنيف آخر أولاً.`);
+ const {error:deleteError}=await db.from("categories").delete().eq("id",data.id);
+ if(deleteError)throw new Error("تعذر حذف التصنيف");
+ return {ok:true};
+});

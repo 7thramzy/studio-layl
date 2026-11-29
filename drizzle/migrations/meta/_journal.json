@@ -50,6 +50,13 @@
       "when": 1795974000000,
       "tag": "0006_cart_pricing",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795977600000,
+      "tag": "0007_dynamic_categories",
+      "breakpoints": true
     }
   ]
 }

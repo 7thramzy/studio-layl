@@ -19,6 +19,10 @@ import {
 import type { AdminSession } from "@/lib/admin-auth.server";
 import { adminLogin, adminLogout, adminSession } from "@/lib/admin-auth.functions";
 import {
+  adminListCategories,
+  adminAddCategory,
+  adminUpdateCategory,
+  adminDeleteCategory,
   adminAddReview,
   adminAddTrack,
   adminUpdateTrack,
@@ -40,7 +44,7 @@ import { listTracks } from "@/lib/studio.functions";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
-type Tab = "overview" | "tracks" | "orders" | "reviews";
+type Tab = "overview" | "tracks" | "categories" | "orders" | "reviews";
 
 type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
 const STATUS: Record<OrderStatus, string> = {
@@ -292,6 +296,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
       return listTracks();
     },
   });
+  const { data: categories = [], isLoading: categoriesLoading } = useQuery({queryKey:["categories"],queryFn:()=>adminListCategories()});
   const { data: orders = [] } = useQuery({
     queryKey: ["orders"],
     queryFn: () => adminListOrders(),
@@ -303,6 +308,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
   const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
     { id: "overview", label: "نظرة عامة", icon: LayoutDashboard },
     { id: "tracks", label: "الأعمال الصوتية", icon: FileAudio, count: tracks.length },
+    { id: "categories", label: "التصنيفات", icon: Settings2, count: categories.length },
     { id: "orders", label: "الطلبات", icon: MessageCircle, count: orders.length },
     { id: "reviews", label: "آراء العملاء", icon: Users, count: reviews.length },
   ];
@@ -362,7 +368,8 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
               onOpen={setTab}
             />
           )}
-          {tab === "tracks" && <TracksAdmin tracks={tracks} loading={tracksLoading} readOnly={session.role === "viewer"} />}
+          {tab === "tracks" && <TracksAdmin tracks={tracks} categories={categories} loading={tracksLoading} readOnly={session.role === "viewer"} />}
+          {tab === "categories" && <CategoriesAdmin categories={categories} tracks={tracks} loading={categoriesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
           {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
           {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
         </div>
@@ -510,10 +517,10 @@ function StatCard({
   );
 }
 
-function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: boolean; readOnly: boolean }) {
+function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]; categories:{id:string;name:string}[]; loading:boolean; readOnly:boolean }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<"زفات" | "زفات عرايس" | "زفات مسار" | "شيلات" | "مخصص">("زفات عرايس");
+  const [category, setCategory] = useState("زفات عرايس");
   const [description, setDescription] = useState("");
   const [artist, setArtist] = useState("استوديو ليال");
   const [audioFile, setAudioFile] = useState<File | null>(null);
@@ -528,7 +535,7 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
   const [message, setMessage] = useState("");
   const resetForm = () => {
     setTitle("");
-    setCategory("زفات عرايس");
+    setCategory(categories[0]?.name ?? "");
     setDescription("");
     setArtist("استوديو ليال");
     setAudioFile(null);
@@ -543,7 +550,7 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
   const editTrack = (track: Track) => {
     setEditingId(track.id);
     setTitle(track.title);
-    setCategory(track.category === "زفات" ? "زفات عرايس" : track.category as "زفات عرايس" | "زفات مسار" | "شيلات" | "مخصص");
+    setCategory(track.category);
     setPriceSAR(track.priceSAR === null ? "" : String(track.priceSAR));
     setCoverImageUrl(track.coverImageUrl);
     setDescription(track.description);
@@ -630,11 +637,8 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
           </label>
           <label>
             التصنيف
-            <select value={category} onChange={(event) => setCategory(event.target.value as "زفات" | "زفات عرايس" | "زفات مسار" | "شيلات" | "مخصص")}>
-              <option>زفات عرايس</option>
-              <option>زفات مسار</option>
-              <option>شيلات</option>
-              <option>مخصص</option>
+            <select value={category} onChange={(event) => setCategory(event.target.value)} required>
+              {categories.map(item=><option key={item.id} value={item.name}>{item.name}</option>)}
             </select>
           </label>
           <label>
@@ -691,7 +695,7 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
         <div className="admin-form-actions">
           <button
             className="admin-primary"
-            disabled={!title.trim() || busy}
+            disabled={!title.trim() || !category || busy}
             onClick={() => void save()}
           >
             <Plus size={16} /> {busy ? "جارٍ الحفظ..." : editingId ? "حفظ التعديلات" : "إضافة العمل"}
@@ -761,6 +765,30 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
   );
 }
 
+
+type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean};
+function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categories:CategoryRow[];tracks:Track[];loading:boolean;readOnly:boolean;canDelete:boolean}){
+ const qc=useQueryClient(),blank={name:"",slug:"",subtitle:"",coverImageUrl:"",sortOrder:0,isActive:true};
+ const [form,setForm]=useState(blank),[editingId,setEditingId]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const slugify=(v:string)=>v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+ const reset=()=>{setForm(blank);setEditingId(null);setMessage("");};
+ const save=async()=>{setBusy(true);setMessage("");try{const payload={...form,slug:form.slug||slugify(form.name)||`category-${Date.now()}`};if(editingId)await adminUpdateCategory({data:{...payload,id:editingId}});else await adminAddCategory({data:payload});reset();await Promise.all([qc.invalidateQueries({queryKey:["categories"]}),qc.invalidateQueries({queryKey:["tracks"]})]);setMessage("تم حفظ التصنيف بنجاح.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حفظ التصنيف.");}finally{setBusy(false);}};
+ return <div className="admin-section-stack">
+ {!readOnly&&<div className="admin-panel-card admin-form-card"><div className="admin-card-heading"><div><span className="admin-kicker">{editingId?"تعديل تصنيف":"إدارة الأقسام"}</span><h3>{editingId?"تحديث بيانات التصنيف":"إضافة تصنيف جديد"}</h3></div><Settings2 size={20}/></div>
+ <div className="admin-form-grid">
+ <label>اسم التصنيف<input value={form.name} maxLength={80} onChange={e=>setForm(v=>({...v,name:e.target.value,slug:v.slug||slugify(e.target.value)}))} placeholder="مثلاً: زفات تخرج"/></label>
+ <label>الرابط (بالإنجليزية)<input dir="ltr" value={form.slug} maxLength={100} onChange={e=>setForm(v=>({...v,slug:slugify(e.target.value)}))} placeholder="graduation-zafat"/></label>
+ <label className="wide">وصف مختصر<input value={form.subtitle} maxLength={180} onChange={e=>setForm(v=>({...v,subtitle:e.target.value}))}/></label>
+ <label className="wide">رابط صورة التصنيف<input dir="ltr" type="url" value={form.coverImageUrl} maxLength={1000} onChange={e=>setForm(v=>({...v,coverImageUrl:e.target.value}))} placeholder="https://..."/></label>
+ <label>ترتيب الظهور<input type="number" min={0} max={9999} value={form.sortOrder} onChange={e=>setForm(v=>({...v,sortOrder:Number(e.target.value)}))}/></label>
+ <label><input type="checkbox" checked={form.isActive} onChange={e=>setForm(v=>({...v,isActive:e.target.checked}))}/> إظهار التصنيف للزوار</label></div>
+ <div className="admin-form-actions"><button className="admin-primary" disabled={busy||!form.name.trim()} onClick={()=>void save()}><Plus size={16}/>{busy?"جارٍ الحفظ...":editingId?"حفظ التعديلات":"إضافة التصنيف"}</button>{editingId&&<button className="admin-secondary" onClick={reset} disabled={busy}>إلغاء</button>}{message&&<span className="admin-success">{message}</span>}</div></div>}
+ <div className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">التصنيفات المنشورة</span><h3>كل التصنيفات <small>({categories.length})</small></h3></div></div>
+ {loading?<div className="admin-empty">جارٍ تحميل التصنيفات...</div>:<div className="admin-table">{categories.map(c=>{const used=tracks.filter(t=>t.category===c.name).length;return <div className="admin-table-row" key={c.id}><div className="admin-table-main"><strong>{c.name}</strong><span dir="ltr">/category/{c.slug} · {used} عمل · {c.is_active?"ظاهر للزوار":"مخفي"}</span>{c.subtitle&&<small>{c.subtitle}</small>}</div>
+ {!readOnly&&<button className="admin-icon-edit" aria-label="تعديل التصنيف" onClick={()=>{setEditingId(c.id);setForm({name:c.name,slug:c.slug,subtitle:c.subtitle,coverImageUrl:c.cover_image_url,sortOrder:c.sort_order,isActive:c.is_active});setMessage("");}}><Pencil size={15}/></button>}
+ {canDelete&&<button className="admin-icon-danger" aria-label="حذف التصنيف" onClick={async()=>{if(!window.confirm(`هل تريد حذف تصنيف «${c.name}»؟`))return;try{await adminDeleteCategory({data:{id:c.id}});await qc.invalidateQueries({queryKey:["categories"]});setMessage("تم حذف التصنيف.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حذف التصنيف.");}}}><Trash2 size={16}/></button>}</div>;})}{!categories.length&&<div className="admin-empty">لا توجد تصنيفات بعد.</div>}</div>}
+ {message&&<p className="admin-inline-error" role="status">{message}</p>}</div></div>;
+}
 function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
