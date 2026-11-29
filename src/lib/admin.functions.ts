@@ -11,6 +11,15 @@ async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
 }
 
 
+function studioImagePath(url: string) {
+  try { const parsed=new URL(url); const base=process.env["SUPABASE_URL"]; if(!base||parsed.origin!==new URL(base).origin)return null; const prefix="/storage/v1/object/public/studio-images/"; if(!parsed.pathname.startsWith(prefix))return null; const path=decodeURIComponent(parsed.pathname.slice(prefix.length)); return path.startsWith("admin/")&&!path.includes("..")?path:null; } catch { return null; }
+}
+async function cleanupImageIfUnused(db: Awaited<ReturnType<typeof requireAdmin>>,url: string|null|undefined) {
+  if(!url)return; const path=studioImagePath(url); if(!path)return;
+  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+  if(checks.some((r)=>r.error)||(checks.some((r)=>(r.count??0)>0)))return;
+  await db.storage.from("studio-images").remove([path]);
+}
 export const adminUploadImage = createServerFn({ method: "POST" })
   .inputValidator(z.object({ dataUrl: z.string().min(30).max(14_000_000), originalName: z.string().trim().max(180).default("image") }))
   .handler(async ({ data }) => {
@@ -26,6 +35,18 @@ export const adminUploadImage = createServerFn({ method: "POST" })
     return { url:asset.publicUrl, path };
   });
 
+export const adminListImageAssets = createServerFn({method:"GET"}).handler(async()=>{
+ const db=await requireAdmin(["admin","editor","viewer"]);
+ const {data,error}=await db.storage.from("studio-images").list("admin",{limit:100,sortBy:{column:"created_at",order:"desc"}});
+ if(error)throw new Error("تعذر تحميل مكتبة الصور");
+ return (data??[]).filter((f)=>f.name?.endsWith(".webp")).map((f)=>{const path="admin/"+f.name;const {data:asset}=db.storage.from("studio-images").getPublicUrl(path);return {path,url:asset.publicUrl,createdAt:f.created_at??null,size:f.metadata?.size??null};});
+});
+export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValidator(z.object({path:z.string().min(10).max(220).refine((v)=>v.startsWith("admin/")&&v.endsWith(".webp")&&!v.includes("..")&&!v.includes("\\"))})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]); const url=db.storage.from("studio-images").getPublicUrl(data.path).data.publicUrl;
+ const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+ if(checks.some((r)=>r.error))throw new Error("تعذر التحقق من ارتباط الصورة"); if(checks.some((r)=>(r.count??0)>0))throw new Error("لا يمكن حذف الصورة لأنها مستخدمة في الموقع");
+ const {error}=await db.storage.from("studio-images").remove([data.path]); if(error)throw new Error("تعذر حذف الصورة"); return {ok:true};
+});
 const trackInput = z.object({
   title: z.string().trim().min(1).max(160),
   category: z.string().trim().min(1).max(80),
@@ -81,6 +102,8 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
   .inputValidator(trackInput.extend({ id: z.string().uuid() }).superRefine(validateTrackPricing))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
+    const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url").eq("id", data.id).maybeSingle();
+    if (previousTrackError || !previousTrack) throw new Error("العمل غير موجود");
     const { data: track, error } = await db
       .from("tracks")
       .update({
@@ -100,6 +123,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !track) throw new Error("تعذر تحديث بيانات العمل");
+    if (previousTrack.cover_image_url !== (data.coverImageUrl || null)) await cleanupImageIfUnused(db, previousTrack.cover_image_url);
     return { ok: true };
   });
 
@@ -159,7 +183,7 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id").eq("id", data.id).maybeSingle();
+    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id,cover_image_url").eq("id", data.id).maybeSingle();
     if (trackError || !existingTrack) throw new Error("العمل غير موجود");
     const files: string[] = [];
     for (let offset = 0; ; offset += 100) {
@@ -174,8 +198,26 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
     }
     const { data: deleted, error } = await db.from("tracks").delete().eq("id", data.id).select("id").maybeSingle();
     if (error || !deleted) throw new Error("تعذر حذف العمل");
+    await cleanupImageIfUnused(db, existingTrack.cover_image_url);
     return { ok: true };
   });
+
+export const adminMoveTrack = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),direction:z.enum(["up","down"])})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]); const {data:current,error}=await db.from("tracks").select("id,sort_order").eq("id",data.id).maybeSingle(); if(error||!current)throw new Error("العمل غير موجود");
+ const {data:rows,error:readError}=await db.from("tracks").select("id,sort_order").order("sort_order").limit(1000); if(readError)throw new Error("تعذر ترتيب الأعمال");
+ const ordered=(rows??[]).sort((a,b)=>a.sort_order-b.sort_order); const index=ordered.findIndex(x=>x.id===data.id); const target=ordered[index+(data.direction==="up"?-1:1)]; if(!target)return {ok:true};
+ const {error:first}=await db.from("tracks").update({sort_order:target.sort_order}).eq("id",current.id); if(first)throw new Error("تعذر تحديث ترتيب العمل"); const {error:second}=await db.from("tracks").update({sort_order:current.sort_order}).eq("id",target.id); if(second)throw new Error("تم تحديث عنصر واحد؛ أعد تحميل القائمة لمراجعة الترتيب"); return {ok:true};
+});
+export const adminMoveCategory = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),direction:z.enum(["up","down"])})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]); const {data:current,error}=await db.from("categories").select("id,sort_order").eq("id",data.id).maybeSingle(); if(error||!current)throw new Error("التصنيف غير موجود");
+ const {data:rows,error:readError}=await db.from("categories").select("id,sort_order").order("sort_order"); if(readError)throw new Error("تعذر ترتيب التصنيفات"); const index=(rows??[]).findIndex(x=>x.id===data.id); const target=(rows??[])[index+(data.direction==="up"?-1:1)]; if(!target)return {ok:true};
+ const {error:first}=await db.from("categories").update({sort_order:target.sort_order}).eq("id",current.id); if(first)throw new Error("تعذر تحديث ترتيب التصنيف"); const {error:second}=await db.from("categories").update({sort_order:current.sort_order}).eq("id",target.id); if(second)throw new Error("تعذر إكمال تغيير الترتيب"); return {ok:true};
+});
+export const adminMoveHeroSlide = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),direction:z.enum(["up","down"])})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]); const {data:current,error}=await db.from("hero_slides").select("id,sort_order").eq("id",data.id).maybeSingle(); if(error||!current)throw new Error("الشريحة غير موجودة");
+ const {data:rows,error:readError}=await db.from("hero_slides").select("id,sort_order").order("sort_order"); if(readError)throw new Error("تعذر ترتيب الشرائح"); const index=(rows??[]).findIndex(x=>x.id===data.id); const target=(rows??[])[index+(data.direction==="up"?-1:1)]; if(!target)return {ok:true};
+ const {error:first}=await db.from("hero_slides").update({sort_order:target.sort_order}).eq("id",current.id); if(first)throw new Error("تعذر تحديث ترتيب الشريحة"); const {error:second}=await db.from("hero_slides").update({sort_order:current.sort_order,updated_at:new Date().toISOString()}).eq("id",target.id); if(second)throw new Error("تعذر إكمال تغيير الترتيب"); return {ok:true};
+});
 
 export const adminAddReview = createServerFn({ method: "POST" })
   .inputValidator(
@@ -225,11 +267,22 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
   const { data, error } = await db
     .from("orders")
     .select(
-      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes,items,total_amount",
+      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes,items,total_amount,archived_at",
     )
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }).limit(500);
   if (error) throw new Error("تعذر تحميل الطلبات");
   return data ?? [];
+});
+
+export const adminArchiveOrder = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),archived:z.boolean()})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]);
+ const {data:row,error}=await db.from("orders").update({archived_at:data.archived?new Date().toISOString():null}).eq("id",data.id).select("id").maybeSingle();
+ if(error||!row)throw new Error("تعذر تحديث أرشفة الطلب"); return {ok:true};
+});
+export const adminListOrderHistory = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor","viewer"]);
+ const {data:rows,error}=await db.from("order_status_history").select("id,old_status,new_status,created_at").eq("order_id",data.id).order("created_at",{ascending:false}).limit(30);
+ if(error)throw new Error("تعذر تحميل سجل الطلب"); return rows??[];
 });
 
 export const adminUpdateOrder = createServerFn({ method: "POST" })
@@ -311,6 +364,8 @@ export const adminUpdateHeroSlide = createServerFn({ method: "POST" })
   .inputValidator(heroSlideInput.extend({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
+    const {data:previous,error:previousError}=await db.from("hero_slides").select("image_url").eq("id",data.id).maybeSingle();
+    if(previousError||!previous)throw new Error("الشريحة غير موجودة");
     const { data: row, error } = await db.from("hero_slides").update({
       kicker: data.kicker,
       title: data.title,
@@ -325,6 +380,7 @@ export const adminUpdateHeroSlide = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     }).eq("id", data.id).select("id").maybeSingle();
     if (error || !row) throw new Error("تعذر تحديث الشريحة");
+    if(previous.image_url!==(data.imageUrl||null))await cleanupImageIfUnused(db,previous.image_url);
     return { ok: true };
   });
 
@@ -332,8 +388,11 @@ export const adminDeleteHeroSlide = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin"]);
+    const {data:slide,error:readError}=await db.from("hero_slides").select("image_url").eq("id",data.id).maybeSingle();
+    if(readError||!slide)throw new Error("الشريحة غير موجودة");
     const { error } = await db.from("hero_slides").delete().eq("id", data.id);
     if (error) throw new Error("تعذر حذف الشريحة");
+    await cleanupImageIfUnused(db,slide.image_url);
     return { ok: true };
   });
 
@@ -359,7 +418,7 @@ export const adminAddCategory = createServerFn({method:"POST"}).inputValidator(c
 });
 export const adminUpdateCategory = createServerFn({method:"POST"}).inputValidator(categoryInput.extend({id:z.string().uuid()})).handler(async({data})=>{
  const db=await requireAdmin(["admin","editor"]);
- const {data:old,error:readError}=await db.from("categories").select("name").eq("id",data.id).maybeSingle();
+ const {data:old,error:readError}=await db.from("categories").select("name,cover_image_url").eq("id",data.id).maybeSingle();
  if(readError||!old) throw new Error("التصنيف غير موجود");
  const {data:duplicateName}=await db.from("categories").select("id").eq("name",data.name).neq("id",data.id).maybeSingle();
  const {data:duplicateSlug}=await db.from("categories").select("id").eq("slug",data.slug).neq("id",data.id).maybeSingle();
@@ -367,16 +426,18 @@ export const adminUpdateCategory = createServerFn({method:"POST"}).inputValidato
  if(old.name!==data.name){const {error}=await db.from("tracks").update({category:data.name}).eq("category",old.name);if(error)throw new Error("تعذر تحديث تصنيفات الأعمال");}
  const {data:row,error}=await db.from("categories").update({name:data.name,slug:data.slug,subtitle:data.subtitle,cover_image_url:data.coverImageUrl,sort_order:data.sortOrder,is_active:data.isActive,updated_at:new Date().toISOString()}).eq("id",data.id).select("id").maybeSingle();
  if(error||!row){if(old.name!==data.name)await db.from("tracks").update({category:old.name}).eq("category",data.name);throw new Error(error?.code==="23505"?"اسم التصنيف أو رابطه مستخدم بالفعل":"تعذر تحديث التصنيف");}
+ if(old.cover_image_url!==data.coverImageUrl)await cleanupImageIfUnused(db,old.cover_image_url);
  return {ok:true};
 });
 export const adminDeleteCategory = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
  const db=await requireAdmin(["admin"]);
- const {data:row,error:readError}=await db.from("categories").select("name").eq("id",data.id).maybeSingle();
+ const {data:row,error:readError}=await db.from("categories").select("name,cover_image_url").eq("id",data.id).maybeSingle();
  if(readError||!row)throw new Error("التصنيف غير موجود");
  const {count,error}=await db.from("tracks").select("id",{count:"exact",head:true}).eq("category",row.name);
  if(error)throw new Error("تعذر التحقق من الأعمال المرتبطة");
  if((count??0)>0)throw new Error(`لا يمكن حذف التصنيف؛ توجد ${count} أعمال مرتبطة به. انقلها إلى تصنيف آخر أولاً.`);
  const {error:deleteError}=await db.from("categories").delete().eq("id",data.id);
  if(deleteError)throw new Error("تعذر حذف التصنيف");
+ await cleanupImageIfUnused(db,row.cover_image_url);
  return {ok:true};
 });

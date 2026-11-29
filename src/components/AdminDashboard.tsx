@@ -4,6 +4,8 @@ import {
   ArrowUpLeft,
   BarChart3,
   CheckCircle2,
+  ChevronUp,
+  ChevronDown,
   Download,
   FileAudio,
   LayoutDashboard,
@@ -34,6 +36,8 @@ import {
   adminCreateTrackUpload,
   adminAttachTrackAudio,
   adminDeleteOrder,
+  adminArchiveOrder,
+  adminListOrderHistory,
   adminDeleteReview,
   adminDeleteTrack,
   adminListOrders,
@@ -42,16 +46,22 @@ import {
   adminUpdateOrder,
   adminUpdateOrderNotes,
   adminUploadImage,
+  adminListImageAssets,
+  adminDeleteImageAsset,
+  adminMoveTrack,
+  adminMoveCategory,
+  adminMoveHeroSlide,
 } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { PublicTrack } from "@/lib/studio.server";
 import { listTracks } from "@/lib/studio.functions";
 import { getTrackDiscountPercent } from "@/lib/pricing";
+import AdminUsersPanel from "@/components/AdminUsersPanel";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
-type Tab = "overview" | "tracks" | "categories" | "hero" | "orders" | "reviews";
+type Tab = "overview" | "tracks" | "categories" | "hero" | "orders" | "reviews" | "users";
 
 type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
 const STATUS: Record<OrderStatus, string> = {
@@ -238,7 +248,9 @@ function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void 
           ? "إعدادات الخادم ناقصة."
           : reason === "ADMIN_DATABASE_UNAVAILABLE"
             ? "تعذر الاتصال بقاعدة البيانات."
-            : "اسم المستخدم أو كلمة المرور غير صحيحة.",
+            : reason === "ADMIN_RATE_LIMITED"
+              ? "محاولات الدخول كثيرة. انتظر 15 دقيقة ثم حاول مجددًا."
+              : "اسم المستخدم أو كلمة المرور غير صحيحة.",
       );
     } finally {
       setBusy(false);
@@ -320,6 +332,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
     { id: "hero", label: "واجهة الموقع", icon: PanelsTopLeft, count: heroSlides.length },
     { id: "orders", label: "الطلبات", icon: MessageCircle, count: orders.length },
     { id: "reviews", label: "آراء العملاء", icon: Users, count: reviews.length },
+    ...(session.role === "admin" ? [{ id: "users" as const, label: "حسابات الإدارة", icon: ShieldCheck }] : []),
   ];
   const totalPlays = tracks.reduce((total, track) => total + track.plays, 0);
   const newestOrder = orders[0];
@@ -382,6 +395,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           {tab === "hero" && <HeroSlidesAdmin slides={heroSlides} categories={categories} tracks={tracks} loading={heroSlidesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
           {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
           {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
+          {tab === "users" && session.role === "admin" && <AdminUsersPanel session={session} onLogout={onLogout} />}
         </div>
       </section>
     </div>
@@ -754,7 +768,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
           <div className="admin-empty">جارٍ تحميل المكتبة...</div>
         ) : (
           <div className="admin-table">
-            {tracks.map((track) => (
+            {tracks.map((track, index) => (
               <div className="admin-table-row" key={track.id}>
                 <div className="admin-track-index">
                   <FileAudio size={15} />
@@ -766,6 +780,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
                   </span>
                 </div>
                 <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
+                {!readOnly&&<div className="admin-sort-actions"><button disabled={index===0} aria-label="تحريك العمل للأعلى" onClick={async()=>{await adminMoveTrack({data:{id:track.id,direction:"up"}});await qc.invalidateQueries({queryKey:["tracks"]});}}><ChevronUp size={15}/></button><button disabled={index===tracks.length-1} aria-label="تحريك العمل للأسفل" onClick={async()=>{await adminMoveTrack({data:{id:track.id,direction:"down"}});await qc.invalidateQueries({queryKey:["tracks"]});}}><ChevronDown size={15}/></button></div>}
                 {!readOnly && (
                   <button className="admin-icon-edit" onClick={() => editTrack(track)} aria-label="تعديل العمل">
                     <Pencil size={15} />
@@ -799,6 +814,8 @@ type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_
 
 function ImageUploadField({label,value,onChange,disabled=false}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const qc=useQueryClient();
+ const {data:assets=[]}=useQuery({queryKey:["admin-image-assets"],queryFn:()=>adminListImageAssets(),staleTime:60_000});
  const upload=async(file:File)=>{
   setError("");
   if(!file.type.startsWith("image/")){setError("اختر ملف صورة صالحاً.");return;}
@@ -819,7 +836,10 @@ function ImageUploadField({label,value,onChange,disabled=false}:{label:string;va
  return <div className="admin-image-field"><span className="admin-image-label">{label}</span><div className="admin-image-control">
   {value?<img className="admin-image-preview" src={value} alt={`معاينة ${label}`}/>:<div className="admin-image-placeholder"><PanelsTopLeft size={22}/><span>لا توجد صورة مضافة</span></div>}
   <div className="admin-image-actions"><label className={`admin-image-pick ${disabled||busy?"disabled":""}`}><Plus size={15}/>{busy?"جارٍ التحويل والرفع...":value?"استبدال الصورة":"اختيار صورة"}<input type="file" accept="image/*" disabled={disabled||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value="";}}/></label>
-  {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة</button>}<small>تحويل تلقائي إلى WebP وتحسين الأبعاد قبل الرفع.</small></div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
+  {assets.length>0&&<select className="admin-image-library-select" value={value} disabled={disabled||busy} onChange={e=>onChange(e.target.value)}><option value="">اختر صورة من المكتبة ({assets.length})</option>{assets.map(asset=><option key={asset.path} value={asset.url}>{asset.path.split("/").pop()}</option>)}</select>}
+  {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة من هذا العنصر</button>}
+  {assets.some(asset=>asset.url===value)&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={async()=>{const asset=assets.find(item=>item.url===value);if(!asset)return;if(!window.confirm("حذف الصورة من مكتبة التخزين نهائياً؟"))return;try{await adminDeleteImageAsset({data:{path:asset.path}});onChange("");await qc.invalidateQueries({queryKey:["admin-image-assets"]});}catch(e){setError(e instanceof Error?e.message:"تعذر حذف الصورة.");}}}>حذف الصورة من المكتبة</button>}
+  <small>تحويل تلقائي إلى WebP وتحسين الأبعاد قبل الرفع.</small></div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
 }
 
 type HeroSlideRow = Database["public"]["Tables"]["hero_slides"]["Row"];
@@ -984,6 +1004,7 @@ function HeroSlidesAdmin({
                   <small>{slide.is_active ? "منشورة" : "مخفية"} · الترتيب {slide.sort_order}</small>
                 </div>
                 <span className="admin-table-meta">0{index + 1}</span>
+                {!readOnly&&<div className="admin-sort-actions"><button disabled={index===0} aria-label="تحريك الشريحة للأعلى" onClick={async()=>{await adminMoveHeroSlide({data:{id:slide.id,direction:"up"}});await Promise.all([qc.invalidateQueries({queryKey:["hero-slides-admin"]}),qc.invalidateQueries({queryKey:["hero-slides"]})]);}}><ChevronUp size={15}/></button><button disabled={index===slides.length-1} aria-label="تحريك الشريحة للأسفل" onClick={async()=>{await adminMoveHeroSlide({data:{id:slide.id,direction:"down"}});await Promise.all([qc.invalidateQueries({queryKey:["hero-slides-admin"]}),qc.invalidateQueries({queryKey:["hero-slides"]})]);}}><ChevronDown size={15}/></button></div>}
                 {!readOnly && <button className="admin-icon-edit" aria-label="تعديل الشريحة" onClick={() => edit(slide)}><Pencil size={15} /></button>}
                 {canDelete && <button className="admin-icon-danger" aria-label="حذف الشريحة" onClick={async () => {
                   if (!window.confirm(`هل تريد حذف شريحة «${slide.kicker}»؟`)) return;
@@ -1024,14 +1045,19 @@ function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categor
  <label><input type="checkbox" checked={form.isActive} onChange={e=>setForm(v=>({...v,isActive:e.target.checked}))}/> إظهار التصنيف للزوار</label></div>
  <div className="admin-form-actions"><button className="admin-primary" disabled={busy||!form.name.trim()} onClick={()=>void save()}><Plus size={16}/>{busy?"جارٍ الحفظ...":editingId?"حفظ التعديلات":"إضافة التصنيف"}</button>{editingId&&<button className="admin-secondary" onClick={reset} disabled={busy}>إلغاء</button>}{message&&<span className="admin-success">{message}</span>}</div></div>}
  <div className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">التصنيفات المنشورة</span><h3>كل التصنيفات <small>({categories.length})</small></h3></div></div>
- {loading?<div className="admin-empty">جارٍ تحميل التصنيفات...</div>:<div className="admin-table">{categories.map(c=>{const used=tracks.filter(t=>t.category===c.name).length;return <div className="admin-table-row" key={c.id}><div className="admin-table-main"><strong>{c.name}</strong><span dir="ltr">/category/{c.slug} · {used} عمل · {c.is_active?"ظاهر للزوار":"مخفي"}</span>{c.subtitle&&<small>{c.subtitle}</small>}</div>
- {!readOnly&&<button className="admin-icon-edit" aria-label="تعديل التصنيف" onClick={()=>{setEditingId(c.id);setForm({name:c.name,slug:c.slug,subtitle:c.subtitle,coverImageUrl:c.cover_image_url,sortOrder:c.sort_order,isActive:c.is_active});setMessage("");}}><Pencil size={15}/></button>}
+ {loading?<div className="admin-empty">جارٍ تحميل التصنيفات...</div>:<div className="admin-table">{categories.map((c,index)=>{const used=tracks.filter(t=>t.category===c.name).length;return <div className="admin-table-row" key={c.id}><div className="admin-table-main"><strong>{c.name}</strong><span dir="ltr">/category/{c.slug} · {used} عمل · {c.is_active?"ظاهر للزوار":"مخفي"}</span>{c.subtitle&&<small>{c.subtitle}</small>}</div>
+ {!readOnly&&<div className="admin-sort-actions"><button disabled={index===0} aria-label="تحريك التصنيف للأعلى" onClick={async()=>{await adminMoveCategory({data:{id:c.id,direction:"up"}});await qc.invalidateQueries({queryKey:["categories"]});}}><ChevronUp size={15}/></button><button disabled={index===categories.length-1} aria-label="تحريك التصنيف للأسفل" onClick={async()=>{await adminMoveCategory({data:{id:c.id,direction:"down"}});await qc.invalidateQueries({queryKey:["categories"]});}}><ChevronDown size={15}/></button></div>}{!readOnly&&<button className="admin-icon-edit" aria-label="تعديل التصنيف" onClick={()=>{setEditingId(c.id);setForm({name:c.name,slug:c.slug,subtitle:c.subtitle,coverImageUrl:c.cover_image_url,sortOrder:c.sort_order,isActive:c.is_active});setMessage("");}}><Pencil size={15}/></button>}
  {canDelete&&<button className="admin-icon-danger" aria-label="حذف التصنيف" onClick={async()=>{if(!window.confirm(`هل تريد حذف تصنيف «${c.name}»؟`))return;try{await adminDeleteCategory({data:{id:c.id}});await qc.invalidateQueries({queryKey:["categories"]});setMessage("تم حذف التصنيف.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حذف التصنيف.");}}}><Trash2 size={16}/></button>}</div>;})}{!categories.length&&<div className="admin-empty">لا توجد تصنيفات بعد.</div>}</div>}
  {message&&<p className="admin-inline-error" role="status">{message}</p>}</div></div>;
 }
 function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [statusFilter,setStatusFilter]=useState("all");
+  const [showArchived,setShowArchived]=useState(false);
+  const [page,setPage]=useState(1);
+  const [historyOpen,setHistoryOpen]=useState<string|null>(null);
+  const [historyRows,setHistoryRows]=useState<Record<string,Array<{id:number;old_status:string|null;new_status:string;created_at:string}>>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const { data: orders = initialOrders } = useQuery({
     queryKey: ["orders"],
@@ -1039,10 +1065,13 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
     initialData: initialOrders,
   });
   const filteredOrders = orders.filter((order) =>
-    `${order.order_number} ${order.name} ${order.phone} ${order.work_type} ${statusLabel(order.status)}`
-      .toLocaleLowerCase("ar")
-      .includes(search.trim().toLocaleLowerCase("ar")),
+    (showArchived ? Boolean(order.archived_at) : !order.archived_at) &&
+    (statusFilter === "all" || order.status === statusFilter) &&
+    (order.order_number+" "+order.name+" "+order.phone+" "+order.work_type+" "+statusLabel(order.status)).toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar")),
   );
+  const pageSize=20;
+  const pageCount=Math.max(1,Math.ceil(filteredOrders.length/pageSize));
+  const visibleOrders=filteredOrders.slice((page-1)*pageSize,page*pageSize);
   return (
     <div className="admin-section-stack">
       <div className="admin-section-toolbar">
@@ -1053,11 +1082,13 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
           </h2>
         </div>
         <div className="admin-order-toolbar-actions">
+          <select value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1);}} aria-label="تصفية حسب حالة الطلب"><option value="all">كل الحالات</option>{Object.entries(STATUS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
+          <button className={showArchived?"admin-primary":"admin-secondary"} onClick={()=>{setShowArchived(v=>!v);setPage(1);}}>{showArchived?"عرض الطلبات النشطة":"عرض المؤرشفة"}</button>
           <input
             className="admin-order-search"
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {setSearch(event.target.value);setPage(1);}}
             placeholder="ابحث بالاسم أو الرقم أو الجوال..."
             aria-label="البحث في الطلبات"
           />
@@ -1068,8 +1099,8 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
       </div>
       <div className="admin-panel-card">
         <div className="admin-table admin-orders-table">
-          {filteredOrders.map((order) => (
-            <div className="admin-table-row admin-order-row" key={order.id}>
+          {visibleOrders.map((order) => (
+            <div className="admin-order-group" key={order.id}><div className="admin-table-row admin-order-row">
               <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
               <div className="admin-table-main">
                 <strong>
@@ -1138,142 +1169,40 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
                   </option>
                 ))}
               </select>
-              {!readOnly && (
-              <button
-                className="admin-icon-danger"
-                onClick={async () => {
-                  await adminDeleteOrder({ data: { id: order.id } });
-                  await qc.invalidateQueries({ queryKey: ["orders"] });
-                }}
-                aria-label="حذف الطلب"
-              >
-                <Trash2 size={16} />
-              </button>
-              )}
+              <button className="admin-secondary admin-history-button" onClick={async()=>{if(historyOpen===order.id){setHistoryOpen(null);return;}setHistoryOpen(order.id);try{const rows=await adminListOrderHistory({data:{id:order.id}});setHistoryRows(v=>({...v,[order.id]:rows}));}catch{setHistoryRows(v=>({...v,[order.id]:[]}));}}}>سجل الحالة</button>
+              {!readOnly && <button className="admin-secondary admin-archive-button" onClick={async()=>{await adminArchiveOrder({data:{id:order.id,archived:!order.archived_at}});await qc.invalidateQueries({queryKey:["orders"]});}}>{order.archived_at?"استعادة":"أرشفة"}</button>}
+              {!readOnly && <button className="admin-icon-danger" onClick={async()=>{if(!window.confirm("حذف الطلب نهائياً؟ لا يمكن التراجع عن الحذف."))return;await adminDeleteOrder({data:{id:order.id}});await qc.invalidateQueries({queryKey:["orders"]});}} aria-label="حذف الطلب"><Trash2 size={16}/></button>}
             </div>
+            {historyOpen===order.id&&<div className="admin-order-history">{(historyRows[order.id]??[]).map(row=><span key={row.id}>{row.old_status?statusLabel(row.old_status):"إنشاء الطلب"} ← {statusLabel(row.new_status)} · {new Date(row.created_at).toLocaleString("ar-SA")}</span>)}{!(historyRows[order.id]??[]).length&&<small>لا يوجد سجل سابق لتغييرات الحالة.</small>}</div>}</div>
           ))}
-          {!filteredOrders.length && <div className="admin-empty">{search ? "لا توجد نتائج مطابقة للبحث." : "لا توجد طلبات بعد."}</div>}
+          {!filteredOrders.length && <div className="admin-empty">{search ? "لا توجد نتائج مطابقة للبحث." : "لا توجد طلبات في هذا القسم."}</div>}
+          {filteredOrders.length>0&&<div className="admin-pagination"><span>عرض {((page-1)*pageSize)+1}–{Math.min(page*pageSize,filteredOrders.length)} من {filteredOrders.length}</span><div><button className="admin-secondary" disabled={page<=1} onClick={()=>setPage(v=>Math.max(1,v-1))}>السابق</button><b>{page} / {pageCount}</b><button className="admin-secondary" disabled={page>=pageCount} onClick={()=>setPage(v=>Math.min(pageCount,v+1))}>التالي</button></div></div>}
         </div>
       </div>
     </div>
   );
 }
 
-function ReviewsAdmin({
-  reviews: initialReviews,
-  readOnly,
-}: {
-  reviews: { id: string; name: string; body: string; city: string | null; status: string }[];
-  readOnly: boolean;
-}) {
-  const qc = useQueryClient();
-  const { data: reviews = initialReviews } = useQuery({
-    queryKey: ["testimonials"],
-    queryFn: () => adminListReviews(),
-    initialData: initialReviews,
-  });
-  const [name, setName] = useState("");
-  const [city, setCity] = useState("");
-  const [body, setBody] = useState("");
-  return (
-    <div className="admin-section-stack">
-      {!readOnly && (
-      <div className="admin-panel-card admin-form-card">
-        <div className="admin-card-heading">
-          <div>
-            <span className="admin-kicker">صوت العملاء</span>
-            <h3>إضافة رأي جديد</h3>
-          </div>
-          <Users size={20} />
-        </div>
-        <div className="admin-form-grid">
-          <label>
-            الاسم
-            <input value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label>
-            المدينة
-            <input value={city} onChange={(event) => setCity(event.target.value)} />
-          </label>
-          <label className="wide">
-            نص الرأي <small>(من عميل حقيقي فقط)</small>
-            <textarea value={body} onChange={(event) => setBody(event.target.value)} />
-          </label>
-        </div>
-        <button
-          className="admin-primary"
-          disabled={!name.trim() || !body.trim()}
-          onClick={async () => {
-            await adminAddReview({
-              data: { name: name.trim(), city: city.trim(), body: body.trim() },
-            });
-            setName("");
-            setCity("");
-            setBody("");
-            await qc.invalidateQueries({ queryKey: ["testimonials"] });
-          }}
-        >
-          <Plus size={16} /> إضافة الرأي
-        </button>
-      </div>
-      )}
-      <div className="admin-panel-card">
-        <div className="admin-card-heading">
-          <div>
-            <span className="admin-kicker">مراجعة ونشر الآراء</span>
-            <h3>
-              آراء العملاء <small>({reviews.length})</small>
-            </h3>
-          </div>
-        </div>
-        <div className="admin-reviews-list">
-          {reviews.map((review) => (
-            <div className="admin-review-row" key={review.id}>
-              <div className="admin-review-mark">“</div>
-              <div>
-                <p>{review.body}</p>
-                <strong>{review.name}</strong>
-                <span>{review.city || "عميل استوديو ليال"} · {review.status === "approved" ? "منشور" : review.status === "rejected" ? "مرفوض" : "بانتظار الموافقة"}</span>
-              </div>
-              {!readOnly && review.status !== "rejected" && (
-                <button
-                  className="admin-secondary"
-                  onClick={async () => {
-                    await adminUpdateReviewStatus({ data: { id: review.id, status: "rejected" } });
-                    await qc.invalidateQueries({ queryKey: ["testimonials"] });
-                  }}
-                  aria-label="رفض نشر الرأي"
-                >
-                  رفض النشر
-                </button>
-              )}
-              {!readOnly && review.status !== "approved" && <button
-                className="admin-primary"
-                onClick={async () => {
-                  await adminUpdateReviewStatus({ data: { id: review.id, status: "approved" } });
-                  await qc.invalidateQueries({ queryKey: ["testimonials"] });
-                }}
-                aria-label="الموافقة على نشر الرأي"
-              >
-                <CheckCircle2 size={15} /> موافقة
-              </button>}
-              {!readOnly && (
-              <button
-                className="admin-icon-danger"
-                onClick={async () => {
-                  await adminDeleteReview({ data: { id: review.id } });
-                  await qc.invalidateQueries({ queryKey: ["testimonials"] });
-                }}
-                aria-label="حذف الرأي"
-              >
-                <Trash2 size={16} />
-              </button>
-              )}
-            </div>
-          ))}
-          {!reviews.length && <div className="admin-empty">لا توجد آراء منشورة بعد.</div>}
-        </div>
-      </div>
-    </div>
-  );
+function ReviewsAdmin({reviews:initialReviews,readOnly}:{reviews:{id:string;name:string;body:string;city:string|null;status:string}[];readOnly:boolean}) {
+ const qc=useQueryClient();
+ const {data:reviews=initialReviews}=useQuery({queryKey:["testimonials"],queryFn:()=>adminListReviews(),initialData:initialReviews});
+ const [name,setName]=useState(""); const [city,setCity]=useState(""); const [body,setBody]=useState("");
+ const add=async()=>{await adminAddReview({data:{name:name.trim(),city:city.trim(),body:body.trim()}});setName("");setCity("");setBody("");await qc.invalidateQueries({queryKey:["testimonials"]});};
+ return <div className="admin-section-stack">
+  {!readOnly && <div className="admin-panel-card admin-form-card"><div className="admin-card-heading"><div><span className="admin-kicker">صوت العملاء</span><h3>إضافة رأي جديد</h3></div><Users size={20}/></div>
+   <div className="admin-form-grid"><label>الاسم<input value={name} onChange={e=>setName(e.target.value)}/></label><label>المدينة<input value={city} onChange={e=>setCity(e.target.value)}/></label><label className="wide">نص الرأي <small>(من عميل حقيقي فقط)</small><textarea value={body} onChange={e=>setBody(e.target.value)}/></label></div>
+   <button className="admin-primary" disabled={!name.trim()||!body.trim()} onClick={()=>void add()}><Plus size={16}/> إضافة الرأي</button>
+  </div>}
+  <div className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">مراجعة ونشر الآراء</span><h3>آراء العملاء ({reviews.length})</h3></div></div>
+   <div className="admin-reviews-list">{reviews.map(review=><ReviewAdminRow key={review.id} review={review} readOnly={readOnly} onChange={()=>qc.invalidateQueries({queryKey:["testimonials"]})}/>)}</div>
+   {reviews.length===0&&<div className="admin-empty">لا توجد آراء منشورة بعد.</div>}
+  </div>
+ </div>;
+}
+function ReviewAdminRow({review,readOnly,onChange}:{review:{id:string;name:string;body:string;city:string|null;status:string};readOnly:boolean;onChange:()=>void}) {
+ const update=async(status:"approved"|"rejected")=>{await adminUpdateReviewStatus({data:{id:review.id,status}});onChange();};
+ const remove=async()=>{if(!window.confirm("حذف هذا الرأي؟"))return;await adminDeleteReview({data:{id:review.id}});onChange();};
+ return <div className="admin-review-row"><div className="admin-review-mark">“</div><div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city||"عميل استوديو ليال"} · {review.status==="approved"?"منشور":review.status==="rejected"?"مرفوض":"بانتظار الموافقة"}</span></div>
+  <div className="admin-review-actions"><button className="admin-secondary" disabled={readOnly||review.status==="rejected"} onClick={()=>void update("rejected")}>رفض النشر</button><button className="admin-primary" disabled={readOnly||review.status==="approved"} onClick={()=>void update("approved")}><CheckCircle2 size={15}/> موافقة</button><button className="admin-icon-danger" disabled={readOnly} onClick={()=>void remove()} aria-label="حذف الرأي"><Trash2 size={16}/></button></div>
+ </div>;
 }
