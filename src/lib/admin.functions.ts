@@ -62,6 +62,8 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         lyrics: data.lyrics,
         featured: data.featured,
         sort_order: data.sortOrder,
+        price_sar: data.priceSAR,
+        cover_image_url: data.coverImageUrl || null,
       })
       .eq("id", data.id)
       .select("id")
