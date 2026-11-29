@@ -102,7 +102,7 @@ export const submitOrder = createServerFn({ method: "POST" })
         occasion: data.occasion,
         event_date: data.eventDate || null,
         details: data.items.length
-          ? `${data.details}${data.details ? "\\n\\n" : ""}الأعمال: ${items.map((item) => `${item.title} × ${item.quantity} — ${item.lineTotal.toLocaleString("ar-SA")} ر.س`).join("؛ ")}\\nالإجمالي: ${totalAmount.toLocaleString("ar-SA")} ر.س`
+          ? `${data.details}${data.details ? "\n\n" : ""}الأعمال: ${items.map((item) => `${item.title} × ${item.quantity} — ${item.lineTotal.toLocaleString("ar-SA")} ر.س`).join("؛ ")}\nالإجمالي: ${totalAmount.toLocaleString("ar-SA")} ر.س`
           : data.details,
         version: data.version,
         addons: data.addons,
