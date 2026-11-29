@@ -42,6 +42,8 @@ import {
   adminUpdateOrder,
   adminUpdateOrderNotes,
   adminUploadImage,
+  adminListImageAssets,
+  adminDeleteImageAsset,
 } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -804,6 +806,8 @@ type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_
 
 function ImageUploadField({label,value,onChange,disabled=false}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const qc=useQueryClient();
+ const {data:assets=[]}=useQuery({queryKey:["admin-image-assets"],queryFn:()=>adminListImageAssets(),staleTime:60_000});
  const upload=async(file:File)=>{
   setError("");
   if(!file.type.startsWith("image/")){setError("اختر ملف صورة صالحاً.");return;}
@@ -824,7 +828,10 @@ function ImageUploadField({label,value,onChange,disabled=false}:{label:string;va
  return <div className="admin-image-field"><span className="admin-image-label">{label}</span><div className="admin-image-control">
   {value?<img className="admin-image-preview" src={value} alt={`معاينة ${label}`}/>:<div className="admin-image-placeholder"><PanelsTopLeft size={22}/><span>لا توجد صورة مضافة</span></div>}
   <div className="admin-image-actions"><label className={`admin-image-pick ${disabled||busy?"disabled":""}`}><Plus size={15}/>{busy?"جارٍ التحويل والرفع...":value?"استبدال الصورة":"اختيار صورة"}<input type="file" accept="image/*" disabled={disabled||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value="";}}/></label>
-  {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة</button>}<small>تحويل تلقائي إلى WebP وتحسين الأبعاد قبل الرفع.</small></div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
+  {assets.length>0&&<select className="admin-image-library-select" value={value} disabled={disabled||busy} onChange={e=>onChange(e.target.value)}><option value="">اختر صورة من المكتبة ({assets.length})</option>{assets.map(asset=><option key={asset.path} value={asset.url}>{asset.path.split("/").pop()}</option>)}</select>}
+  {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة من هذا العنصر</button>}
+  {assets.some(asset=>asset.url===value)&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={async()=>{const asset=assets.find(item=>item.url===value);if(!asset)return;if(!window.confirm("حذف الصورة من مكتبة التخزين نهائياً؟"))return;try{await adminDeleteImageAsset({data:{path:asset.path}});onChange("");await qc.invalidateQueries({queryKey:["admin-image-assets"]});}catch(e){setError(e instanceof Error?e.message:"تعذر حذف الصورة.");}}}>حذف الصورة من المكتبة</button>}
+  <small>تحويل تلقائي إلى WebP وتحسين الأبعاد قبل الرفع.</small></div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
 }
 
 type HeroSlideRow = Database["public"]["Tables"]["hero_slides"]["Row"];
