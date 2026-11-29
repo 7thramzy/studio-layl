@@ -1093,7 +1093,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
       <div className="admin-panel-card">
         <div className="admin-table admin-orders-table">
           {visibleOrders.map((order) => (
-            <div className="admin-table-row admin-order-row" key={order.id}>
+            <div className="admin-order-group" key={order.id}><div className="admin-table-row admin-order-row">
               <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
               <div className="admin-table-main">
                 <strong>
@@ -1166,7 +1166,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
               {!readOnly && <button className="admin-secondary admin-archive-button" onClick={async()=>{await adminArchiveOrder({data:{id:order.id,archived:!order.archived_at}});await qc.invalidateQueries({queryKey:["orders"]});}}>{order.archived_at?"استعادة":"أرشفة"}</button>}
               {!readOnly && <button className="admin-icon-danger" onClick={async()=>{if(!window.confirm("حذف الطلب نهائياً؟ لا يمكن التراجع عن الحذف."))return;await adminDeleteOrder({data:{id:order.id}});await qc.invalidateQueries({queryKey:["orders"]});}} aria-label="حذف الطلب"><Trash2 size={16}/></button>}
             </div>
-            {historyOpen===order.id&&<div className="admin-order-history">{(historyRows[order.id]??[]).map(row=><span key={row.id}>{row.old_status?statusLabel(row.old_status):"إنشاء الطلب"} ← {statusLabel(row.new_status)} · {new Date(row.created_at).toLocaleString("ar-SA")}</span>)}{!(historyRows[order.id]??[]).length&&<small>لا يوجد سجل سابق لتغييرات الحالة.</small>}</div>}
+            {historyOpen===order.id&&<div className="admin-order-history">{(historyRows[order.id]??[]).map(row=><span key={row.id}>{row.old_status?statusLabel(row.old_status):"إنشاء الطلب"} ← {statusLabel(row.new_status)} · {new Date(row.created_at).toLocaleString("ar-SA")}</span>)}{!(historyRows[order.id]??[]).length&&<small>لا يوجد سجل سابق لتغييرات الحالة.</small>}</div></div>}
           ))}
           {!filteredOrders.length && <div className="admin-empty">{search ? "لا توجد نتائج مطابقة للبحث." : "لا توجد طلبات في هذا القسم."}</div>}
           {filteredOrders.length>0&&<div className="admin-pagination"><span>عرض {((page-1)*pageSize)+1}–{Math.min(page*pageSize,filteredOrders.length)} من {filteredOrders.length}</span><div><button className="admin-secondary" disabled={page<=1} onClick={()=>setPage(v=>Math.max(1,v-1))}>السابق</button><b>{page} / {pageCount}</b><button className="admin-secondary" disabled={page>=pageCount} onClick={()=>setPage(v=>Math.min(pageCount,v+1))}>التالي</button></div></div>}
