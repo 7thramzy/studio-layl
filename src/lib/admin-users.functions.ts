@@ -57,14 +57,15 @@ export const adminUpdateUser = createServerFn({method:"POST"})
   }
   const {error}=await db.from("admin_users").update({display_name:data.displayName,role:data.role,is_active:data.isActive}).eq("id",data.id);
   if(error)throw new Error("تعذر تحديث الحساب");
-  if(!data.isActive){await db.from("admin_sessions").update({revoked_at:new Date().toISOString()}).eq("user_id",data.id);}
+  if(!data.isActive){const {error:revokeError}=await db.from("admin_sessions").update({revoked_at:new Date().toISOString()}).eq("user_id",data.id);if(revokeError)throw new Error("تم تعطيل الحساب لكن تعذر إبطال جلساته؛ أعد المحاولة فوراً.");}
   return {ok:true};
 });
 
 export const adminResetUserPassword = createServerFn({method:"POST"})
 .inputValidator(z.object({id:z.string().uuid(),password:passwordSchema}))
 .handler(async({data})=>{
-  const {db}=await adminContext();
+  const {session,db}=await adminContext();
+  if(data.id===session.id)throw new Error("استخدم نموذج تغيير كلمة مرورك بدلاً من إعادة تعيينها من هنا.");
   const {data:user,error}=await db.from("admin_users").update({password_hash:passwordHash(data.password)}).eq("id",data.id).select("id").maybeSingle();
   if(error||!user)throw new Error("تعذر تغيير كلمة المرور");
   const {error:revokeError}=await db.from("admin_sessions").update({revoked_at:new Date().toISOString()}).eq("user_id",data.id);
