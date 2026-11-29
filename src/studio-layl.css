@@ -3212,3 +3212,80 @@ button:disabled, select:disabled {
     padding: 15px;
   }
 }
+
+
+/* Public discount announcement: only shown when real sale prices are active. */
+.discount-announcement {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 22px;
+  padding: 17px 20px;
+  border: 1px solid rgba(190, 82, 66, .28);
+  border-radius: 16px;
+  background: linear-gradient(115deg, rgba(190, 82, 66, .12), rgba(190, 82, 66, .035));
+}
+.discount-announcement-icon {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 13px;
+  background: rgba(190, 82, 66, .13);
+  color: #d98a7e;
+}
+.discount-announcement-copy {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.discount-announcement-copy strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.discount-announcement-copy span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.discount-announcement > button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 1px solid rgba(190, 82, 66, .28);
+  border-radius: 10px;
+  background: rgba(190, 82, 66, .1);
+  color: #d98a7e;
+  font-size: 11px;
+  font-weight: 700;
+}
+.discount-announcement > button:hover {
+  background: rgba(190, 82, 66, .18);
+}
+@media (max-width: 560px) {
+  .discount-announcement {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 11px;
+    padding: 14px;
+  }
+  .discount-announcement-icon {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+  }
+  .discount-announcement-copy {
+    flex-basis: calc(100% - 50px);
+  }
+  .discount-announcement-copy strong { font-size: 12px; }
+  .discount-announcement-copy span { font-size: 10px; }
+  .discount-announcement > button {
+    width: 100%;
+    justify-content: center;
+  }
+}
