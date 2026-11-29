@@ -16,7 +16,7 @@ export const adminUploadImage = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
     const match = data.dataUrl.match(/^data:image\/webp;base64,([A-Za-z0-9+/]+=*)$/);
-    if (!match) throw new Error("الصورة يجب أن تكون بصيغة WebP.");
+    if (!match?.[1]) throw new Error("الصورة يجب أن تكون بصيغة WebP.");
     const bytes = Buffer.from(match[1], "base64");
     if (bytes.byteLength < 16 || bytes.byteLength > 10 * 1024 * 1024 || bytes.toString("ascii",0,4)!=="RIFF" || bytes.toString("ascii",8,12)!=="WEBP") throw new Error("ملف WebP غير صالح أو يتجاوز الحجم المسموح.");
     const path = `admin/${crypto.randomUUID()}.webp`;
