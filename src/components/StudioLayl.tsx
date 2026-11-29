@@ -334,9 +334,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     stop();
     setTime(0);
     setDur(0);
-    if (!t.audioUrl || !audio.current) {
+    if (!t.hasAudioPreview || !audio.current) {
       setDock(null);
-      if (!t.audioUrl && t.youtubeUrl) {
+      if (!t.hasAudioPreview && t.youtubeUrl) {
         window.open(t.youtubeUrl, "_blank", "noopener,noreferrer");
         notify("فتحنا معاينة العمل على يوتيوب.");
         return;
