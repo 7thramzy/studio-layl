@@ -3318,3 +3318,8 @@ button:disabled, select:disabled {
 .admin-user-edit{margin:18px 0 0;padding:18px;border:1px solid #e8e2d7;border-radius:14px;background:#fbfaf6}.admin-user-edit h4{margin:0 0 14px;color:#40392f}
 .admin-table-row .admin-secondary{white-space:nowrap;font-size:10px;padding:8px 10px}.admin-table-row .admin-secondary:disabled{opacity:.5}
 @media(max-width:700px){.admin-pagination{align-items:flex-start;flex-direction:column}.admin-order-toolbar-actions{flex-wrap:wrap}.admin-order-toolbar-actions>*{max-width:100%}.admin-order-history{margin-inline:8px}.admin-table-row{flex-wrap:wrap}.admin-table-row .admin-table-main{min-width:calc(100% - 60px)}}
+
+.admin-sort-actions{display:inline-flex;align-items:center;gap:3px}
+.admin-sort-actions button{display:grid;place-items:center;width:28px;height:28px;border:1px solid #e4ded2;border-radius:8px;background:#fff;color:#746a59;cursor:pointer}
+.admin-sort-actions button:disabled{opacity:.3;cursor:not-allowed}
+.admin-sort-actions button:not(:disabled):hover{background:#f4efdf;border-color:#d6c28b;color:#8d6e25}
