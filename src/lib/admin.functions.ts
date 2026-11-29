@@ -253,6 +253,9 @@ export const adminUpdateCategory = createServerFn({method:"POST"}).inputValidato
  const db=await requireAdmin(["admin","editor"]);
  const {data:old,error:readError}=await db.from("categories").select("name").eq("id",data.id).maybeSingle();
  if(readError||!old) throw new Error("التصنيف غير موجود");
+ const {data:duplicateName}=await db.from("categories").select("id").eq("name",data.name).neq("id",data.id).maybeSingle();
+ const {data:duplicateSlug}=await db.from("categories").select("id").eq("slug",data.slug).neq("id",data.id).maybeSingle();
+ if(duplicateName||duplicateSlug)throw new Error("اسم التصنيف أو رابطه مستخدم بالفعل");
  if(old.name!==data.name){const {error}=await db.from("tracks").update({category:data.name}).eq("category",old.name);if(error)throw new Error("تعذر تحديث تصنيفات الأعمال");}
  const {data:row,error}=await db.from("categories").update({name:data.name,slug:data.slug,subtitle:data.subtitle,cover_image_url:data.coverImageUrl,sort_order:data.sortOrder,is_active:data.isActive,updated_at:new Date().toISOString()}).eq("id",data.id).select("id").maybeSingle();
  if(error||!row){if(old.name!==data.name)await db.from("tracks").update({category:old.name}).eq("category",data.name);throw new Error(error?.code==="23505"?"اسم التصنيف أو رابطه مستخدم بالفعل":"تعذر تحديث التصنيف");}
