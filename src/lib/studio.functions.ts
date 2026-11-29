@@ -75,11 +75,30 @@ export const submitOrder = createServerFn({ method: "POST" })
       p_limit: 8,
     });
     if (rateError || !allowed) throw new Error("وصلت إلى الحد المؤقت للطلبات. حاول بعد قليل.");
+    let items: { trackId: string; title: string; category: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
+    let totalAmount = 0;
+    if (data.items.length) {
+      const ids = [...new Set(data.items.map((item) => item.trackId))];
+      const { data: tracks, error: tracksError } = await supabaseAdmin
+        .from("tracks")
+        .select("id,title,category,price_sar")
+        .in("id", ids);
+      if (tracksError || !tracks || tracks.length !== ids.length) throw new Error("أحد الأعمال المختارة لم يعد متاحًا");
+      const byId = new Map(tracks.map((track) => [track.id, track]));
+      items = data.items.map((item) => {
+        const track = byId.get(item.trackId);
+        if (!track || track.price_sar === null) throw new Error("يرجى التواصل لتحديد سعر أحد الأعمال المختارة");
+        const unitPrice = Number(track.price_sar);
+        const lineTotal = unitPrice * item.quantity;
+        totalAmount += lineTotal;
+        return { trackId: track.id, title: track.title, category: track.category, quantity: item.quantity, unitPrice, lineTotal };
+      });
+    }
     const { data: order, error } = await supabaseAdmin
       .from("orders")
       .insert({
         name: data.name,
-        work_type: data.workType,
+        work_type: data.items.length ? "طلب متعدد" : data.workType,
         occasion: data.occasion,
         event_date: data.eventDate || null,
         details: data.details,
@@ -87,6 +106,8 @@ export const submitOrder = createServerFn({ method: "POST" })
         addons: data.addons,
         reference: data.reference,
         phone: data.phone,
+        items,
+        total_amount: totalAmount,
         status: "new",
       })
       .select("order_number")
