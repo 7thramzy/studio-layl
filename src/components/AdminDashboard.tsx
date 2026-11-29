@@ -1183,88 +1183,26 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
   );
 }
 
-function ReviewsAdmin({
-  reviews: initialReviews,
-  readOnly,
-}: {
-  reviews: { id: string; name: string; body: string; city: string | null; status: string }[];
-  readOnly: boolean;
-}) {
-  const qc = useQueryClient();
-  const { data: reviews = initialReviews } = useQuery({
-    queryKey: ["testimonials"],
-    queryFn: () => adminListReviews(),
-    initialData: initialReviews,
-  });
-  const [name, setName] = useState("");
-  const [city, setCity] = useState("");
-  const [body, setBody] = useState("");
-  return (
-    <div className="admin-section-stack">
-      {!readOnly && (
-      <div className="admin-panel-card admin-form-card">
-        <div className="admin-card-heading">
-          <div>
-            <span className="admin-kicker">صوت العملاء</span>
-            <h3>إضافة رأي جديد</h3>
-          </div>
-          <Users size={20} />
-        </div>
-        <div className="admin-form-grid">
-          <label>
-            الاسم
-            <input value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label>
-            المدينة
-            <input value={city} onChange={(event) => setCity(event.target.value)} />
-          </label>
-          <label className="wide">
-            نص الرأي <small>(من عميل حقيقي فقط)</small>
-            <textarea value={body} onChange={(event) => setBody(event.target.value)} />
-          </label>
-        </div>
-        <button
-          className="admin-primary"
-          disabled={!name.trim() || !body.trim()}
-          onClick={async () => {
-            await adminAddReview({
-              data: { name: name.trim(), city: city.trim(), body: body.trim() },
-            });
-            setName("");
-            setCity("");
-            setBody("");
-            await qc.invalidateQueries({ queryKey: ["testimonials"] });
-          }}
-        >
-          <Plus size={16} /> إضافة الرأي
-        </button>
-      </div>
-      )}
-      <div className="admin-panel-card">
-        <div className="admin-card-heading">
-          <div>
-            <span className="admin-kicker">مراجعة ونشر الآراء</span>
-            <h3>
-              آراء العملاء <small>({reviews.length})</small>
-            </h3>
-          </div>
-        </div>
-        <div className="admin-reviews-list">
-          {reviews.map((review) => (
-            <div className="admin-review-row" key={review.id}>
-              <div className="admin-review-mark">“</div>
-              <div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city || "عميل استوديو ليال"} · {review.status === "approved" ? "منشور" : review.status === "rejected" ? "مرفوض" : "بانتظار الموافقة"}</span></div>
-              <div className="admin-review-actions">
-                <button className="admin-secondary" disabled={readOnly || review.status === "rejected"} onClick={async () => { await adminUpdateReviewStatus({data:{id:review.id,status:"rejected"}}); await qc.invalidateQueries({queryKey:["testimonials"]}); }}>رفض النشر</button>
-                <button className="admin-primary" disabled={readOnly || review.status === "approved"} onClick={async () => { await adminUpdateReviewStatus({data:{id:review.id,status:"approved"}}); await qc.invalidateQueries({queryKey:["testimonials"]}); }}><CheckCircle2 size={15}/> موافقة</button>
-                <button className="admin-icon-danger" disabled={readOnly} onClick={async () => { if(!window.confirm("حذف هذا الرأي؟")) return; await adminDeleteReview({data:{id:review.id}}); await qc.invalidateQueries({queryKey:["testimonials"]}); }} aria-label="حذف الرأي"><Trash2 size={16}/></button>
-              </div>
-            </div>
-          ))}
-          {!reviews.length && <div className="admin-empty">لا توجد آراء منشورة بعد.</div>}
-        </div>
-      </div>
-    </div>
-  );
+function ReviewsAdmin({reviews:initialReviews,readOnly}:{reviews:{id:string;name:string;body:string;city:string|null;status:string}[];readOnly:boolean}) {
+ const qc=useQueryClient();
+ const {data:reviews=initialReviews}=useQuery({queryKey:["testimonials"],queryFn:()=>adminListReviews(),initialData:initialReviews});
+ const [name,setName]=useState(""); const [city,setCity]=useState(""); const [body,setBody]=useState("");
+ const add=async()=>{await adminAddReview({data:{name:name.trim(),city:city.trim(),body:body.trim()}});setName("");setCity("");setBody("");await qc.invalidateQueries({queryKey:["testimonials"]});};
+ return <div className="admin-section-stack">
+  {!readOnly && <div className="admin-panel-card admin-form-card"><div className="admin-card-heading"><div><span className="admin-kicker">صوت العملاء</span><h3>إضافة رأي جديد</h3></div><Users size={20}/></div>
+   <div className="admin-form-grid"><label>الاسم<input value={name} onChange={e=>setName(e.target.value)}/></label><label>المدينة<input value={city} onChange={e=>setCity(e.target.value)}/></label><label className="wide">نص الرأي <small>(من عميل حقيقي فقط)</small><textarea value={body} onChange={e=>setBody(e.target.value)}/></label></div>
+   <button className="admin-primary" disabled={!name.trim()||!body.trim()} onClick={()=>void add()}><Plus size={16}/> إضافة الرأي</button>
+  </div>}
+  <div className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">مراجعة ونشر الآراء</span><h3>آراء العملاء ({reviews.length})</h3></div></div>
+   <div className="admin-reviews-list">{reviews.map(review=><ReviewAdminRow key={review.id} review={review} readOnly={readOnly} onChange={()=>qc.invalidateQueries({queryKey:["testimonials"]})}/>)}</div>
+   {reviews.length===0&&<div className="admin-empty">لا توجد آراء منشورة بعد.</div>}
+  </div>
+ </div>;
+}
+function ReviewAdminRow({review,readOnly,onChange}:{review:{id:string;name:string;body:string;city:string|null;status:string};readOnly:boolean;onChange:()=>void}) {
+ const update=async(status:"approved"|"rejected")=>{await adminUpdateReviewStatus({data:{id:review.id,status}});onChange();};
+ const remove=async()=>{if(!window.confirm("حذف هذا الرأي؟"))return;await adminDeleteReview({data:{id:review.id}});onChange();};
+ return <div className="admin-review-row"><div className="admin-review-mark">“</div><div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city||"عميل استوديو ليال"} · {review.status==="approved"?"منشور":review.status==="rejected"?"مرفوض":"بانتظار الموافقة"}</span></div>
+  <div className="admin-review-actions"><button className="admin-secondary" disabled={readOnly||review.status==="rejected"} onClick={()=>void update("rejected")}>رفض النشر</button><button className="admin-primary" disabled={readOnly||review.status==="approved"} onClick={()=>void update("approved")}><CheckCircle2 size={15}/> موافقة</button><button className="admin-icon-danger" disabled={readOnly} onClick={()=>void remove()} aria-label="حذف الرأي"><Trash2 size={16}/></button></div>
+ </div>;
 }
