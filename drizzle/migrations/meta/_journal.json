@@ -57,6 +57,13 @@
       "when": 1795977600000,
       "tag": "0007_dynamic_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795986000000,
+      "tag": "0008_cinematic_manageable_hero",
+      "breakpoints": true
     }
   ]
 }

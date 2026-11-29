@@ -111,3 +111,38 @@ export async function loadCategories():Promise<PublicCategory[]>{
  if(error)throw new Error("CATEGORIES_QUERY_FAILED");
  return (data??[]).map(item=>({id:item.id,name:item.name,slug:item.slug,subtitle:item.subtitle,coverImageUrl:item.cover_image_url,sortOrder:item.sort_order}));
 }
+
+export type PublicHeroSlide = {
+  id: string;
+  kicker: string;
+  title: string;
+  body: string;
+  ctaLabel: string;
+  ctaAction: "category" | "request";
+  targetCategoryId: string | null;
+  imageUrl: string | null;
+  previewTrackId: string | null;
+  sortOrder: number;
+};
+
+export async function loadHeroSlides(): Promise<PublicHeroSlide[]> {
+  const { data, error } = await publicClient()
+    .from("hero_slides")
+    .select("id,kicker,title,body,cta_label,cta_action,target_category_id,image_url,preview_track_id,sort_order")
+    .eq("is_active", true)
+    .order("sort_order")
+    .order("created_at");
+  if (error) throw new Error("HERO_SLIDES_QUERY_FAILED");
+  return (data ?? []).map((slide) => ({
+    id: slide.id,
+    kicker: slide.kicker,
+    title: slide.title,
+    body: slide.body,
+    ctaLabel: slide.cta_label,
+    ctaAction: slide.cta_action as "category" | "request",
+    targetCategoryId: slide.target_category_id,
+    imageUrl: slide.image_url,
+    previewTrackId: slide.preview_track_id,
+    sortOrder: slide.sort_order,
+  }));
+}

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listTracks, listTestimonials, recommendTracks, submitOrder, incrementTrackPlay, refreshTrackAudio } from "@/lib/studio.functions";
-import type { PublicTrack, PublicCategory } from "@/lib/studio.server";
+import { listTracks, listTestimonials, listHeroSlides, recommendTracks, submitOrder, incrementTrackPlay, refreshTrackAudio } from "@/lib/studio.functions";
+import type { PublicTrack, PublicCategory, PublicHeroSlide } from "@/lib/studio.server";
 import { listCategories } from "@/lib/studio.functions";
 import {
   AudioLines,
@@ -86,29 +86,48 @@ const greeting = () => {
       ? "مساء يليق بتفاصيلكم"
       : "ليلتكم أجمل مع استوديو ليال";
 };
-const HERO_SLIDES = [
+type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
+
+const HERO_FALLBACK: HeroSlideView[] = [
   {
+    id: "fallback-wedding",
     kicker: "زفات الزواج",
-    title: "صوت يليق ببداية الحكاية.",
-    body: "اختاروا الإحساس، واتركوا لنا صناعة التفاصيل التي تبقى معكم بعد انتهاء الليلة.",
-    cta: "استكشف زفات الزواج",
-    filter: "زفات عرايس",
+    title: "لحظتكم تستحق صوتًا لا يُنسى.",
+    body: "نصنع زفات تحمل أسماءكم وتفاصيل مناسبتكم، لتبقى أجمل لحظاتكم حاضرة في الذاكرة.",
+    ctaLabel: "اكتشف زفات الزواج",
+    ctaAction: "category",
+    targetCategoryId: null,
+    targetCategoryName: "زفات عرايس",
+    imageUrl: null,
+    previewTrackId: null,
+    sortOrder: 10,
   },
   {
-    kicker: "شيلات التخرج",
-    title: "لحظة الوصول لها نغمتها.",
-    body: "إيقاع يرفع الفخر، وكلمات تحمل اسم صاحب الإنجاز كما تستحق اللحظة.",
-    cta: "استمع إلى الشيلات",
-    filter: "شيلات",
+    id: "fallback-sheilat",
+    kicker: "شيلات ومناسبات",
+    title: "لكل إنجاز نغمة تليق به.",
+    body: "شيلات بصوت الفخر، وكلمات تصنع للحظة حضورًا يليق بصاحبها.",
+    ctaLabel: "استكشف الشيلات",
+    ctaAction: "category",
+    targetCategoryId: null,
+    targetCategoryName: "شيلات",
+    imageUrl: null,
+    previewTrackId: null,
+    sortOrder: 20,
   },
   {
+    id: "fallback-custom",
     kicker: "عمل يحمل اسمكم",
-    title: "حكاية لا تشبه غيرها.",
-    body: "من أول فكرة إلى النسخة التي تفتحونها في مناسبتكم، نصنع العمل حول تفاصيلكم.",
-    cta: "ابدأ طلبًا مخصصًا",
-    filter: "مخصص",
+    title: "حكاية صوتية لا تشبه غيرها.",
+    body: "من أول فكرة إلى آخر تفصيلة، نصنع العمل حول مناسبتكم وما تحبون أن يبقى منها.",
+    ctaLabel: "ابدأ طلبك الخاص",
+    ctaAction: "request",
+    targetCategoryId: null,
+    imageUrl: null,
+    previewTrackId: null,
+    sortOrder: 30,
   },
-] as const;
+];
 export default function App({ initialCategory }: { initialCategory?: string } = {}) {
   const [theme, setTheme] = useState<"dark" | "light">(
     () =>
@@ -125,6 +144,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     queryFn: () => fetchTracks(),
   });
   const { data: categories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
+  const { data: fetchedHeroSlides = [] } = useQuery<PublicHeroSlide[]>({
+    queryKey: ["hero-slides"],
+    queryFn: () => listHeroSlides(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const heroSlides: HeroSlideView[] = fetchedHeroSlides.length ? fetchedHeroSlides : HERO_FALLBACK;
   const [favorites, setFavorites] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -172,13 +197,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   useEffect(() => localStorage.setItem("layl-favorites", JSON.stringify(favorites)), [favorites]);
   useEffect(() => localStorage.setItem("layl-cart", JSON.stringify(cart)), [cart]);
   useEffect(() => {
-    if (heroPaused) return;
+    if (heroPaused || heroSlides.length < 2) return;
     const timer = window.setInterval(
-      () => setHeroSlide((current) => (current + 1) % HERO_SLIDES.length),
+      () => setHeroSlide((current) => (current + 1) % heroSlides.length),
       6500,
     );
     return () => window.clearInterval(timer);
-  }, [heroPaused]);
+  }, [heroPaused, heroSlides.length]);
   useEffect(() => {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const revealItems = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
@@ -342,6 +367,20 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     setPreset(t ? t.title : "");
     setRequest(true);
   };
+  const activeHeroIndex = Math.min(heroSlide, heroSlides.length - 1);
+  const activeHeroSlide = heroSlides[activeHeroIndex] ?? HERO_FALLBACK[0]!;
+  const activeHeroCategory =
+    categories.find((item) => item.id === activeHeroSlide.targetCategoryId) ??
+    categories.find((item) => item.name === activeHeroSlide.targetCategoryName);
+  const activeHeroTrack =
+    tracks.find((item) => item.id === activeHeroSlide.previewTrackId) ??
+    (activeHeroCategory ? tracks.find((item) => item.category === activeHeroCategory.name) : undefined) ??
+    tracks.find((item) => item.featured);
+  const heroImage =
+    activeHeroSlide.imageUrl ||
+    activeHeroTrack?.coverImageUrl ||
+    activeHeroCategory?.coverImageUrl ||
+    "/banner-hero.webp";
   return (
     <div className="shell">
       <audio
@@ -420,119 +459,148 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
       <main>
         {!initialCategory && <>
         <section
-          className="hero hero-carousel"
+          className="hero hero-carousel hero-cinematic"
           id="home"
           onMouseEnter={() => setHeroPaused(true)}
           onMouseLeave={() => setHeroPaused(false)}
+          aria-label="واجهة استوديو ليال"
         >
-          <div className="hero-copy">
-            <div className="eyebrow">
-              <i /> {HERO_SLIDES[heroSlide]!.kicker}
-            </div>
-            <p className="greeting">{greeting()}</p>
-            <div className="hero-slide-copy" key={heroSlide}>
-              <h1>{HERO_SLIDES[heroSlide]!.title}</h1>
-              <p className="lead">{HERO_SLIDES[heroSlide]!.body}</p>
-            </div>
-            <div className="hero-actions">
-              <button
-                className="gold-btn"
-                onClick={() => {
-                  if (HERO_SLIDES[heroSlide]!.filter === "مخصص") setRequest(true);
-                  else {
-                    setCategory(HERO_SLIDES[heroSlide]!.filter);
-                    const library = document.querySelector<HTMLElement>("#library");
-                    if (library)
-                      window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
-                  }
-                }}
-              >
-                {HERO_SLIDES[heroSlide]!.cta} <ArrowUpLeft size={17} />
-              </button>
-              <a href="#library" className="listen">
-                <span>
-                  <Play size={12} fill="currentColor" />
-                </span>
-                استمع إلى أعمالنا
-              </a>
-            </div>
-            <div className="hero-meta">
-              <span>
-                <Sparkles /> كتالوج صوتي يتجدد باستمرار
-              </span>
-              <i />
-              <span>
-                <AudioLines /> أعمال تُصنع حول مناسبتكم
-              </span>
-            </div>
+          <div className="hero-cinematic-backdrop" aria-hidden="true">
+            <img
+              key={activeHeroSlide.id}
+              src={heroImage}
+              alt=""
+              fetchPriority={activeHeroIndex === 0 ? "high" : "auto"}
+              decoding="async"
+            />
           </div>
-          <div className="hero-visual" aria-label="معاينة بصرية للشرائح">
-            <div className="hero-card-media">
-              <picture className="hero-visual-picture">
-                <source media="(max-width: 650px)" srcSet="/logo.webp" />
-                <img
-                  className="hero-visual-image"
-                  key={heroSlide}
-                  src={
-                    (heroSlide === 0
-                      ? tracks.find((track) => track.category === "زفات عرايس" || track.category === "زفات")?.coverImageUrl
-                      : heroSlide === 1
-                        ? tracks.find((track) => track.category === "شيلات")?.coverImageUrl
-                        : tracks.find((track) => track.featured)?.coverImageUrl) || "/banner-hero.webp"
-                  }
-                  alt="أعمال استوديو ليال"
-                  width={1800}
-                  height={298}
-                  fetchPriority="high"
-                  decoding="async"
-                />
-              </picture>
-              <div className="hero-visual-shade" />
-              <div className="hero-visual-mark">
-                <img src="/logo.webp" alt="شعار استوديو ليال" width={92} height={92} />
-                <span>YOUR MOMENT / OUR SOUND</span>
+          <div className="hero-cinematic-content">
+            <div className="hero-cinematic-copy">
+              <div className="hero-cinematic-kicker">
+                <i /> {activeHeroSlide.kicker}
               </div>
-              <span className="hero-card-count">
-                {String(heroSlide + 1).padStart(2, "0")} /{" "}
-                {String(HERO_SLIDES.length).padStart(2, "0")}
-              </span>
-            </div>
-            <div className="hero-card-content">
-              <div className="hero-card-kicker">
-                <i /> {HERO_SLIDES[heroSlide]!.kicker}
+              <p className="greeting">{greeting()}</p>
+              <div className="hero-slide-copy" key={activeHeroSlide.id}>
+                <h1 id="hero-slide-title">{activeHeroSlide.title}</h1>
+                <p className="lead">{activeHeroSlide.body}</p>
               </div>
-              <h3>{HERO_SLIDES[heroSlide]!.title}</h3>
-              <p>{HERO_SLIDES[heroSlide]!.body}</p>
-            </div>
-          </div>
-          <div className="hero-controls">
-            <button
-              className="hero-arrow"
-              onClick={() =>
-                setHeroSlide((current) => (current - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
-              }
-              aria-label="الشريحة السابقة"
-            >
-              <ChevronRight size={18} />
-            </button>
-            <div className="hero-dots" role="tablist" aria-label="شرائح الواجهة">
-              {HERO_SLIDES.map((slide, index) => (
+              <div className="hero-actions hero-cinematic-actions">
                 <button
-                  key={slide.kicker}
-                  className={heroSlide === index ? "hero-dot active" : "hero-dot"}
+                  className="gold-btn"
+                  onClick={() => {
+                    if (activeHeroSlide.ctaAction === "request") {
+                      order();
+                      return;
+                    }
+                    if (!activeHeroCategory) {
+                      order();
+                      return;
+                    }
+                    setCategory(activeHeroCategory.name);
+                    const library = document.querySelector<HTMLElement>("#library");
+                    if (library) window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
+                  }}
+                >
+                  {activeHeroSlide.ctaLabel} <ArrowUpLeft size={17} />
+                </button>
+                <button
+                  type="button"
+                  className="hero-listen-cta"
+                  onClick={() => {
+                    if (activeHeroTrack) play(activeHeroTrack);
+                    else {
+                      const library = document.querySelector<HTMLElement>("#library");
+                      if (library) window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
+                    }
+                  }}
+                >
+                  <span><Play size={13} fill="currentColor" /></span>
+                  {activeHeroTrack ? "استمع إلى عينة" : "تصفح أعمالنا"}
+                </button>
+              </div>
+              <div className="hero-meta hero-cinematic-meta">
+                <span><Sparkles /> أعمال تُصنع حول مناسبتكم</span>
+                <i />
+                <span><MessageCircle /> طلبكم مباشرة عبر واتساب</span>
+              </div>
+            </div>
+
+            <div className="hero-cinematic-side">
+              <div className="hero-cinematic-brand">
+                <img src="/logo.webp" alt="استوديو ليال" width={62} height={62} />
+                <span>STUDIO LAYL</span>
+                <small>YOUR MOMENT · OUR SOUND</small>
+              </div>
+              {activeHeroTrack ? (
+                <div className="hero-audio-card">
+                  <div className="hero-audio-art">
+                    <img src={activeHeroTrack.coverImageUrl || heroImage} alt="" />
+                    <button
+                      type="button"
+                      onClick={() => play(activeHeroTrack)}
+                      aria-label={playing === activeHeroTrack.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}
+                    >
+                      {playing === activeHeroTrack.id ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+                    </button>
+                  </div>
+                  <div className="hero-audio-copy">
+                    <span>مقطع مقترح من مكتبة ليال</span>
+                    <strong>{activeHeroTrack.title}</strong>
+                    <small>{activeHeroTrack.artist} · {activeHeroTrack.duration}</small>
+                  </div>
+                  <AudioLines className="hero-audio-wave" size={22} />
+                </div>
+              ) : (
+                <a className="hero-audio-card hero-audio-empty" href="#library">
+                  <AudioLines size={23} />
+                  <span><strong>اكتشف مكتبة ليال</strong><small>استمع إلى نماذج من أعمالنا</small></span>
+                  <ArrowUpLeft size={17} />
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div className="hero-controls hero-cinematic-controls">
+            <span className="hero-counter">
+              {String(activeHeroIndex + 1).padStart(2, "0")} / {String(heroSlides.length).padStart(2, "0")}
+            </span>
+            <div className="hero-dots" role="tablist" aria-label="شرائح الواجهة">
+              {heroSlides.map((slide, index) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  className={activeHeroIndex === index ? "hero-dot active" : "hero-dot"}
                   onClick={() => setHeroSlide(index)}
-                  aria-label={`الشريحة ${index + 1}`}
-                  aria-selected={heroSlide === index}
+                  aria-label={`عرض شريحة ${index + 1}: ${slide.kicker}`}
+                  aria-selected={activeHeroIndex === index}
                   role="tab"
                 />
               ))}
             </div>
             <button
               className="hero-arrow"
-              onClick={() => setHeroSlide((current) => (current + 1) % HERO_SLIDES.length)}
+              type="button"
+              onClick={() => setHeroSlide((current) => (current - 1 + heroSlides.length) % heroSlides.length)}
+              aria-label="الشريحة السابقة"
+            >
+              <ChevronRight size={18} />
+            </button>
+            <button
+              className="hero-arrow"
+              type="button"
+              onClick={() => setHeroSlide((current) => (current + 1) % heroSlides.length)}
               aria-label="الشريحة التالية"
             >
               <ChevronLeft size={18} />
+            </button>
+            <button
+              className="hero-autoplay-toggle"
+              type="button"
+              onClick={() => setHeroPaused((current) => !current)}
+              aria-label={heroPaused ? "تشغيل التبديل التلقائي" : "إيقاف التبديل التلقائي"}
+              title={heroPaused ? "تشغيل التبديل التلقائي" : "إيقاف التبديل التلقائي"}
+            >
+              {heroPaused ? <Play size={13} fill="currentColor" /> : <Pause size={13} />}
             </button>
           </div>
         </section>

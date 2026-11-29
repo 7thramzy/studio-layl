@@ -14,6 +14,69 @@ export type Database = {
         Update:{id?:string;name?:string;slug?:string;subtitle?:string;cover_image_url?:string;sort_order?:number;is_active?:boolean;created_at?:string;updated_at?:string};
         Relationships:[];
       };
+      hero_slides: {
+        Row: {
+          id: string;
+          kicker: string;
+          title: string;
+          body: string;
+          cta_label: string;
+          cta_action: string;
+          target_category_id: string | null;
+          image_url: string | null;
+          preview_track_id: string | null;
+          sort_order: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          kicker: string;
+          title: string;
+          body?: string;
+          cta_label?: string;
+          cta_action?: string;
+          target_category_id?: string | null;
+          image_url?: string | null;
+          preview_track_id?: string | null;
+          sort_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          kicker?: string;
+          title?: string;
+          body?: string;
+          cta_label?: string;
+          cta_action?: string;
+          target_category_id?: string | null;
+          image_url?: string | null;
+          preview_track_id?: string | null;
+          sort_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hero_slides_target_category_id_fkey";
+            columns: ["target_category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hero_slides_preview_track_id_fkey";
+            columns: ["preview_track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
       mood_requests: {
         Row: {
           created_at: string;
