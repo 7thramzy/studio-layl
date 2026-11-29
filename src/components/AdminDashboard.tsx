@@ -48,10 +48,11 @@ import type { Database } from "@/integrations/supabase/types";
 import type { PublicTrack } from "@/lib/studio.server";
 import { listTracks } from "@/lib/studio.functions";
 import { getTrackDiscountPercent } from "@/lib/pricing";
+import AdminUsersPanel from "@/components/AdminUsersPanel";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
-type Tab = "overview" | "tracks" | "categories" | "hero" | "orders" | "reviews";
+type Tab = "overview" | "tracks" | "categories" | "hero" | "orders" | "reviews" | "users";
 
 type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
 const STATUS: Record<OrderStatus, string> = {
@@ -238,7 +239,9 @@ function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void 
           ? "إعدادات الخادم ناقصة."
           : reason === "ADMIN_DATABASE_UNAVAILABLE"
             ? "تعذر الاتصال بقاعدة البيانات."
-            : "اسم المستخدم أو كلمة المرور غير صحيحة.",
+            : reason === "ADMIN_RATE_LIMITED"
+              ? "محاولات الدخول كثيرة. انتظر 15 دقيقة ثم حاول مجددًا."
+              : "اسم المستخدم أو كلمة المرور غير صحيحة.",
       );
     } finally {
       setBusy(false);
@@ -320,6 +323,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
     { id: "hero", label: "واجهة الموقع", icon: PanelsTopLeft, count: heroSlides.length },
     { id: "orders", label: "الطلبات", icon: MessageCircle, count: orders.length },
     { id: "reviews", label: "آراء العملاء", icon: Users, count: reviews.length },
+    ...(session.role === "admin" ? [{ id: "users" as const, label: "حسابات الإدارة", icon: ShieldCheck }] : []),
   ];
   const totalPlays = tracks.reduce((total, track) => total + track.plays, 0);
   const newestOrder = orders[0];
@@ -382,6 +386,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           {tab === "hero" && <HeroSlidesAdmin slides={heroSlides} categories={categories} tracks={tracks} loading={heroSlidesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
           {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
           {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
+          {tab === "users" && session.role === "admin" && <AdminUsersPanel session={session} onLogout={onLogout} />}
         </div>
       </section>
     </div>
