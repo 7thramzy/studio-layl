@@ -506,7 +506,7 @@ function StatCard({
 function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: boolean; readOnly: boolean }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<"زفات" | "شيلات" | "مخصص">("زفات");
+  const [category, setCategory] = useState<"زفات" | "زفات عرايس" | "زفات مسار" | "شيلات" | "مخصص">("زفات عرايس");
   const [description, setDescription] = useState("");
   const [artist, setArtist] = useState("استوديو ليال");
   const [audioFile, setAudioFile] = useState<File | null>(null);
@@ -521,7 +521,7 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
   const [message, setMessage] = useState("");
   const resetForm = () => {
     setTitle("");
-    setCategory("زفات");
+    setCategory("زفات عرايس");
     setDescription("");
     setArtist("استوديو ليال");
     setAudioFile(null);
@@ -536,7 +536,7 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
   const editTrack = (track: Track) => {
     setEditingId(track.id);
     setTitle(track.title);
-    setCategory(track.category as "زفات" | "زفات عرايس" | "زفات مسار" | "شيلات" | "مخصص");
+    setCategory(track.category === "زفات" ? "زفات عرايس" : track.category as "زفات عرايس" | "زفات مسار" | "شيلات" | "مخصص");
     setPriceSAR(track.priceSAR === null ? "" : String(track.priceSAR));
     setCoverImageUrl(track.coverImageUrl);
     setDescription(track.description);
