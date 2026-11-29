@@ -229,6 +229,83 @@ export const adminDeleteOrder = createServerFn({ method: "POST" })
   });
 
 
+
+const heroSlideInput = z.object({
+  kicker: z.string().trim().min(1).max(80),
+  title: z.string().trim().min(1).max(180),
+  body: z.string().trim().max(600).default(""),
+  ctaLabel: z.string().trim().min(1).max(80),
+  ctaAction: z.enum(["category", "request"]),
+  targetCategoryId: z.string().uuid().nullable(),
+  imageUrl: z.string().trim().max(1000).default("").refine((value) => !value || /^https?:\\/\\//i.test(value), "رابط الصورة يجب أن يبدأ بـ https:// أو http://"),
+  previewTrackId: z.string().uuid().nullable(),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true),
+}).superRefine((data, context) => {
+  if (data.ctaAction === "category" && !data.targetCategoryId) {
+    context.addIssue({ code: "custom", path: ["targetCategoryId"], message: "اختر التصنيف المستهدف." });
+  }
+});
+
+export const adminListHeroSlides = createServerFn({ method: "GET" }).handler(async () => {
+  const db = await requireAdmin(["admin", "editor", "viewer"]);
+  const { data, error } = await db.from("hero_slides")
+    .select("id,kicker,title,body,cta_label,cta_action,target_category_id,image_url,preview_track_id,sort_order,is_active,created_at,updated_at")
+    .order("sort_order").order("created_at");
+  if (error) throw new Error("تعذر تحميل شرائح الواجهة الرئيسية");
+  return data ?? [];
+});
+
+export const adminAddHeroSlide = createServerFn({ method: "POST" })
+  .inputValidator(heroSlideInput)
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const { data: row, error } = await db.from("hero_slides").insert({
+      kicker: data.kicker,
+      title: data.title,
+      body: data.body,
+      cta_label: data.ctaLabel,
+      cta_action: data.ctaAction,
+      target_category_id: data.ctaAction === "category" ? data.targetCategoryId : null,
+      image_url: data.imageUrl || null,
+      preview_track_id: data.previewTrackId,
+      sort_order: data.sortOrder,
+      is_active: data.isActive,
+    }).select("id").single();
+    if (error || !row) throw new Error("تعذر إضافة الشريحة");
+    return { ok: true, id: row.id };
+  });
+
+export const adminUpdateHeroSlide = createServerFn({ method: "POST" })
+  .inputValidator(heroSlideInput.extend({ id: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const { data: row, error } = await db.from("hero_slides").update({
+      kicker: data.kicker,
+      title: data.title,
+      body: data.body,
+      cta_label: data.ctaLabel,
+      cta_action: data.ctaAction,
+      target_category_id: data.ctaAction === "category" ? data.targetCategoryId : null,
+      image_url: data.imageUrl || null,
+      preview_track_id: data.previewTrackId,
+      sort_order: data.sortOrder,
+      is_active: data.isActive,
+      updated_at: new Date().toISOString(),
+    }).eq("id", data.id).select("id").maybeSingle();
+    if (error || !row) throw new Error("تعذر تحديث الشريحة");
+    return { ok: true };
+  });
+
+export const adminDeleteHeroSlide = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin"]);
+    const { error } = await db.from("hero_slides").delete().eq("id", data.id);
+    if (error) throw new Error("تعذر حذف الشريحة");
+    return { ok: true };
+  });
+
 const categoryInput = z.object({
  name:z.string().trim().min(1).max(80),
  slug:z.string().trim().min(1).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
