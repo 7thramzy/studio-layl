@@ -641,6 +641,7 @@ export default function App() {
             {visible.map((t, i) => (
               <article className="track motion-item" id={"w-" + t.id} key={t.id}>
                 <div className="cover">
+                  {t.coverImageUrl && <img className="track-cover-image" src={t.coverImageUrl} alt={t.title} loading="lazy" />}
                   <div className="wave" aria-hidden="true">
                     {Array.from({ length: 19 }, (_, n) => <i key={n} />)}
                   </div>
