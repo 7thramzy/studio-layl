@@ -470,8 +470,15 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <source media="(max-width: 650px)" srcSet="/logo.webp" />
                 <img
                   className="hero-visual-image"
-                  src="/banner-hero.webp"
-                  alt="هوية استوديو ليال الصوتية"
+                  key={heroSlide}
+                  src={
+                    (heroSlide === 0
+                      ? tracks.find((track) => track.category === "زفات عرايس" || track.category === "زفات")?.coverImageUrl
+                      : heroSlide === 1
+                        ? tracks.find((track) => track.category === "شيلات")?.coverImageUrl
+                        : tracks.find((track) => track.featured)?.coverImageUrl) || "/banner-hero.webp"
+                  }
+                  alt="أعمال استوديو ليال"
                   width={1800}
                   height={298}
                   fetchPriority="high"
