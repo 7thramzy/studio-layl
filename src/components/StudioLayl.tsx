@@ -187,6 +187,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     [sortBy, setSortBy] = useState("featured"),
     [playing, setPlaying] = useState<string | null>(null),
     [onlyFav, setOnlyFav] = useState(false),
+    [onlyDiscounts, setOnlyDiscounts] = useState(false),
     [request, setRequest] = useState(false),
     [menu, setMenu] = useState(false),
     [toast, setToast] = useState(""),
@@ -270,6 +271,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     };
   }, []);
   const artists = useMemo(() => ["الكل", ...new Set(tracks.map((t) => t.artist))], [tracks]);
+  const discountedTracks = useMemo(
+    () => tracks.filter((track) => getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR) > 0),
+    [tracks],
+  );
   const visible = useMemo(() => {
     const filtered = tracks.filter(
       (t) =>
@@ -279,6 +284,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         (artistFilter === "الكل" || t.artist === artistFilter) &&
         (moodFilter === "الكل" || moodOf(t) === moodFilter) &&
         (!onlyFav || favorites.includes(t.id)) &&
+        (!onlyDiscounts || getTrackDiscountPercent(t.priceSAR, t.discountPriceSAR) > 0) &&
         `${t.title} ${t.artist} ${t.description}`.toLowerCase().includes(search.toLowerCase()),
     );
     return [...filtered].sort((a, b) => {
@@ -287,7 +293,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
       if (sortBy === "newest") return b.id.localeCompare(a.id);
       return Number(b.featured) - Number(a.featured);
     });
-  }, [tracks, category, onlyFav, favorites, search, ver, artistFilter, moodFilter, sortBy]);
+  }, [tracks, category, onlyFav, onlyDiscounts, favorites, search, ver, artistFilter, moodFilter, sortBy]);
   const notify = (s: string) => {
     setToast(s);
     window.setTimeout(() => setToast(""), 2800);
@@ -679,6 +685,30 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </div>
             <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وأضف اختياراتك إلى السلة." : "استكشف نماذج من أعمالنا، واختر الإحساس الأقرب إلى لحظتك."}</p>
           </div>
+          {discountedTracks.length > 0 && (
+            <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
+              <div className="discount-announcement-icon"><Sparkles size={21} /></div>
+              <div className="discount-announcement-copy">
+                <strong>عروض وخصومات استوديو ليال</strong>
+                <span>خصومات فعلية على {discountedTracks.length.toLocaleString("ar-SA")} من الأعمال المختارة. اطّلع على السعر قبل وبعد التخفيض.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCategory("الكل");
+                  setOnlyFav(false);
+                  setOnlyDiscounts(true);
+                  setSearch("");
+                  setVer("all");
+                  setArtistFilter("الكل");
+                  setMoodFilter("الكل");
+                  document.getElementById("library")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              >
+                شاهد الخصومات <ArrowUpLeft size={16} />
+              </button>
+            </aside>
+          )}
           <div className="tools">
             {!initialCategory && <div className="tabs">
               {["الكل", ...categories.map((item) => item.name), "مخصص"].map((c) => (
@@ -688,6 +718,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   onClick={() => {
                     setCategory(c);
                     setOnlyFav(false);
+                    setOnlyDiscounts(false);
                   }}
                 >
                   {c}
@@ -695,6 +726,15 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               ))}
             </div>}
             <div className="tool-right">
+              {discountedTracks.length > 0 && (
+                <button
+                  className={onlyDiscounts ? "fav selected" : "fav"}
+                  onClick={() => setOnlyDiscounts((current) => !current)}
+                  aria-pressed={onlyDiscounts}
+                >
+                  <Sparkles size={15} /> {onlyDiscounts ? "عرض كل الأعمال" : `الخصومات (${discountedTracks.length})`}
+                </button>
+              )}
               <button
                 className={onlyFav ? "fav selected" : "fav"}
                 onClick={() => setOnlyFav(!onlyFav)}
