@@ -34,6 +34,8 @@ import {
   adminCreateTrackUpload,
   adminAttachTrackAudio,
   adminDeleteOrder,
+  adminArchiveOrder,
+  adminListOrderHistory,
   adminDeleteReview,
   adminDeleteTrack,
   adminListOrders,
@@ -1044,6 +1046,11 @@ function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categor
 function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [statusFilter,setStatusFilter]=useState("all");
+  const [showArchived,setShowArchived]=useState(false);
+  const [page,setPage]=useState(1);
+  const [historyOpen,setHistoryOpen]=useState<string|null>(null);
+  const [historyRows,setHistoryRows]=useState<Record<string,Array<{id:number;old_status:string|null;new_status:string;created_at:string}>>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const { data: orders = initialOrders } = useQuery({
     queryKey: ["orders"],
@@ -1051,10 +1058,13 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
     initialData: initialOrders,
   });
   const filteredOrders = orders.filter((order) =>
-    `${order.order_number} ${order.name} ${order.phone} ${order.work_type} ${statusLabel(order.status)}`
-      .toLocaleLowerCase("ar")
-      .includes(search.trim().toLocaleLowerCase("ar")),
+    (showArchived ? Boolean(order.archived_at) : !order.archived_at) &&
+    (statusFilter === "all" || order.status === statusFilter) &&
+    (order.order_number+" "+order.name+" "+order.phone+" "+order.work_type+" "+statusLabel(order.status)).toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar")),
   );
+  const pageSize=20;
+  const pageCount=Math.max(1,Math.ceil(filteredOrders.length/pageSize));
+  const visibleOrders=filteredOrders.slice((page-1)*pageSize,page*pageSize);
   return (
     <div className="admin-section-stack">
       <div className="admin-section-toolbar">
@@ -1065,11 +1075,13 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
           </h2>
         </div>
         <div className="admin-order-toolbar-actions">
+          <select value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1);}} aria-label="تصفية حسب حالة الطلب"><option value="all">كل الحالات</option>{Object.entries(STATUS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
+          <button className={showArchived?"admin-primary":"admin-secondary"} onClick={()=>{setShowArchived(v=>!v);setPage(1);}}>{showArchived?"عرض الطلبات النشطة":"عرض المؤرشفة"}</button>
           <input
             className="admin-order-search"
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {setSearch(event.target.value);setPage(1);}}
             placeholder="ابحث بالاسم أو الرقم أو الجوال..."
             aria-label="البحث في الطلبات"
           />
@@ -1080,7 +1092,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
       </div>
       <div className="admin-panel-card">
         <div className="admin-table admin-orders-table">
-          {filteredOrders.map((order) => (
+          {visibleOrders.map((order) => (
             <div className="admin-table-row admin-order-row" key={order.id}>
               <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
               <div className="admin-table-main">
@@ -1150,21 +1162,14 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
                   </option>
                 ))}
               </select>
-              {!readOnly && (
-              <button
-                className="admin-icon-danger"
-                onClick={async () => {
-                  await adminDeleteOrder({ data: { id: order.id } });
-                  await qc.invalidateQueries({ queryKey: ["orders"] });
-                }}
-                aria-label="حذف الطلب"
-              >
-                <Trash2 size={16} />
-              </button>
-              )}
+              <button className="admin-secondary admin-history-button" onClick={async()=>{if(historyOpen===order.id){setHistoryOpen(null);return;}setHistoryOpen(order.id);try{const rows=await adminListOrderHistory({data:{id:order.id}});setHistoryRows(v=>({...v,[order.id]:rows}));}catch{setHistoryRows(v=>({...v,[order.id]:[]}));}}}>سجل الحالة</button>
+              {!readOnly && <button className="admin-secondary admin-archive-button" onClick={async()=>{await adminArchiveOrder({data:{id:order.id,archived:!order.archived_at}});await qc.invalidateQueries({queryKey:["orders"]});}}>{order.archived_at?"استعادة":"أرشفة"}</button>}
+              {!readOnly && <button className="admin-icon-danger" onClick={async()=>{if(!window.confirm("حذف الطلب نهائياً؟ لا يمكن التراجع عن الحذف."))return;await adminDeleteOrder({data:{id:order.id}});await qc.invalidateQueries({queryKey:["orders"]});}} aria-label="حذف الطلب"><Trash2 size={16}/></button>}
             </div>
+            {historyOpen===order.id&&<div className="admin-order-history">{(historyRows[order.id]??[]).map(row=><span key={row.id}>{row.old_status?statusLabel(row.old_status):"إنشاء الطلب"} ← {statusLabel(row.new_status)} · {new Date(row.created_at).toLocaleString("ar-SA")}</span>)}{!(historyRows[order.id]??[]).length&&<small>لا يوجد سجل سابق لتغييرات الحالة.</small>}</div>}
           ))}
-          {!filteredOrders.length && <div className="admin-empty">{search ? "لا توجد نتائج مطابقة للبحث." : "لا توجد طلبات بعد."}</div>}
+          {!filteredOrders.length && <div className="admin-empty">{search ? "لا توجد نتائج مطابقة للبحث." : "لا توجد طلبات في هذا القسم."}</div>}
+          {filteredOrders.length>0&&<div className="admin-pagination"><span>عرض {((page-1)*pageSize)+1}–{Math.min(page*pageSize,filteredOrders.length)} من {filteredOrders.length}</span><div><button className="admin-secondary" disabled={page<=1} onClick={()=>setPage(v=>Math.max(1,v-1))}>السابق</button><b>{page} / {pageCount}</b><button className="admin-secondary" disabled={page>=pageCount} onClick={()=>setPage(v=>Math.min(pageCount,v+1))}>التالي</button></div></div>}
         </div>
       </div>
     </div>
