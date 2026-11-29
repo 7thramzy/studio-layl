@@ -362,7 +362,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         }}
       />
       <header className="top">
-        <a className="brand" href="#home">
+        <a className="brand" href={initialCategory ? "/" : "#home"}>
           <img
             className="brand-logo"
             src="/logo.webp"
@@ -376,16 +376,16 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </span>
         </a>
         <nav className={menu ? "nav open" : "nav"}>
-          <a href="#home" onClick={() => setMenu(false)}>
+          <a href={initialCategory ? "/" : "#home"} onClick={() => setMenu(false)}>
             الرئيسية
           </a>
           <a href="#library" onClick={() => setMenu(false)}>
             الأعمال
           </a>
-          <a href="#about" onClick={() => setMenu(false)}>
+          <a href={initialCategory ? "/#about" : "#about"} onClick={() => setMenu(false)}>
             عن الاستوديو
           </a>
-          <a href="#contact" onClick={() => setMenu(false)}>
+          <a href={initialCategory ? "/#contact" : "#contact"} onClick={() => setMenu(false)}>
             تواصل
           </a>
           <button
