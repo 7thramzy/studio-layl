@@ -11,6 +11,15 @@ async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
 }
 
 
+function studioImagePath(url: string) {
+  try { const parsed=new URL(url); const base=process.env["SUPABASE_URL"]; if(!base||parsed.origin!==new URL(base).origin)return null; const prefix="/storage/v1/object/public/studio-images/"; if(!parsed.pathname.startsWith(prefix))return null; const path=decodeURIComponent(parsed.pathname.slice(prefix.length)); return path.startsWith("admin/")&&!path.includes("..")?path:null; } catch { return null; }
+}
+async function cleanupImageIfUnused(db: any,url: string|null|undefined) {
+  if(!url)return; const path=studioImagePath(url); if(!path)return;
+  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+  if(checks.some((r:any)=>r.error)||(checks.some((r:any)=>(r.count??0)>0)))return;
+  await db.storage.from("studio-images").remove([path]);
+}
 export const adminUploadImage = createServerFn({ method: "POST" })
   .inputValidator(z.object({ dataUrl: z.string().min(30).max(14_000_000), originalName: z.string().trim().max(180).default("image") }))
   .handler(async ({ data }) => {
@@ -26,6 +35,18 @@ export const adminUploadImage = createServerFn({ method: "POST" })
     return { url:asset.publicUrl, path };
   });
 
+export const adminListImageAssets = createServerFn({method:"GET"}).handler(async()=>{
+ const db=await requireAdmin(["admin","editor","viewer"]);
+ const {data,error}=await db.storage.from("studio-images").list("admin",{limit:100,sortBy:{column:"created_at",order:"desc"}});
+ if(error)throw new Error("تعذر تحميل مكتبة الصور");
+ return (data??[]).filter((f)=>f.name?.endsWith(".webp")).map((f)=>{const path="admin/"+f.name;const {data:asset}=db.storage.from("studio-images").getPublicUrl(path);return {path,url:asset.publicUrl,createdAt:f.created_at??null,size:f.metadata?.size??null};});
+});
+export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValidator(z.object({path:z.string().regex(/^admin\\/[a-f0-9-]{36}\\.webp$/i)})).handler(async({data})=>{
+ const db=await requireAdmin(["admin"]); const url=db.storage.from("studio-images").getPublicUrl(data.path).data.publicUrl;
+ const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+ if(checks.some((r)=>r.error))throw new Error("تعذر التحقق من ارتباط الصورة"); if(checks.some((r)=>(r.count??0)>0))throw new Error("لا يمكن حذف الصورة لأنها مستخدمة في الموقع");
+ const {error}=await db.storage.from("studio-images").remove([data.path]); if(error)throw new Error("تعذر حذف الصورة"); return {ok:true};
+});
 const trackInput = z.object({
   title: z.string().trim().min(1).max(160),
   category: z.string().trim().min(1).max(80),
