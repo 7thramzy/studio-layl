@@ -12,13 +12,15 @@ async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
 
 const trackInput = z.object({
   title: z.string().trim().min(1).max(160),
-  category: z.enum(["زفات", "شيلات", "مخصص"]),
+  category: z.enum(["زفات", "زفات عرايس", "زفات مسار", "شيلات", "مخصص"]),
   description: z.string().trim().max(500),
   artist: z.string().trim().max(120),
   youtubeUrl: z.string().trim().max(500),
   lyrics: z.string().trim().max(5000),
   featured: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(9999).default(0),
+  priceSAR: z.number().min(0).max(1000000).nullable().default(null),
+  coverImageUrl: z.string().trim().max(1000).default(""),
 });
 
 export const adminAddTrack = createServerFn({ method: "POST" })
@@ -36,6 +38,8 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         lyrics: data.lyrics,
         featured: data.featured,
         sort_order: data.sortOrder,
+        price_sar: data.priceSAR,
+        cover_image_url: data.coverImageUrl || null,
       })
       .select("id")
       .single();
@@ -58,6 +62,8 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         lyrics: data.lyrics,
         featured: data.featured,
         sort_order: data.sortOrder,
+        price_sar: data.priceSAR,
+        cover_image_url: data.coverImageUrl || null,
       })
       .eq("id", data.id)
       .select("id")
@@ -188,7 +194,7 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
   const { data, error } = await db
     .from("orders")
     .select(
-      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes",
+      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes,items,total_amount",
     )
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل الطلبات");

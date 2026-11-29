@@ -23,6 +23,8 @@ export type PublicTrack = {
   youtubeUrl: string | null;
   lyrics: string;
   plays: number;
+  priceSAR: number | null;
+  coverImageUrl: string;
 };
 
 function publicClient() {
@@ -46,7 +48,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
     const { data, error } = await publicClient()
       .from("tracks")
       .select(
-        "id,title,category,duration,description,featured,sort_order,audio_path,artist,versions,youtube_url,lyrics,plays",
+        "id,title,category,duration,description,featured,sort_order,audio_path,artist,versions,youtube_url,lyrics,plays,price_sar,cover_image_url",
       )
       .order("sort_order")
       .order("created_at", { ascending: false });
@@ -75,6 +77,8 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       youtubeUrl: t.youtube_url,
       lyrics: t.lyrics,
       plays: t.plays,
+      priceSAR: t.price_sar === null ? null : Number(t.price_sar),
+      coverImageUrl: t.cover_image_url ?? "",
       audioUrl: t.audio_path ? (urls.get(t.audio_path) ?? null) : null,
     }));
   } catch (error) {

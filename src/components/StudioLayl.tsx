@@ -33,8 +33,13 @@ import {
   Mail,
   Phone,
   Youtube,
+  ShoppingCart,
+  Plus,
+  Minus,
+  Trash2,
 } from "lucide-react";
 type Track = PublicTrack;
+type CartLine = { trackId: string; quantity: number };
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const waNum = (p: string) => {
   const d = p.replace(/\D/g, "");
@@ -86,7 +91,7 @@ const HERO_SLIDES = [
     title: "صوت يليق ببداية الحكاية.",
     body: "اختاروا الإحساس، واتركوا لنا صناعة التفاصيل التي تبقى معكم بعد انتهاء الليلة.",
     cta: "استكشف زفات الزواج",
-    filter: "زفات",
+    filter: "زفات عرايس",
   },
   {
     kicker: "شيلات التخرج",
@@ -103,7 +108,7 @@ const HERO_SLIDES = [
     filter: "مخصص",
   },
 ] as const;
-export default function App() {
+export default function App({ initialCategory }: { initialCategory?: string } = {}) {
   const [theme, setTheme] = useState<"dark" | "light">(
     () =>
       (typeof window !== "undefined"
@@ -126,7 +131,7 @@ export default function App() {
       return [];
     }
   });
-  const [category, setCategory] = useState("الكل"),
+  const [category, setCategory] = useState(initialCategory ?? "الكل"),
     [search, setSearch] = useState(""),
     [artistFilter, setArtistFilter] = useState("الكل"),
     [moodFilter, setMoodFilter] = useState("الكل"),
@@ -145,6 +150,14 @@ export default function App() {
     [dur, setDur] = useState(0),
     [lyricsFor, setLyricsFor] = useState<Track | null>(null),
     [detailsFor, setDetailsFor] = useState<Track | null>(null);
+  const [cart, setCart] = useState<CartLine[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = JSON.parse(localStorage.getItem("layl-cart") || "[]");
+      return Array.isArray(saved) ? saved.filter((item) => typeof item.trackId === "string" && Number.isInteger(item.quantity) && item.quantity > 0) : [];
+    } catch { return []; }
+  });
+  const [cartOpen, setCartOpen] = useState(false);
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const audio = useRef<HTMLAudioElement>(null),
@@ -155,6 +168,7 @@ export default function App() {
     localStorage.setItem("layl-theme", theme);
   }, [theme]);
   useEffect(() => localStorage.setItem("layl-favorites", JSON.stringify(favorites)), [favorites]);
+  useEffect(() => localStorage.setItem("layl-cart", JSON.stringify(cart)), [cart]);
   useEffect(() => {
     if (heroPaused) return;
     const timer = window.setInterval(
@@ -211,7 +225,8 @@ export default function App() {
   const visible = useMemo(() => {
     const filtered = tracks.filter(
       (t) =>
-        (category === "الكل" || t.category === category) &&
+        (category === "الكل" ||
+          (category === "زفات عرايس" ? t.category === "زفات عرايس" || t.category === "زفات" : t.category === category)) &&
         (ver === "all" || t.versions.includes(ver)) &&
         (artistFilter === "الكل" || t.artist === artistFilter) &&
         (moodFilter === "الكل" || moodOf(t) === moodFilter) &&
@@ -237,6 +252,26 @@ export default function App() {
       notify("تعذّر النسخ، انسخه يدوياً");
     }
   };
+  const addToCart = (track: Track) => {
+    if (track.priceSAR === null) {
+      notify("لم يحدد الاستوديو سعر هذا العمل بعد.");
+      return;
+    }
+    setCart((current) => {
+      const existing = current.find((item) => item.trackId === track.id);
+      if (existing) return current.map((item) => item.trackId === track.id ? { ...item, quantity: Math.min(20, item.quantity + 1) } : item);
+      return [...current, { trackId: track.id, quantity: 1 }];
+    });
+    notify("تمت إضافة العمل إلى السلة.");
+  };
+  const changeCartQuantity = (trackId: string, delta: number) => {
+    setCart((current) => current
+      .map((item) => item.trackId === trackId ? { ...item, quantity: Math.max(0, Math.min(20, item.quantity + delta)) } : item)
+      .filter((item) => item.quantity > 0));
+  };
+  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const cartTracks = cart.map((item) => ({ ...item, track: tracks.find((track) => track.id === item.trackId) })).filter((item): item is CartLine & { track: Track } => !!item.track);
+  const cartTotal = cartTracks.reduce((total, item) => total + (item.track.priceSAR ?? 0) * item.quantity, 0);
   const stop = () => {
     audio.current?.pause();
     setPlaying(null);
@@ -327,7 +362,7 @@ export default function App() {
         }}
       />
       <header className="top">
-        <a className="brand" href="#home">
+        <a className="brand" href={initialCategory ? "/" : "#home"}>
           <img
             className="brand-logo"
             src="/logo.webp"
@@ -341,16 +376,16 @@ export default function App() {
           </span>
         </a>
         <nav className={menu ? "nav open" : "nav"}>
-          <a href="#home" onClick={() => setMenu(false)}>
+          <a href={initialCategory ? "/" : "#home"} onClick={() => setMenu(false)}>
             الرئيسية
           </a>
           <a href="#library" onClick={() => setMenu(false)}>
             الأعمال
           </a>
-          <a href="#about" onClick={() => setMenu(false)}>
+          <a href={initialCategory ? "/#about" : "#about"} onClick={() => setMenu(false)}>
             عن الاستوديو
           </a>
-          <a href="#contact" onClick={() => setMenu(false)}>
+          <a href={initialCategory ? "/#contact" : "#contact"} onClick={() => setMenu(false)}>
             تواصل
           </a>
           <button
@@ -364,6 +399,10 @@ export default function App() {
           </button>
         </nav>
         <div className="top-actions">
+          <button className="icon-btn cart-trigger" onClick={() => setCartOpen(true)} aria-label={`سلة الطلبات، ${cartCount} قطعة`}>
+            <ShoppingCart size={19} />
+            {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
+          </button>
           <button
             className="icon-btn"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
@@ -377,6 +416,7 @@ export default function App() {
         </div>
       </header>
       <main>
+        {!initialCategory && <>
         <section
           className="hero hero-carousel"
           id="home"
@@ -430,8 +470,15 @@ export default function App() {
                 <source media="(max-width: 650px)" srcSet="/logo.webp" />
                 <img
                   className="hero-visual-image"
-                  src="/banner-hero.webp"
-                  alt="هوية استوديو ليال الصوتية"
+                  key={heroSlide}
+                  src={
+                    (heroSlide === 0
+                      ? tracks.find((track) => track.category === "زفات عرايس" || track.category === "زفات")?.coverImageUrl
+                      : heroSlide === 1
+                        ? tracks.find((track) => track.category === "شيلات")?.coverImageUrl
+                        : tracks.find((track) => track.featured)?.coverImageUrl) || "/banner-hero.webp"
+                  }
+                  alt="أعمال استوديو ليال"
                   width={1800}
                   height={298}
                   fetchPriority="high"
@@ -487,22 +534,68 @@ export default function App() {
             </button>
           </div>
         </section>
+        <section className="section category-showcase motion-reveal" aria-label="تصنيفات الاستوديو" data-reveal>
+          <div className="section-head">
+            <div><div className="eyebrow"><i /> اكتشف حسب المناسبة</div><h2>اختر <em>حكايتك</em></h2></div>
+            <p>ثلاث وجهات واضحة، وكل واحدة تأخذك مباشرة إلى الأعمال المناسبة لها.</p>
+          </div>
+          <div className="category-cards">
+            {([
+              { title: "زفات عرايس", slug: "زفات عرايس", subtitle: "لحظات الدخول والكوشة والملكة", icon: "♡" },
+              { title: "زفات مسار", slug: "زفات مسار", subtitle: "إيقاع يرافق خطوات الفرح", icon: "♫" },
+              { title: "شيلات", slug: "شيلات", subtitle: "صوت الفخر والاحتفال", icon: "♪" },
+            ] as const).map((item) => {
+              const cover = tracks.find((track) => (item.slug === "زفات عرايس" ? track.category === "زفات عرايس" || track.category === "زفات" : track.category === item.slug) && track.coverImageUrl)?.coverImageUrl;
+              return (
+                <button className="category-card" key={item.slug} onClick={() => window.location.assign(item.slug === "زفات عرايس" ? "/category/zafat-arayes" : item.slug === "زفات مسار" ? "/category/zafat-masar" : "/category/sheilat")}>
+                  {cover && <img src={cover} alt="" loading="lazy" />}
+                  <span className="category-card-mark">{item.icon}</span>
+                  <span className="category-card-copy"><b>{item.title}</b><small>{item.subtitle}</small></span>
+                  <span className="category-card-arrow"><ArrowUpLeft size={18} /></span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        {tracks.length > 0 && (
+          <section className="section best-sellers motion-reveal" aria-label="الأعمال المميزة" data-reveal>
+            <div className="section-head">
+              <div><div className="eyebrow"><i /> اختيارات ليال</div><h2>الأعمال <em>الأكثر تميزًا</em></h2></div>
+              <p>مجموعة مختارة من الأعمال التي تستحق أن تكون ضمن اختياراتكم.</p>
+            </div>
+            <div className="best-seller-track">
+              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track) => (
+                <article className="best-seller-card" key={track.id}>
+                  <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
+                    {track.coverImageUrl ? <img src={track.coverImageUrl} alt="" loading="lazy" /> : <AudioLines size={30} />}
+                    <span><Play size={14} fill="currentColor" /></span>
+                  </button>
+                  <b>{track.title}</b>
+                  <small>{track.category}</small>
+                  <strong>{track.priceSAR === null ? "السعر غير محدد" : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}</strong>
+                  <button className="listen" onClick={() => addToCart(track)} disabled={track.priceSAR === null}><ShoppingCart size={13}/> أضف للسلة</button>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
         <Recommender tracks={tracks} play={play} playing={playing} />
+        </>}
         <section className="section motion-reveal" id="library" data-reveal>
           <div className="section-head parallax-target" data-parallax="0.035">
             <div>
               <div className="eyebrow">
-                <i /> مكتبة الاستوديو
+                <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
               </div>
               <h2>
-                أعمال تلامس <em>الإحساس</em>
+                {initialCategory ? <> {initialCategory} <em>استوديو ليال</em></> : <>أعمال تلامس <em>الإحساس</em></>}
               </h2>
             </div>
-            <p>استكشف نماذج من أعمالنا، واختر الإحساس الأقرب إلى لحظتك.</p>
+            <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وأضف اختياراتك إلى السلة." : "استكشف نماذج من أعمالنا، واختر الإحساس الأقرب إلى لحظتك."}</p>
           </div>
           <div className="tools">
-            <div className="tabs">
-              {["الكل", "زفات", "شيلات", "مخصص"].map((c) => (
+            {!initialCategory && <div className="tabs">
+              {["الكل", "زفات عرايس", "زفات مسار", "شيلات", "مخصص"].map((c) => (
                 <button
                   key={c}
                   className={category === c ? "tab active" : "tab"}
@@ -514,7 +607,7 @@ export default function App() {
                   {c}
                 </button>
               ))}
-            </div>
+            </div>}
             <div className="tool-right">
               <button
                 className={onlyFav ? "fav selected" : "fav"}
@@ -574,6 +667,7 @@ export default function App() {
             {visible.map((t, i) => (
               <article className="track motion-item" id={"w-" + t.id} key={t.id}>
                 <div className="cover">
+                  {t.coverImageUrl && <img className="track-cover-image" src={t.coverImageUrl} alt={t.title} loading="lazy" />}
                   <div className="wave" aria-hidden="true">
                     {Array.from({ length: 19 }, (_, n) => <i key={n} />)}
                   </div>
@@ -606,6 +700,7 @@ export default function App() {
                     </span>
                   </div>
                   <h3>{t.title}</h3>
+                  <strong className="track-price">{t.priceSAR === null ? "السعر غير محدد" : `${t.priceSAR.toLocaleString("ar-SA")} ر.س`}</strong>
                   <p>
                     {t.artist} — {t.description}
                   </p>
@@ -620,6 +715,9 @@ export default function App() {
                     </button>
                     <button className="gold-btn" onClick={() => order(t)}>
                       خصّصه باسمك
+                    </button>
+                    <button className="listen cart-add" onClick={() => addToCart(t)} disabled={t.priceSAR === null} title={t.priceSAR === null ? "السعر غير محدد بعد" : "إضافة إلى السلة"}>
+                      <ShoppingCart size={14} /> أضف للسلة
                     </button>
                     {t.lyrics && (
                       <button className="listen" onClick={() => setLyricsFor(t)}>
@@ -662,6 +760,7 @@ export default function App() {
             <span>{visible.length} أعمال معروضة</span>
           </div>
         </section>
+        {!initialCategory && <>
         <section className="quote motion-reveal" id="about" data-reveal>
           <div>“</div>
           <p className="parallax-target" data-parallax="0.055">
@@ -687,6 +786,7 @@ export default function App() {
           </button>
         </section>
         <Reviews />
+        </>}
       </main>
       <footer className="footer" id="contact">
         <div className="footer-main">
@@ -828,7 +928,36 @@ export default function App() {
           close={() => setDetailsFor(null)}
         />
       )}
-      {request && <RequestModal preset={preset} close={() => setRequest(false)} />}
+      {request && <RequestModal preset={preset} close={() => setRequest(false)} cartItems={cart} tracks={tracks} clearCart={() => setCart([])} />}
+      {cartOpen && (
+        <div className="backdrop" onMouseDown={(event) => event.target === event.currentTarget && setCartOpen(false)}>
+          <div className="modal cart-modal">
+            <button className="close" onClick={() => setCartOpen(false)} aria-label="إغلاق السلة"><X /></button>
+            <div className="eyebrow"><i /> سلة الطلبات</div>
+            <h2>اختياراتكم في مكان واحد.</h2>
+            {cartTracks.length === 0 ? <p className="intro">السلة فارغة حاليًا. أضيفوا الأعمال التي ترغبون بطلبها.</p> : (
+              <>
+                <div className="cart-lines">
+                  {cartTracks.map(({ track, quantity }) => (
+                    <div className="cart-line" key={track.id}>
+                      <div className="cart-line-copy"><b>{track.title}</b><small>{track.category} · {(track.priceSAR ?? 0).toLocaleString("ar-SA")} ر.س</small></div>
+                      <div className="cart-quantity">
+                        <button onClick={() => changeCartQuantity(track.id, -1)} aria-label="تقليل الكمية"><Minus size={14}/></button>
+                        <b>{quantity}</b>
+                        <button onClick={() => changeCartQuantity(track.id, 1)} aria-label="زيادة الكمية"><Plus size={14}/></button>
+                      </div>
+                      <strong>{((track.priceSAR ?? 0) * quantity).toLocaleString("ar-SA")} ر.س</strong>
+                      <button className="cart-remove" onClick={() => setCart((current) => current.filter((item) => item.trackId !== track.id))} aria-label="حذف من السلة"><Trash2 size={15}/></button>
+                    </div>
+                  ))}
+                </div>
+                <div className="cart-total"><span>الإجمالي</span><b>{cartTotal.toLocaleString("ar-SA")} ر.س</b></div>
+                <button className="gold-btn submit" onClick={() => { setCartOpen(false); setPreset(""); setRequest(true); }}>إتمام الطلب عبر واتساب <MessageCircle /></button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       {toast && (
         <div className="toast">
           <CheckCircle2 size={17} />
@@ -871,6 +1000,7 @@ function TrackDetailsModal({
           <span>{track.plays} تشغيل</span>
         </div>
         <p className="intro">{track.description}</p>
+        <strong className="track-price">{track.priceSAR === null ? "السعر غير محدد" : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}</strong>
         <div className="detail-versions">
           {track.versions.map((version) => (
             <span key={version}>{VL[version]}</span>
@@ -894,12 +1024,12 @@ function TrackDetailsModal({
             <pre>{track.lyrics}</pre>
           </div>
         )}
-        <small className="note">لا توجد أسعار داخل المنصة؛ نكمل التفاصيل عبر واتساب.</small>
+        <small className="note">الأسعار المعروضة بالريال السعودي، ويُحفظ سعر كل عمل وقت إنشاء الطلب.</small>
       </div>
     </div>
   );
 }
-function RequestModal({ close, preset }: { close: () => void; preset: string }) {
+function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }: { close: () => void; preset: string; cartItems?: CartLine[]; tracks?: Track[]; clearCart?: () => void }) {
   const saveOrder = useServerFn(submitOrder);
   const [name, setName] = useState(""),
     [type, setType] = useState<"زفة" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة">("زفة"),
@@ -910,6 +1040,8 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
     [website, setWebsite] = useState(""),
     [ver, setVer] = useState(VL["daf"] ?? "إيقاع ودف"),
     [adds, setAdds] = useState<string[]>([]);
+  const selectedCart = cartItems.map((item) => ({ ...item, track: tracks.find((track) => track.id === item.trackId) })).filter((item): item is CartLine & { track: Track } => !!item.track);
+  const selectedTotal = selectedCart.reduce((sum, item) => sum + (item.track.priceSAR ?? 0) * item.quantity, 0);
   const [saving, setSaving] = useState(false),
     [error, setError] = useState(""),
     [savedCode, setSavedCode] = useState("");
@@ -920,6 +1052,8 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
     const whatsappWindow = window.open("about:blank", "_blank");
     if (whatsappWindow) whatsappWindow.opener = null;
     let orderCode = "";
+    let savedItems: { title: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
+    let savedTotal = 0;
     try {
       const savedOrder = await saveOrder({
         data: {
@@ -933,20 +1067,25 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
           reference: preset,
           phone: phone.trim(),
           website,
+          items: cartItems,
         },
       });
       orderCode = savedOrder.orderNumber;
+      savedItems = savedOrder.items;
+      savedTotal = savedOrder.totalAmount;
     } catch {
       whatsappWindow?.close();
       setSaving(false);
       setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
       return;
     }
-    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nنوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالجوال: ${phone || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("ar-SA")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("ar-SA")} ر.س`).join("\n");
+    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("ar-SA")} ر.س\n` : ""}المناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
     setSavedCode(orderCode);
+    if (cartItems.length) clearCart?.();
     setSaving(false);
   };
   return (
@@ -960,6 +1099,13 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
         </div>
         <h2>لنبدأ حكايتكم.</h2>
         <p className="intro">كلما كانت التفاصيل أوضح، اقتربنا أكثر من العمل الذي تتخيلونه.</p>
+        {selectedCart.length > 0 && (
+          <div className="checkout-summary">
+            <b>الأعمال في طلبكم</b>
+            {selectedCart.map(({ track, quantity }) => <div key={track.id}><span>{track.title} × {quantity}</span><strong>{((track.priceSAR ?? 0) * quantity).toLocaleString("ar-SA")} ر.س</strong></div>)}
+            <div className="checkout-total"><span>الإجمالي</span><strong>{selectedTotal.toLocaleString("ar-SA")} ر.س</strong></div>
+          </div>
+        )}
         <div className="form">
           <label className="website-field" aria-hidden="true">
             Website
@@ -1063,7 +1209,7 @@ function RequestModal({ close, preset }: { close: () => void; preset: string }) 
           </small>
         )}
         <small className="note">
-          سيُحفظ الطلب أولًا، ثم يفتح واتساب برسالة جاهزة لمراجعتها وإرسالها.
+          سيُحفظ الطلب أولًا مع تفاصيل الأعمال وأسعارها، ثم يفتح واتساب برسالة جاهزة لمراجعتها وإرسالها.
         </small>
       </div>
     </div>

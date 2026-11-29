@@ -15,7 +15,7 @@ const eventDateSchema = z
 
 export const orderInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  workType: z.enum(["زفة", "شيلة", "إهداء صوتي", "موسيقى خاصة"]),
+  workType: z.enum(["زفة", "شيلة", "إهداء صوتي", "موسيقى خاصة", "طلب متعدد"]),
   occasion: z.string().trim().max(160).default(""),
   eventDate: eventDateSchema.nullable().optional(),
   details: z.string().trim().max(1500).default(""),
@@ -24,4 +24,5 @@ export const orderInputSchema = z.object({
   reference: z.string().trim().max(200).default(""),
   phone: z.string().trim().max(30).regex(/^[+0-9()\-\s]*$/).default(""),
   website: z.string().max(200).default(""),
+  items: z.array(z.object({ trackId: z.string().uuid(), quantity: z.number().int().min(1).max(20) })).max(20).default([]),
 });
