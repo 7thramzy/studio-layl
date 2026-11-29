@@ -194,7 +194,7 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
   const { data, error } = await db
     .from("orders")
     .select(
-      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes",
+      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes,items,total_amount",
     )
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل الطلبات");
