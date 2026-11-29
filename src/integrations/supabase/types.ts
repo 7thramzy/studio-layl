@@ -269,6 +269,10 @@ export type Database = {
         Args: { p_ip_hash: string; p_limit?: number };
         Returns: boolean;
       };
+      consume_audio_preview_limit: {
+        Args: { p_key_hash: string; p_limit?: number };
+        Returns: boolean;
+      };
       increment_plays: {
         Args: { track_id: string };
         Returns: undefined;
