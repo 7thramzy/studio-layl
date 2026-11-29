@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listTracks, listTestimonials, recommendTracks, submitOrder, incrementTrackPlay, refreshTrackAudio } from "@/lib/studio.functions";
-import type { PublicTrack } from "@/lib/studio.server";
+import type { PublicTrack, PublicCategory } from "@/lib/studio.server";
+import { listCategories } from "@/lib/studio.functions";
 import {
   AudioLines,
   Search,
@@ -123,6 +124,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     queryKey: ["tracks"],
     queryFn: () => fetchTracks(),
   });
+  const { data: categories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
   const [favorites, setFavorites] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -540,21 +542,16 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <p>ثلاث وجهات واضحة، وكل واحدة تأخذك مباشرة إلى الأعمال المناسبة لها.</p>
           </div>
           <div className="category-cards">
-            {([
-              { title: "زفات عرايس", slug: "زفات عرايس", subtitle: "لحظات الدخول والكوشة والملكة", icon: "♡" },
-              { title: "زفات مسار", slug: "زفات مسار", subtitle: "إيقاع يرافق خطوات الفرح", icon: "♫" },
-              { title: "شيلات", slug: "شيلات", subtitle: "صوت الفخر والاحتفال", icon: "♪" },
-            ] as const).map((item) => {
-              const cover = tracks.find((track) => (item.slug === "زفات عرايس" ? track.category === "زفات عرايس" || track.category === "زفات" : track.category === item.slug) && track.coverImageUrl)?.coverImageUrl;
-              return (
-                <button className="category-card" key={item.slug} onClick={() => window.location.assign(item.slug === "زفات عرايس" ? "/category/zafat-arayes" : item.slug === "زفات مسار" ? "/category/zafat-masar" : "/category/sheilat")}>
-                  {cover && <img src={cover} alt="" loading="lazy" />}
-                  <span className="category-card-mark">{item.icon}</span>
-                  <span className="category-card-copy"><b>{item.title}</b><small>{item.subtitle}</small></span>
-                  <span className="category-card-arrow"><ArrowUpLeft size={18} /></span>
-                </button>
-              );
+            {categories.map((item,index)=>{
+              const cover=item.coverImageUrl||tracks.find(track=>track.category===item.name&&track.coverImageUrl)?.coverImageUrl;
+              return <button className="category-card" key={item.id} onClick={()=>window.location.assign(`/category/${encodeURIComponent(item.slug)}`)}>
+                {cover&&<img src={cover} alt="" loading="lazy"/>}
+                <span className="category-card-mark">{["♡","♫","♪","✦"][index%4]}</span>
+                <span className="category-card-copy"><b>{item.name}</b><small>{item.subtitle||"اكتشف الأعمال المتاحة في هذا القسم"}</small></span>
+                <span className="category-card-arrow"><ArrowUpLeft size={18}/></span>
+              </button>;
             })}
+            {!categories.length&&<p className="admin-empty">ستظهر التصنيفات هنا عند إضافتها من لوحة الإدارة.</p>}
           </div>
         </section>
         {tracks.length > 0 && (
@@ -595,7 +592,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
           <div className="tools">
             {!initialCategory && <div className="tabs">
-              {["الكل", "زفات عرايس", "زفات مسار", "شيلات", "مخصص"].map((c) => (
+              {["الكل", ...categories.map((item) => item.name), "مخصص"].map((c) => (
                 <button
                   key={c}
                   className={category === c ? "tab active" : "tab"}

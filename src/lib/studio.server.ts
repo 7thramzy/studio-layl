@@ -103,3 +103,11 @@ export async function loadTestimonials(): Promise<PublicTestimonial[]> {
     createdAt: item.created_at,
   }));
 }
+
+
+export type PublicCategory = {id:string;name:string;slug:string;subtitle:string;coverImageUrl:string;sortOrder:number};
+export async function loadCategories():Promise<PublicCategory[]>{
+ const {data,error}=await publicClient().from("categories").select("id,name,slug,subtitle,cover_image_url,sort_order").eq("is_active",true).order("sort_order").order("name");
+ if(error)throw new Error("CATEGORIES_QUERY_FAILED");
+ return (data??[]).map(item=>({id:item.id,name:item.name,slug:item.slug,subtitle:item.subtitle,coverImageUrl:item.cover_image_url,sortOrder:item.sort_order}));
+}

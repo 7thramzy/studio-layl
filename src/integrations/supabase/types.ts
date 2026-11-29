@@ -8,6 +8,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      categories: {
+        Row:{id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean;created_at:string;updated_at:string};
+        Insert:{id?:string;name:string;slug:string;subtitle?:string;cover_image_url?:string;sort_order?:number;is_active?:boolean;created_at?:string;updated_at?:string};
+        Update:{id?:string;name?:string;slug?:string;subtitle?:string;cover_image_url?:string;sort_order?:number;is_active?:boolean;created_at?:string;updated_at?:string};
+        Relationships:[];
+      };
       mood_requests: {
         Row: {
           created_at: string;
