@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { randomBytes, scryptSync } from "node:crypto";
+import { verifyPasswordHash } from "./admin-auth-utils";
 import { z } from "zod";
 
 type AdminRole = "admin" | "editor" | "viewer";
@@ -8,15 +9,7 @@ function passwordHash(password: string) {
   const derived = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
   return `scrypt$16384$8$1$${salt}$${derived.toString("hex")}`;
 }
-function verifyPassword(password: string, encoded: string) {
-  const parts = encoded.split("$");
-  if (parts.length !== 6 || parts[0] !== "scrypt" || parts[1] !== "16384" || parts[2] !== "8" || parts[3] !== "1" || !parts[4] || !parts[5]) return false;
-  try {
-    const actual = scryptSync(password, parts[4], 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-    const expected = Buffer.from(parts[5], "hex");
-    return expected.length === actual.length && timingSafeEqual(actual, expected);
-  } catch { return false; }
-}
+
 async function adminContext() {
   const { getAdminSession } = await import("./admin-auth.server");
   const session = await getAdminSession();
@@ -95,7 +88,7 @@ export const adminChangeOwnPassword = createServerFn({method:"POST"})
 .handler(async({data})=>{
   const {session,db}=await adminContext();
   const {data:user,error}=await db.from("admin_users").select("password_hash").eq("id",session.id).maybeSingle();
-  if(error||!user||!verifyPassword(data.currentPassword,user.password_hash))throw new Error("كلمة المرور الحالية غير صحيحة.");
+  if(error||!user||!verifyPasswordHash(data.currentPassword,user.password_hash))throw new Error("كلمة المرور الحالية غير صحيحة.");
   const {error:updateError}=await db.from("admin_users").update({password_hash:passwordHash(data.newPassword)}).eq("id",session.id);
   if(updateError)throw new Error("تعذر تغيير كلمة المرور");
   await db.from("admin_sessions").update({revoked_at:new Date().toISOString()}).eq("user_id",session.id);
