@@ -64,6 +64,13 @@
       "when": 1795986000000,
       "tag": "0008_cinematic_manageable_hero",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795987000000,
+      "tag": "0009_track_discounts",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listTracks, listTestimonials, listHeroSlides, recommendTracks, submitOrder, incrementTrackPlay, refreshTrackAudio } from "@/lib/studio.functions";
 import type { PublicTrack, PublicCategory, PublicHeroSlide } from "@/lib/studio.server";
+import { getActiveTrackPrice, getTrackDiscountPercent } from "@/lib/pricing";
 import { listCategories } from "@/lib/studio.functions";
 import {
   AudioLines,
@@ -24,7 +25,6 @@ import {
   SkipBack,
   SkipForward,
   Share2,
-  ScrollText,
   ChevronDown,
   ChevronUp,
   ChevronLeft,
@@ -41,6 +41,28 @@ import {
 } from "lucide-react";
 type Track = PublicTrack;
 type CartLine = { trackId: string; quantity: number };
+
+function TrackPrice({ track, compact = false }: { track: Pick<Track, "priceSAR" | "discountPriceSAR">; compact?: boolean }) {
+  const activePrice = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR);
+  const discountPercent = getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR);
+  return (
+    <div className={compact ? "track-price-line compact" : "track-price-line"}>
+      {activePrice === null ? (
+        <strong className="track-price-current">السعر غير محدد</strong>
+      ) : (
+        <>
+          <strong className="track-price-current">{activePrice.toLocaleString("ar-SA")} ر.س</strong>
+          {discountPercent > 0 && track.priceSAR !== null && (
+            <>
+              <s className="track-price-old">{track.priceSAR.toLocaleString("ar-SA")} ر.س</s>
+              <span className="discount-pill">خصم {discountPercent}%</span>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const waNum = (p: string) => {
   const d = p.replace(/\D/g, "");
@@ -175,7 +197,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     [preset, setPreset] = useState(""),
     [time, setTime] = useState(0),
     [dur, setDur] = useState(0),
-    [lyricsFor, setLyricsFor] = useState<Track | null>(null),
     [detailsFor, setDetailsFor] = useState<Track | null>(null);
   const [cart, setCart] = useState<CartLine[]>(() => {
     if (typeof window === "undefined") return [];
@@ -280,7 +301,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     }
   };
   const addToCart = (track: Track) => {
-    if (track.priceSAR === null) {
+    if (getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null) {
       notify("لم يحدد الاستوديو سعر هذا العمل بعد.");
       return;
     }
@@ -298,7 +319,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   };
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const cartTracks = cart.map((item) => ({ ...item, track: tracks.find((track) => track.id === item.trackId) })).filter((item): item is CartLine & { track: Track } => !!item.track);
-  const cartTotal = cartTracks.reduce((total, item) => total + (item.track.priceSAR ?? 0) * item.quantity, 0);
+  const cartTotal = cartTracks.reduce((total, item) => total + (getActiveTrackPrice(item.track.priceSAR, item.track.discountPriceSAR) ?? 0) * item.quantity, 0);
   const stop = () => {
     audio.current?.pause();
     setPlaying(null);
@@ -637,8 +658,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   </button>
                   <b>{track.title}</b>
                   <small>{track.category}</small>
-                  <strong>{track.priceSAR === null ? "السعر غير محدد" : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}</strong>
-                  <button className="listen" onClick={() => addToCart(track)} disabled={track.priceSAR === null}><ShoppingCart size={13}/> أضف للسلة</button>
+                  <TrackPrice track={track} compact />
+                  <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
                 </article>
               ))}
             </div>
@@ -737,21 +758,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     {Array.from({ length: 19 }, (_, n) => <i key={n} />)}
                   </div>
                   <span className="num">{String(i + 1).padStart(2, "0")}</span>
-                  <button className="play" onClick={() => play(t)} aria-label="تشغيل">
-                    {playing === t.id ? (
-                      <Pause fill="currentColor" />
-                    ) : (
-                      <Play fill="currentColor" />
-                    )}
+                  <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
+                    {playing === t.id ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
                   </button>
                   <button
                     className={favorites.includes(t.id) ? "heart liked" : "heart"}
-                    onClick={() =>
-                      setFavorites((old) =>
-                        old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id],
-                      )
-                    }
-                    aria-label="المفضلة"
+                    onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
+                    aria-label={favorites.includes(t.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}
                   >
                     <Heart size={16} fill={favorites.includes(t.id) ? "currentColor" : "none"} />
                   </button>
@@ -760,48 +773,28 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <div className="track-info">
                   <div className="track-meta">
                     <span>{t.category}</span>
-                    <span>
-                      <Clock3 size={12} /> {t.duration}
-                    </span>
+                    <span><Clock3 size={12} /> {t.duration}</span>
                   </div>
                   <h3>{t.title}</h3>
-                  <strong className="track-price">{t.priceSAR === null ? "السعر غير محدد" : `${t.priceSAR.toLocaleString("ar-SA")} ر.س`}</strong>
-                  <p>
-                    {t.artist} — {t.description}
-                  </p>
+                  <p className="track-description">{t.description || t.artist}</p>
                   <div className="vtags">
-                    {t.versions.map((v) => (
-                      <span key={v}>{VL[v]}</span>
-                    ))}
+                    {t.versions.map((v) => <span key={v}>{VL[v]}</span>)}
                   </div>
-                  <div className="track-actions">
-                    <button className="listen" onClick={() => setDetailsFor(t)}>
-                      <Music2 size={13} /> التفاصيل
-                    </button>
-                    <button className="gold-btn" onClick={() => order(t)}>
-                      خصّصه باسمك
-                    </button>
-                    <button className="listen cart-add" onClick={() => addToCart(t)} disabled={t.priceSAR === null} title={t.priceSAR === null ? "السعر غير محدد بعد" : "إضافة إلى السلة"}>
-                      <ShoppingCart size={14} /> أضف للسلة
-                    </button>
-                    {t.lyrics && (
-                      <button className="listen" onClick={() => setLyricsFor(t)}>
-                        <ScrollText size={13} /> الكلمات
+                  <div className="track-card-footer">
+                    <TrackPrice track={t} />
+                    <div className="track-actions">
+                      <button className="listen" onClick={() => setDetailsFor(t)}>
+                        <Music2 size={13} /> التفاصيل
                       </button>
-                    )}
-                    <button className="listen" onClick={() => void share(t)} aria-label="مشاركة">
-                      <Share2 size={13} /> مشاركة
-                    </button>
-                    {t.youtubeUrl && (
-                      <a
-                        className="listen"
-                        href={t.youtubeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        className="gold-btn cart-add"
+                        onClick={() => addToCart(t)}
+                        disabled={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null}
+                        title={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null ? "السعر غير محدد بعد" : "إضافة إلى السلة"}
                       >
-                        يوتيوب
-                      </a>
-                    )}
+                        <ShoppingCart size={14} /> أضف للسلة
+                      </button>
+                    </div>
                   </div>
                 </div>
               </article>
@@ -969,20 +962,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </button>
         </div>
       )}
-      {lyricsFor && (
-        <div
-          className="backdrop"
-          onMouseDown={(e) => e.target === e.currentTarget && setLyricsFor(null)}
-        >
-          <div className="modal">
-            <button className="close" onClick={() => setLyricsFor(null)} aria-label="إغلاق">
-              <X />
-            </button>
-            <h2>{lyricsFor.title}</h2>
-            <pre className="lyrics">{lyricsFor.lyrics}</pre>
-          </div>
-        </div>
-      )}
       {detailsFor && (
         <TrackDetailsModal
           track={detailsFor}
@@ -1005,13 +984,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <div className="cart-lines">
                   {cartTracks.map(({ track, quantity }) => (
                     <div className="cart-line" key={track.id}>
-                      <div className="cart-line-copy"><b>{track.title}</b><small>{track.category} · {(track.priceSAR ?? 0).toLocaleString("ar-SA")} ر.س</small></div>
+                      <div className="cart-line-copy"><b>{track.title}</b><small>{track.category} · {(getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0).toLocaleString("ar-SA")} ر.س</small></div>
                       <div className="cart-quantity">
                         <button onClick={() => changeCartQuantity(track.id, -1)} aria-label="تقليل الكمية"><Minus size={14}/></button>
                         <b>{quantity}</b>
                         <button onClick={() => changeCartQuantity(track.id, 1)} aria-label="زيادة الكمية"><Plus size={14}/></button>
                       </div>
-                      <strong>{((track.priceSAR ?? 0) * quantity).toLocaleString("ar-SA")} ر.س</strong>
+                      <strong>{((getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0) * quantity).toLocaleString("ar-SA")} ر.س</strong>
                       <button className="cart-remove" onClick={() => setCart((current) => current.filter((item) => item.trackId !== track.id))} aria-label="حذف من السلة"><Trash2 size={15}/></button>
                     </div>
                   ))}
@@ -1065,7 +1044,7 @@ function TrackDetailsModal({
           <span>{track.plays} تشغيل</span>
         </div>
         <p className="intro">{track.description}</p>
-        <strong className="track-price">{track.priceSAR === null ? "السعر غير محدد" : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}</strong>
+        <TrackPrice track={track} />
         <div className="detail-versions">
           {track.versions.map((version) => (
             <span key={version}>{VL[version]}</span>
@@ -1082,6 +1061,11 @@ function TrackDetailsModal({
           <button className="listen" onClick={order}>
             <MessageCircle size={14} /> اطلبها باسمك
           </button>
+          {track.youtubeUrl && (
+            <a className="listen" href={track.youtubeUrl} target="_blank" rel="noopener noreferrer">
+              <Youtube size={14} /> يوتيوب
+            </a>
+          )}
         </div>
         {track.lyrics && (
           <div className="detail-lyrics">
@@ -1106,7 +1090,7 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
     [ver, setVer] = useState(VL["daf"] ?? "إيقاع ودف"),
     [adds, setAdds] = useState<string[]>([]);
   const selectedCart = cartItems.map((item) => ({ ...item, track: tracks.find((track) => track.id === item.trackId) })).filter((item): item is CartLine & { track: Track } => !!item.track);
-  const selectedTotal = selectedCart.reduce((sum, item) => sum + (item.track.priceSAR ?? 0) * item.quantity, 0);
+  const selectedTotal = selectedCart.reduce((sum, item) => sum + (getActiveTrackPrice(item.track.priceSAR, item.track.discountPriceSAR) ?? 0) * item.quantity, 0);
   const [saving, setSaving] = useState(false),
     [error, setError] = useState(""),
     [savedCode, setSavedCode] = useState("");
@@ -1167,7 +1151,7 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
         {selectedCart.length > 0 && (
           <div className="checkout-summary">
             <b>الأعمال في طلبكم</b>
-            {selectedCart.map(({ track, quantity }) => <div key={track.id}><span>{track.title} × {quantity}</span><strong>{((track.priceSAR ?? 0) * quantity).toLocaleString("ar-SA")} ر.س</strong></div>)}
+            {selectedCart.map(({ track, quantity }) => <div key={track.id}><span>{track.title} × {quantity}</span><strong>{((getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0) * quantity).toLocaleString("ar-SA")} ر.س</strong></div>)}
             <div className="checkout-total"><span>الإجمالي</span><strong>{selectedTotal.toLocaleString("ar-SA")} ر.س</strong></div>
           </div>
         )}

@@ -83,14 +83,14 @@ export const submitOrder = createServerFn({ method: "POST" })
       const ids = [...new Set(data.items.map((item) => item.trackId))];
       const { data: tracks, error: tracksError } = await supabaseAdmin
         .from("tracks")
-        .select("id,title,category,price_sar")
+        .select("id,title,category,price_sar,discount_price_sar")
         .in("id", ids);
       if (tracksError || !tracks || tracks.length !== ids.length) throw new Error("أحد الأعمال المختارة لم يعد متاحًا");
       const byId = new Map(tracks.map((track) => [track.id, track]));
       items = data.items.map((item) => {
         const track = byId.get(item.trackId);
         if (!track || track.price_sar === null) throw new Error("يرجى التواصل لتحديد سعر أحد الأعمال المختارة");
-        const unitPrice = Number(track.price_sar);
+        const unitPrice = track.discount_price_sar === null ? Number(track.price_sar) : Number(track.discount_price_sar);
         const lineTotal = unitPrice * item.quantity;
         totalAmount += lineTotal;
         return { trackId: track.id, title: track.title, category: track.category, quantity: item.quantity, unitPrice, lineTotal };

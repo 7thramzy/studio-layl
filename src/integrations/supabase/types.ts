@@ -162,6 +162,7 @@ export type Database = {
           lyrics: string;
           plays: number;
           price_sar: number | null;
+          discount_price_sar: number | null;
           cover_image_url: string | null;
           versions: string[];
           youtube_url: string | null;
@@ -180,6 +181,7 @@ export type Database = {
           lyrics?: string;
           plays?: number;
           price_sar?: number | null;
+          discount_price_sar?: number | null;
           cover_image_url?: string | null;
           versions?: string[];
           youtube_url?: string | null;
@@ -198,6 +200,7 @@ export type Database = {
           lyrics?: string;
           plays?: number;
           price_sar?: number | null;
+          discount_price_sar?: number | null;
           cover_image_url?: string | null;
           versions?: string[];
           youtube_url?: string | null;

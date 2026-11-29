@@ -20,11 +20,24 @@ const trackInput = z.object({
   featured: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(9999).default(0),
   priceSAR: z.number().min(0).max(1000000).nullable().default(null),
+  discountPriceSAR: z.number().min(0).max(1000000).nullable().default(null),
   coverImageUrl: z.string().trim().max(1000).default(""),
 });
+const validateTrackPricing = (
+  data: { priceSAR: number | null; discountPriceSAR: number | null },
+  context: z.RefinementCtx,
+) => {
+  if (data.discountPriceSAR !== null && (data.priceSAR === null || data.discountPriceSAR >= data.priceSAR)) {
+    context.addIssue({
+      code: "custom",
+      path: ["discountPriceSAR"],
+      message: "سعر الخصم يجب أن يكون أقل من السعر الأصلي، وحدد السعر الأصلي أولاً.",
+    });
+  }
+};
 
 export const adminAddTrack = createServerFn({ method: "POST" })
-  .inputValidator(trackInput)
+  .inputValidator(trackInput.superRefine(validateTrackPricing))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
     const { data: track, error } = await db
@@ -39,6 +52,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         featured: data.featured,
         sort_order: data.sortOrder,
         price_sar: data.priceSAR,
+        discount_price_sar: data.discountPriceSAR,
         cover_image_url: data.coverImageUrl || null,
       })
       .select("id")
@@ -48,7 +62,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
   });
 
 export const adminUpdateTrack = createServerFn({ method: "POST" })
-  .inputValidator(trackInput.extend({ id: z.string().uuid() }))
+  .inputValidator(trackInput.extend({ id: z.string().uuid() }).superRefine(validateTrackPricing))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
     const { data: track, error } = await db
@@ -63,6 +77,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         featured: data.featured,
         sort_order: data.sortOrder,
         price_sar: data.priceSAR,
+        discount_price_sar: data.discountPriceSAR,
         cover_image_url: data.coverImageUrl || null,
       })
       .eq("id", data.id)
