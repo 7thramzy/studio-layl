@@ -8,6 +8,18 @@ export type Database = {
   };
   public: {
     Tables: {
+      admin_users: {
+        Row: {id:string;username:string;password_hash:string;display_name:string;role:"admin"|"editor"|"viewer";is_active:boolean;created_at:string;last_login_at:string|null};
+        Insert: {id?:string;username:string;password_hash:string;display_name?:string;role?:"admin"|"editor"|"viewer";is_active?:boolean;created_at?:string;last_login_at?:string|null};
+        Update: {id?:string;username?:string;password_hash?:string;display_name?:string;role?:"admin"|"editor"|"viewer";is_active?:boolean;created_at?:string;last_login_at?:string|null};
+        Relationships:[];
+      };
+      admin_sessions: {
+        Row: {token_hash:string;user_id:string;expires_at:string;created_at:string;revoked_at:string|null};
+        Insert: {token_hash:string;user_id:string;expires_at:string;created_at?:string;revoked_at?:string|null};
+        Update: {token_hash?:string;user_id?:string;expires_at?:string;created_at?:string;revoked_at?:string|null};
+        Relationships:[];
+      };
       categories: {
         Row:{id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean;created_at:string;updated_at:string};
         Insert:{id?:string;name:string;slug:string;subtitle?:string;cover_image_url?:string;sort_order?:number;is_active?:boolean;created_at?:string;updated_at?:string};
