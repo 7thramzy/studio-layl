@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Plus,
   Pencil,
+  PanelsTopLeft,
   Settings2,
   ShieldCheck,
   Trash2,
@@ -20,6 +21,10 @@ import type { AdminSession } from "@/lib/admin-auth.server";
 import { adminLogin, adminLogout, adminSession } from "@/lib/admin-auth.functions";
 import {
   adminListCategories,
+  adminListHeroSlides,
+  adminAddHeroSlide,
+  adminUpdateHeroSlide,
+  adminDeleteHeroSlide,
   adminAddCategory,
   adminUpdateCategory,
   adminDeleteCategory,
@@ -44,7 +49,7 @@ import { listTracks } from "@/lib/studio.functions";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
-type Tab = "overview" | "tracks" | "categories" | "orders" | "reviews";
+type Tab = "overview" | "tracks" | "categories" | "hero" | "orders" | "reviews";
 
 type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
 const STATUS: Record<OrderStatus, string> = {
@@ -297,6 +302,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
     },
   });
   const { data: categories = [], isLoading: categoriesLoading } = useQuery({queryKey:["categories"],queryFn:()=>adminListCategories()});
+  const { data: heroSlides = [], isLoading: heroSlidesLoading } = useQuery({ queryKey: ["hero-slides-admin"], queryFn: () => adminListHeroSlides() });
   const { data: orders = [] } = useQuery({
     queryKey: ["orders"],
     queryFn: () => adminListOrders(),
@@ -309,6 +315,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
     { id: "overview", label: "نظرة عامة", icon: LayoutDashboard },
     { id: "tracks", label: "الأعمال الصوتية", icon: FileAudio, count: tracks.length },
     { id: "categories", label: "التصنيفات", icon: Settings2, count: categories.length },
+    { id: "hero", label: "واجهة الموقع", icon: PanelsTopLeft, count: heroSlides.length },
     { id: "orders", label: "الطلبات", icon: MessageCircle, count: orders.length },
     { id: "reviews", label: "آراء العملاء", icon: Users, count: reviews.length },
   ];
@@ -370,6 +377,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           )}
           {tab === "tracks" && <TracksAdmin tracks={tracks} categories={categories} loading={tracksLoading} readOnly={session.role === "viewer"} />}
           {tab === "categories" && <CategoriesAdmin categories={categories} tracks={tracks} loading={categoriesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
+          {tab === "hero" && <HeroSlidesAdmin slides={heroSlides} categories={categories} tracks={tracks} loading={heroSlidesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
           {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
           {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
         </div>
@@ -767,6 +775,197 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
 
 
 type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean};
+
+type HeroSlideRow = Database["public"]["Tables"]["hero_slides"]["Row"];
+type HeroSlideForm = {
+  kicker: string;
+  title: string;
+  body: string;
+  ctaLabel: string;
+  ctaAction: "category" | "request";
+  targetCategoryId: string;
+  imageUrl: string;
+  previewTrackId: string;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+function HeroSlidesAdmin({
+  slides,
+  categories,
+  tracks,
+  loading,
+  readOnly,
+  canDelete,
+}: {
+  slides: HeroSlideRow[];
+  categories: CategoryRow[];
+  tracks: Track[];
+  loading: boolean;
+  readOnly: boolean;
+  canDelete: boolean;
+}) {
+  const qc = useQueryClient();
+  const blank: HeroSlideForm = {
+    kicker: "",
+    title: "",
+    body: "",
+    ctaLabel: "اكتشف الأعمال",
+    ctaAction: "category",
+    targetCategoryId: categories[0]?.id ?? "",
+    imageUrl: "",
+    previewTrackId: "",
+    sortOrder: slides.length * 10 + 10,
+    isActive: true,
+  };
+  const [form, setForm] = useState<HeroSlideForm>(blank);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const reset = () => {
+    setForm({ ...blank, targetCategoryId: categories[0]?.id ?? "", sortOrder: (slides.length + 1) * 10 });
+    setEditingId(null);
+    setMessage("");
+  };
+  const edit = (slide: HeroSlideRow) => {
+    setEditingId(slide.id);
+    setForm({
+      kicker: slide.kicker,
+      title: slide.title,
+      body: slide.body,
+      ctaLabel: slide.cta_label,
+      ctaAction: slide.cta_action === "request" ? "request" : "category",
+      targetCategoryId: slide.target_category_id ?? "",
+      imageUrl: slide.image_url ?? "",
+      previewTrackId: slide.preview_track_id ?? "",
+      sortOrder: slide.sort_order,
+      isActive: slide.is_active,
+    });
+    setMessage("");
+  };
+  const save = async () => {
+    if (!form.kicker.trim() || !form.title.trim() || !form.ctaLabel.trim()) {
+      setMessage("أكمل العنوان والعبارة وزر الدعوة أولاً.");
+      return;
+    }
+    if (form.ctaAction === "category" && !form.targetCategoryId) {
+      setMessage("اختر التصنيف الذي سيفتحه الزر.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const payload = {
+        ...form,
+        targetCategoryId: form.ctaAction === "category" ? form.targetCategoryId || null : null,
+        previewTrackId: form.previewTrackId || null,
+      };
+      if (editingId) await adminUpdateHeroSlide({ data: { ...payload, id: editingId } });
+      else await adminAddHeroSlide({ data: payload });
+      await qc.invalidateQueries({ queryKey: ["hero-slides-admin"] });
+      await qc.invalidateQueries({ queryKey: ["hero-slides"] });
+      reset();
+      setMessage("تم حفظ الشريحة بنجاح.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تعذر حفظ الشريحة.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="admin-section-stack">
+      {!readOnly && (
+        <div className="admin-panel-card admin-form-card admin-hero-form">
+          <div className="admin-card-heading">
+            <div>
+              <span className="admin-kicker">{editingId ? "تحرير شريحة" : "محتوى الواجهة الأولى"}</span>
+              <h3>{editingId ? "تعديل الشريحة" : "إضافة شريحة رئيسية"}</h3>
+            </div>
+            <PanelsTopLeft size={20} />
+          </div>
+          <p className="admin-hero-help">تحكم في العنوان والصورة والزر والمقطع الصوتي الذي يظهر للزوار. استخدم رابط صورة مباشرًا بصيغة HTTPS.</p>
+          <div className="admin-form-grid">
+            <label>العبارة الصغيرة<input value={form.kicker} maxLength={80} onChange={(e) => setForm((v) => ({ ...v, kicker: e.target.value }))} placeholder="زفات الزواج" /></label>
+            <label>عنوان الزر<input value={form.ctaLabel} maxLength={80} onChange={(e) => setForm((v) => ({ ...v, ctaLabel: e.target.value }))} placeholder="اكتشف الأعمال" /></label>
+            <label className="wide">العنوان الرئيسي<input value={form.title} maxLength={180} onChange={(e) => setForm((v) => ({ ...v, title: e.target.value }))} placeholder="لحظتكم تستحق صوتًا لا يُنسى." /></label>
+            <label className="wide">الوصف<textarea value={form.body} maxLength={600} rows={3} onChange={(e) => setForm((v) => ({ ...v, body: e.target.value }))} placeholder="اكتب وصفًا موجزًا للخدمة أو المناسبة..." /></label>
+            <label className="wide">رابط صورة الخلفية<input dir="ltr" type="url" value={form.imageUrl} maxLength={1000} onChange={(e) => setForm((v) => ({ ...v, imageUrl: e.target.value }))} placeholder="https://example.com/hero.webp" /></label>
+            {form.imageUrl.trim() && (
+              <div className="admin-hero-image-preview wide">
+                <img src={form.imageUrl} alt="معاينة صورة الشريحة" />
+              </div>
+            )}
+            <label>سلوك الزر الرئيسي
+              <select value={form.ctaAction} onChange={(e) => setForm((v) => ({ ...v, ctaAction: e.target.value as HeroSlideForm["ctaAction"] }))}>
+                <option value="category">فتح تصنيف</option>
+                <option value="request">فتح نموذج طلب مخصص</option>
+              </select>
+            </label>
+            <label>التصنيف المستهدف
+              <select value={form.targetCategoryId} disabled={form.ctaAction !== "category"} onChange={(e) => setForm((v) => ({ ...v, targetCategoryId: e.target.value }))}>
+                <option value="">اختر التصنيف</option>
+                {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select>
+            </label>
+            <label className="wide">عمل صوتي للمعاينة
+              <select value={form.previewTrackId} onChange={(e) => setForm((v) => ({ ...v, previewTrackId: e.target.value }))}>
+                <option value="">اختيار تلقائي من الأعمال المميزة</option>
+                {tracks.map((track) => <option key={track.id} value={track.id}>{track.title} · {track.category}</option>)}
+              </select>
+            </label>
+            <label>ترتيب الظهور<input type="number" min={0} max={9999} value={form.sortOrder} onChange={(e) => setForm((v) => ({ ...v, sortOrder: Number(e.target.value) }))} /></label>
+            <label className="admin-check-label"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm((v) => ({ ...v, isActive: e.target.checked }))} /> إظهار الشريحة للزوار</label>
+          </div>
+          <div className="admin-form-actions">
+            <button className="admin-primary" disabled={busy || !form.kicker.trim() || !form.title.trim() || (form.ctaAction === "category" && !form.targetCategoryId)} onClick={() => void save()}>
+              <Plus size={16} />{busy ? "جارٍ الحفظ..." : editingId ? "حفظ التعديلات" : "إضافة الشريحة"}
+            </button>
+            {editingId && <button className="admin-secondary" disabled={busy} onClick={reset}>إلغاء</button>}
+            {message && <span className="admin-success" role="status">{message}</span>}
+          </div>
+        </div>
+      )}
+
+      <div className="admin-panel-card">
+        <div className="admin-card-heading">
+          <div><span className="admin-kicker">ترتيب العرض</span><h3>شرائح الواجهة الرئيسية <small>({slides.length})</small></h3></div>
+        </div>
+        {loading ? <div className="admin-empty">جارٍ تحميل الشرائح...</div> : (
+          <div className="admin-table admin-hero-list">
+            {slides.map((slide, index) => (
+              <div className="admin-table-row admin-hero-row" key={slide.id}>
+                {slide.image_url ? <img className="admin-hero-thumb" src={slide.image_url} alt="" /> : <div className="admin-hero-thumb admin-hero-thumb-empty"><PanelsTopLeft size={18} /></div>}
+                <div className="admin-table-main">
+                  <strong>{slide.title}</strong>
+                  <span>{slide.kicker} · {slide.cta_action === "request" ? "طلب مخصص" : categories.find((c) => c.id === slide.target_category_id)?.name ?? "تصنيف غير محدد"}</span>
+                  <small>{slide.is_active ? "منشورة" : "مخفية"} · الترتيب {slide.sort_order}</small>
+                </div>
+                <span className="admin-table-meta">0{index + 1}</span>
+                {!readOnly && <button className="admin-icon-edit" aria-label="تعديل الشريحة" onClick={() => edit(slide)}><Pencil size={15} /></button>}
+                {canDelete && <button className="admin-icon-danger" aria-label="حذف الشريحة" onClick={async () => {
+                  if (!window.confirm(`هل تريد حذف شريحة «${slide.kicker}»؟`)) return;
+                  try {
+                    await adminDeleteHeroSlide({ data: { id: slide.id } });
+                    await qc.invalidateQueries({ queryKey: ["hero-slides-admin"] });
+                    await qc.invalidateQueries({ queryKey: ["hero-slides"] });
+                    setMessage("تم حذف الشريحة.");
+                  } catch (error) {
+                    setMessage(error instanceof Error ? error.message : "تعذر حذف الشريحة.");
+                  }
+                }}><Trash2 size={16} /></button>}
+              </div>
+            ))}
+            {!slides.length && <div className="admin-empty">لا توجد شرائح بعد. أضف الشريحة الأولى للواجهة.</div>}
+          </div>
+        )}
+        {message && <p className="admin-inline-error" role="status">{message}</p>}
+      </div>
+    </div>
+  );
+}
+
 function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categories:CategoryRow[];tracks:Track[];loading:boolean;readOnly:boolean;canDelete:boolean}){
  const qc=useQueryClient(),blank={name:"",slug:"",subtitle:"",coverImageUrl:"",sortOrder:0,isActive:true};
  const [form,setForm]=useState(blank),[editingId,setEditingId]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
