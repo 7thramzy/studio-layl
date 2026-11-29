@@ -369,7 +369,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
             />
           )}
           {tab === "tracks" && <TracksAdmin tracks={tracks} categories={categories} loading={tracksLoading} readOnly={session.role === "viewer"} />}
-          {tab === "categories" && <CategoriesAdmin categories={categories} tracks={tracks} loading={categoriesLoading} readOnly={session.role === "viewer"} />}
+          {tab === "categories" && <CategoriesAdmin categories={categories} tracks={tracks} loading={categoriesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
           {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
           {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
         </div>
@@ -767,7 +767,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
 
 
 type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean};
-function CategoriesAdmin({categories,tracks,loading,readOnly}:{categories:CategoryRow[];tracks:Track[];loading:boolean;readOnly:boolean}){
+function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categories:CategoryRow[];tracks:Track[];loading:boolean;readOnly:boolean;canDelete:boolean}){
  const qc=useQueryClient(),blank={name:"",slug:"",subtitle:"",coverImageUrl:"",sortOrder:0,isActive:true};
  const [form,setForm]=useState(blank),[editingId,setEditingId]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const slugify=(v:string)=>v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -786,7 +786,7 @@ function CategoriesAdmin({categories,tracks,loading,readOnly}:{categories:Catego
  <div className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">التصنيفات المنشورة</span><h3>كل التصنيفات <small>({categories.length})</small></h3></div></div>
  {loading?<div className="admin-empty">جارٍ تحميل التصنيفات...</div>:<div className="admin-table">{categories.map(c=>{const used=tracks.filter(t=>t.category===c.name).length;return <div className="admin-table-row" key={c.id}><div className="admin-table-main"><strong>{c.name}</strong><span dir="ltr">/category/{c.slug} · {used} عمل · {c.is_active?"ظاهر للزوار":"مخفي"}</span>{c.subtitle&&<small>{c.subtitle}</small>}</div>
  {!readOnly&&<button className="admin-icon-edit" aria-label="تعديل التصنيف" onClick={()=>{setEditingId(c.id);setForm({name:c.name,slug:c.slug,subtitle:c.subtitle,coverImageUrl:c.cover_image_url,sortOrder:c.sort_order,isActive:c.is_active});setMessage("");}}><Pencil size={15}/></button>}
- {!readOnly&&<button className="admin-icon-danger" aria-label="حذف التصنيف" onClick={async()=>{if(!window.confirm(`هل تريد حذف تصنيف «${c.name}»؟`))return;try{await adminDeleteCategory({data:{id:c.id}});await qc.invalidateQueries({queryKey:["categories"]});setMessage("تم حذف التصنيف.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حذف التصنيف.");}}}><Trash2 size={16}/></button>}</div>;})}{!categories.length&&<div className="admin-empty">لا توجد تصنيفات بعد.</div>}</div>}
+ {canDelete&&<button className="admin-icon-danger" aria-label="حذف التصنيف" onClick={async()=>{if(!window.confirm(`هل تريد حذف تصنيف «${c.name}»؟`))return;try{await adminDeleteCategory({data:{id:c.id}});await qc.invalidateQueries({queryKey:["categories"]});setMessage("تم حذف التصنيف.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حذف التصنيف.");}}}><Trash2 size={16}/></button>}</div>;})}{!categories.length&&<div className="admin-empty">لا توجد تصنيفات بعد.</div>}</div>}
  {message&&<p className="admin-inline-error" role="status">{message}</p>}</div></div>;
 }
 function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
