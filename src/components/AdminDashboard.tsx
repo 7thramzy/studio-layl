@@ -513,6 +513,8 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [featured, setFeatured] = useState(false);
   const [sortOrder, setSortOrder] = useState(0);
+  const [priceSAR, setPriceSAR] = useState("");
+  const [coverImageUrl, setCoverImageUrl] = useState("");
   const [yt, setYt] = useState("");
   const [lyrics, setLyrics] = useState("");
   const [busy, setBusy] = useState(false);
@@ -527,12 +529,16 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
     setLyrics("");
     setFeatured(false);
     setSortOrder(0);
+    setPriceSAR("");
+    setCoverImageUrl("");
     setEditingId(null);
   };
   const editTrack = (track: Track) => {
     setEditingId(track.id);
     setTitle(track.title);
-    setCategory(track.category as "زفات" | "شيلات" | "مخصص");
+    setCategory(track.category as "زفات" | "زفات عرايس" | "زفات مسار" | "شيلات" | "مخصص");
+    setPriceSAR(track.priceSAR === null ? "" : String(track.priceSAR));
+    setCoverImageUrl(track.coverImageUrl);
     setDescription(track.description);
     setArtist(track.artist);
     setYt(track.youtubeUrl ?? "");
@@ -559,7 +565,13 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
     let createdTrackId: string | undefined;
     let targetTrackId = editingId;
     try {
-      const trackData = { title: title.trim(), category, description: description.trim(), artist: artist.trim() || "استوديو ليال", youtubeUrl: yt.trim(), lyrics: lyrics.trim(), featured, sortOrder };
+      const parsedPrice = priceSAR.trim() === "" ? null : Number(priceSAR);
+      if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0 || parsedPrice > 1000000)) {
+        setMessage("أدخل سعراً صحيحاً بالريال السعودي.");
+        setBusy(false);
+        return;
+      }
+      const trackData = { title: title.trim(), category, description: description.trim(), artist: artist.trim() || "استوديو ليال", youtubeUrl: yt.trim(), lyrics: lyrics.trim(), featured, sortOrder, priceSAR: parsedPrice, coverImageUrl: coverImageUrl.trim() };
       if (editingId) {
         await adminUpdateTrack({ data: { ...trackData, id: editingId } });
       } else {
@@ -611,8 +623,9 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
           </label>
           <label>
             التصنيف
-            <select value={category} onChange={(event) => setCategory(event.target.value as "زفات" | "شيلات" | "مخصص")}>
-              <option>زفات</option>
+            <select value={category} onChange={(event) => setCategory(event.target.value as "زفات" | "زفات عرايس" | "زفات مسار" | "شيلات" | "مخصص")}>
+              <option>زفات عرايس</option>
+              <option>زفات مسار</option>
               <option>شيلات</option>
               <option>مخصص</option>
             </select>
@@ -620,6 +633,14 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
           <label>
             الفنان / المؤدي
             <input value={artist} onChange={(event) => setArtist(event.target.value)} />
+          </label>
+          <label>
+            السعر (ريال سعودي)
+            <input type="number" min="0" step="0.01" value={priceSAR} onChange={(event) => setPriceSAR(event.target.value)} placeholder="مثلاً 350" />
+          </label>
+          <label className="wide">
+            رابط صورة الغلاف
+            <input dir="ltr" type="url" value={coverImageUrl} onChange={(event) => setCoverImageUrl(event.target.value)} placeholder="https://..." />
           </label>
           <label className="wide">
             وصف العمل
@@ -702,7 +723,7 @@ function TracksAdmin({ tracks, loading, readOnly }: { tracks: Track[]; loading: 
                 <div className="admin-table-main">
                   <strong>{track.title}</strong>
                   <span>
-                    {track.artist} · {track.category}
+                    {track.artist} · {track.category} · {track.priceSAR === null ? "السعر غير محدد" : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}
                   </span>
                 </div>
                 <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
