@@ -202,6 +202,23 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminMoveTrack = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),direction:z.enum(["up","down"])})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]); const {data:current,error}=await db.from("tracks").select("id,sort_order").eq("id",data.id).maybeSingle(); if(error||!current)throw new Error("العمل غير موجود");
+ let query=db.from("tracks").select("id,sort_order").order("sort_order",{ascending:data.direction==="down"}); const {data:rows,error:readError}=await query.limit(200); if(readError)throw new Error("تعذر ترتيب الأعمال");
+ const ordered=(rows??[]).sort((a,b)=>a.sort_order-b.sort_order); const index=ordered.findIndex(x=>x.id===data.id); const target=ordered[index+(data.direction==="up"?-1:1)]; if(!target)return {ok:true};
+ const {error:first}=await db.from("tracks").update({sort_order:target.sort_order}).eq("id",current.id); if(first)throw new Error("تعذر تحديث ترتيب العمل"); const {error:second}=await db.from("tracks").update({sort_order:current.sort_order}).eq("id",target.id); if(second)throw new Error("تم تحديث عنصر واحد؛ أعد تحميل القائمة لمراجعة الترتيب"); return {ok:true};
+});
+export const adminMoveCategory = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),direction:z.enum(["up","down"])})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]); const {data:current,error}=await db.from("categories").select("id,sort_order").eq("id",data.id).maybeSingle(); if(error||!current)throw new Error("التصنيف غير موجود");
+ const {data:rows,error:readError}=await db.from("categories").select("id,sort_order").order("sort_order"); if(readError)throw new Error("تعذر ترتيب التصنيفات"); const index=(rows??[]).findIndex(x=>x.id===data.id); const target=(rows??[])[index+(data.direction==="up"?-1:1)]; if(!target)return {ok:true};
+ const {error:first}=await db.from("categories").update({sort_order:target.sort_order}).eq("id",current.id); if(first)throw new Error("تعذر تحديث ترتيب التصنيف"); const {error:second}=await db.from("categories").update({sort_order:current.sort_order}).eq("id",target.id); if(second)throw new Error("تعذر إكمال تغيير الترتيب"); return {ok:true};
+});
+export const adminMoveHeroSlide = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),direction:z.enum(["up","down"])})).handler(async({data})=>{
+ const db=await requireAdmin(["admin","editor"]); const {data:current,error}=await db.from("hero_slides").select("id,sort_order").eq("id",data.id).maybeSingle(); if(error||!current)throw new Error("الشريحة غير موجودة");
+ const {data:rows,error:readError}=await db.from("hero_slides").select("id,sort_order").order("sort_order"); if(readError)throw new Error("تعذر ترتيب الشرائح"); const index=(rows??[]).findIndex(x=>x.id===data.id); const target=(rows??[])[index+(data.direction==="up"?-1:1)]; if(!target)return {ok:true};
+ const {error:first}=await db.from("hero_slides").update({sort_order:target.sort_order}).eq("id",current.id); if(first)throw new Error("تعذر تحديث ترتيب الشريحة"); const {error:second}=await db.from("hero_slides").update({sort_order:current.sort_order,updated_at:new Date().toISOString()}).eq("id",target.id); if(second)throw new Error("تعذر إكمال تغيير الترتيب"); return {ok:true};
+});
+
 export const adminAddReview = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
