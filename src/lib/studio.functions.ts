@@ -118,7 +118,7 @@ export const submitOrder = createServerFn({ method: "POST" })
       console.error("[Studio] Order save failed", error);
       throw new Error("تعذر حفظ الطلب الآن");
     }
-    return { orderNumber: order.order_number };
+    return { orderNumber: order.order_number, items, totalAmount };
   });
 
 export const incrementTrackPlay = createServerFn({ method: "POST" })
