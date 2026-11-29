@@ -14,10 +14,10 @@ async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
 function studioImagePath(url: string) {
   try { const parsed=new URL(url); const base=process.env["SUPABASE_URL"]; if(!base||parsed.origin!==new URL(base).origin)return null; const prefix="/storage/v1/object/public/studio-images/"; if(!parsed.pathname.startsWith(prefix))return null; const path=decodeURIComponent(parsed.pathname.slice(prefix.length)); return path.startsWith("admin/")&&!path.includes("..")?path:null; } catch { return null; }
 }
-async function cleanupImageIfUnused(db: any,url: string|null|undefined) {
+async function cleanupImageIfUnused(db: Awaited<ReturnType<typeof requireAdmin>>,url: string|null|undefined) {
   if(!url)return; const path=studioImagePath(url); if(!path)return;
   const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url)]);
-  if(checks.some((r:any)=>r.error)||(checks.some((r:any)=>(r.count??0)>0)))return;
+  if(checks.some((r)=>r.error)||(checks.some((r)=>(r.count??0)>0)))return;
   await db.storage.from("studio-images").remove([path]);
 }
 export const adminUploadImage = createServerFn({ method: "POST" })
