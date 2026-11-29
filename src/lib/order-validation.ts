@@ -24,4 +24,5 @@ export const orderInputSchema = z.object({
   reference: z.string().trim().max(200).default(""),
   phone: z.string().trim().max(30).regex(/^[+0-9()\-\s]*$/).default(""),
   website: z.string().max(200).default(""),
+  items: z.array(z.object({ trackId: z.string().uuid(), quantity: z.number().int().min(1).max(20) })).max(20).default([]),
 });
