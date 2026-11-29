@@ -135,7 +135,7 @@ export const refreshTrackAudio = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { getRequestHeader } = await import("@tanstack/react-start/server");
     const { createHash } = await import("node:crypto");
-    const ip = getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() || getRequestHeader("x-real-ip")?.trim();
+    const ip = getRequestHeader("x-real-ip")?.trim() || getRequestHeader("x-forwarded-for")?.split(",").at(-1)?.trim();
     if (!ip) throw new Error("AUDIO_PREVIEW_UNAVAILABLE");
     const keyHash = createHash("sha256").update(ip + "|" + data.trackId).digest("hex");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
