@@ -108,7 +108,7 @@ const HERO_SLIDES = [
     filter: "مخصص",
   },
 ] as const;
-export default function App() {
+export default function App({ initialCategory }: { initialCategory?: string } = {}) {
   const [theme, setTheme] = useState<"dark" | "light">(
     () =>
       (typeof window !== "undefined"
@@ -131,7 +131,7 @@ export default function App() {
       return [];
     }
   });
-  const [category, setCategory] = useState("الكل"),
+  const [category, setCategory] = useState(initialCategory ?? "الكل"),
     [search, setSearch] = useState(""),
     [artistFilter, setArtistFilter] = useState("الكل"),
     [moodFilter, setMoodFilter] = useState("الكل"),
@@ -539,12 +539,7 @@ export default function App() {
             ] as const).map((item) => {
               const cover = tracks.find((track) => (item.slug === "زفات عرايس" ? track.category === "زفات عرايس" || track.category === "زفات" : track.category === item.slug) && track.coverImageUrl)?.coverImageUrl;
               return (
-                <button className="category-card" key={item.slug} onClick={() => {
-                  setCategory(item.slug);
-                  setOnlyFav(false);
-                  const library = document.querySelector<HTMLElement>("#library");
-                  if (library) window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
-                }}>
+                <button className="category-card" key={item.slug} onClick={() => window.location.assign(item.slug === "زفات عرايس" ? "/category/zafat-arayes" : item.slug === "زفات مسار" ? "/category/zafat-masar" : "/category/sheilat")}>
                   {cover && <img src={cover} alt="" loading="lazy" />}
                   <span className="category-card-mark">{item.icon}</span>
                   <span className="category-card-copy"><b>{item.title}</b><small>{item.subtitle}</small></span>
@@ -559,13 +554,13 @@ export default function App() {
           <div className="section-head parallax-target" data-parallax="0.035">
             <div>
               <div className="eyebrow">
-                <i /> مكتبة الاستوديو
+                <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
               </div>
               <h2>
-                أعمال تلامس <em>الإحساس</em>
+                {initialCategory ? <> {initialCategory} <em>استوديو ليال</em></> : <>أعمال تلامس <em>الإحساس</em></>}
               </h2>
             </div>
-            <p>استكشف نماذج من أعمالنا، واختر الإحساس الأقرب إلى لحظتك.</p>
+            <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وأضف اختياراتك إلى السلة." : "استكشف نماذج من أعمالنا، واختر الإحساس الأقرب إلى لحظتك."}</p>
           </div>
           <div className="tools">
             <div className="tabs">
