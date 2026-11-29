@@ -237,7 +237,7 @@ const heroSlideInput = z.object({
   ctaLabel: z.string().trim().min(1).max(80),
   ctaAction: z.enum(["category", "request"]),
   targetCategoryId: z.string().uuid().nullable(),
-  imageUrl: z.string().trim().max(1000).default("").refine((value) => !value || /^https?:\\/\\//i.test(value), "رابط الصورة يجب أن يبدأ بـ https:// أو http://"),
+  imageUrl: z.string().trim().max(1000).default("").refine((value) => !value || value.startsWith("https://") || value.startsWith("http://"), "رابط الصورة يجب أن يبدأ بـ https:// أو http://"),
   previewTrackId: z.string().uuid().nullable(),
   sortOrder: z.number().int().min(0).max(9999).default(0),
   isActive: z.boolean().default(true),
