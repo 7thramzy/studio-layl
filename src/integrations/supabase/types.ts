@@ -45,6 +45,8 @@ export type Database = {
           reference: string;
           status: string;
           phone: string;
+          items: Json;
+          total_amount: number;
         };
         Insert: {
           admin_notes?: string;
@@ -61,6 +63,8 @@ export type Database = {
           reference?: string;
           status?: string;
           phone?: string;
+          items?: Json;
+          total_amount?: number;
         };
         Update: {
           admin_notes?: string;
@@ -77,6 +81,8 @@ export type Database = {
           reference?: string;
           status?: string;
           phone?: string;
+          items?: Json;
+          total_amount?: number;
         };
         Relationships: [];
       };
@@ -86,6 +92,8 @@ export type Database = {
           artist: string;
           lyrics: string;
           plays: number;
+          price_sar: number | null;
+          cover_image_url: string | null;
           versions: string[];
           youtube_url: string | null;
           category: string;
