@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { orderInputSchema } from "./order-validation";
-import { loadTracks, loadTestimonials, loadCategories } from "./studio.server";
+import { loadTracks, loadTestimonials, loadCategories, loadHeroSlides } from "./studio.server";
 
 export const listTracks = createServerFn({ method: "GET" }).handler(async () => loadTracks());
 
