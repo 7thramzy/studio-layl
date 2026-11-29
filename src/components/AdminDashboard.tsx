@@ -1254,18 +1254,12 @@ function ReviewsAdmin({
           {reviews.map((review) => (
             <div className="admin-review-row" key={review.id}>
               <div className="admin-review-mark">“</div>
-              <div>
-                <p>{review.body}</p>
-                <strong>{review.name}</strong>
-                <span>{review.city || "عميل استوديو ليال"} · {review.status === "approved" ? "منشور" : review.status === "rejected" ? "مرفوض" : "بانتظار الموافقة"}</span>
+              <div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city || "عميل استوديو ليال"} · {review.status === "approved" ? "منشور" : review.status === "rejected" ? "مرفوض" : "بانتظار الموافقة"}</span></div>
+              <div className="admin-review-actions">
+                <button className="admin-secondary" disabled={readOnly || review.status === "rejected"} onClick={async () => { await adminUpdateReviewStatus({data:{id:review.id,status:"rejected"}}); await qc.invalidateQueries({queryKey:["testimonials"]}); }}>رفض النشر</button>
+                <button className="admin-primary" disabled={readOnly || review.status === "approved"} onClick={async () => { await adminUpdateReviewStatus({data:{id:review.id,status:"approved"}}); await qc.invalidateQueries({queryKey:["testimonials"]}); }}><CheckCircle2 size={15}/> موافقة</button>
+                <button className="admin-icon-danger" disabled={readOnly} onClick={async () => { if(!window.confirm("حذف هذا الرأي؟")) return; await adminDeleteReview({data:{id:review.id}}); await qc.invalidateQueries({queryKey:["testimonials"]}); }} aria-label="حذف الرأي"><Trash2 size={16}/></button>
               </div>
-              {!readOnly ? (
-                <div className="admin-review-actions">
-                  {review.status !== "rejected" && <button className="admin-secondary" onClick={async () => { await adminUpdateReviewStatus({data:{id:review.id,status:"rejected"}}); await qc.invalidateQueries({queryKey:["testimonials"]}); }}>رفض النشر</button>}
-                  {review.status !== "approved" && <button className="admin-primary" onClick={async () => { await adminUpdateReviewStatus({data:{id:review.id,status:"approved"}}); await qc.invalidateQueries({queryKey:["testimonials"]}); }}><CheckCircle2 size={15}/> موافقة</button>}
-                  <button className="admin-icon-danger" onClick={async () => { if(!window.confirm("حذف هذا الرأي؟")) return; await adminDeleteReview({data:{id:review.id}}); await qc.invalidateQueries({queryKey:["testimonials"]}); }} aria-label="حذف الرأي"><Trash2 size={16}/></button>
-                </div>
-              ) : null}
             </div>
           ))}
           {!reviews.length && <div className="admin-empty">لا توجد آراء منشورة بعد.</div>}
