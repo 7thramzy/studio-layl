@@ -4,6 +4,8 @@ import {
   ArrowUpLeft,
   BarChart3,
   CheckCircle2,
+  ChevronUp,
+  ChevronDown,
   Download,
   FileAudio,
   LayoutDashboard,
@@ -46,6 +48,9 @@ import {
   adminUploadImage,
   adminListImageAssets,
   adminDeleteImageAsset,
+  adminMoveTrack,
+  adminMoveCategory,
+  adminMoveHeroSlide,
 } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -763,7 +768,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
           <div className="admin-empty">جارٍ تحميل المكتبة...</div>
         ) : (
           <div className="admin-table">
-            {tracks.map((track) => (
+            {tracks.map((track, index) => (
               <div className="admin-table-row" key={track.id}>
                 <div className="admin-track-index">
                   <FileAudio size={15} />
@@ -775,6 +780,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
                   </span>
                 </div>
                 <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
+                {!readOnly&&<div className="admin-sort-actions"><button disabled={index===0} aria-label="تحريك العمل للأعلى" onClick={async()=>{await adminMoveTrack({data:{id:track.id,direction:"up"}});await qc.invalidateQueries({queryKey:["tracks"]});}}><ChevronUp size={15}/></button><button disabled={index===tracks.length-1} aria-label="تحريك العمل للأسفل" onClick={async()=>{await adminMoveTrack({data:{id:track.id,direction:"down"}});await qc.invalidateQueries({queryKey:["tracks"]});}}><ChevronDown size={15}/></button></div>}
                 {!readOnly && (
                   <button className="admin-icon-edit" onClick={() => editTrack(track)} aria-label="تعديل العمل">
                     <Pencil size={15} />
@@ -998,6 +1004,7 @@ function HeroSlidesAdmin({
                   <small>{slide.is_active ? "منشورة" : "مخفية"} · الترتيب {slide.sort_order}</small>
                 </div>
                 <span className="admin-table-meta">0{index + 1}</span>
+                {!readOnly&&<div className="admin-sort-actions"><button disabled={index===0} aria-label="تحريك الشريحة للأعلى" onClick={async()=>{await adminMoveHeroSlide({data:{id:slide.id,direction:"up"}});await Promise.all([qc.invalidateQueries({queryKey:["hero-slides-admin"]}),qc.invalidateQueries({queryKey:["hero-slides"]})]);}}><ChevronUp size={15}/></button><button disabled={index===slides.length-1} aria-label="تحريك الشريحة للأسفل" onClick={async()=>{await adminMoveHeroSlide({data:{id:slide.id,direction:"down"}});await Promise.all([qc.invalidateQueries({queryKey:["hero-slides-admin"]}),qc.invalidateQueries({queryKey:["hero-slides"]})]);}}><ChevronDown size={15}/></button></div>}
                 {!readOnly && <button className="admin-icon-edit" aria-label="تعديل الشريحة" onClick={() => edit(slide)}><Pencil size={15} /></button>}
                 {canDelete && <button className="admin-icon-danger" aria-label="حذف الشريحة" onClick={async () => {
                   if (!window.confirm(`هل تريد حذف شريحة «${slide.kicker}»؟`)) return;
@@ -1038,8 +1045,8 @@ function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categor
  <label><input type="checkbox" checked={form.isActive} onChange={e=>setForm(v=>({...v,isActive:e.target.checked}))}/> إظهار التصنيف للزوار</label></div>
  <div className="admin-form-actions"><button className="admin-primary" disabled={busy||!form.name.trim()} onClick={()=>void save()}><Plus size={16}/>{busy?"جارٍ الحفظ...":editingId?"حفظ التعديلات":"إضافة التصنيف"}</button>{editingId&&<button className="admin-secondary" onClick={reset} disabled={busy}>إلغاء</button>}{message&&<span className="admin-success">{message}</span>}</div></div>}
  <div className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">التصنيفات المنشورة</span><h3>كل التصنيفات <small>({categories.length})</small></h3></div></div>
- {loading?<div className="admin-empty">جارٍ تحميل التصنيفات...</div>:<div className="admin-table">{categories.map(c=>{const used=tracks.filter(t=>t.category===c.name).length;return <div className="admin-table-row" key={c.id}><div className="admin-table-main"><strong>{c.name}</strong><span dir="ltr">/category/{c.slug} · {used} عمل · {c.is_active?"ظاهر للزوار":"مخفي"}</span>{c.subtitle&&<small>{c.subtitle}</small>}</div>
- {!readOnly&&<button className="admin-icon-edit" aria-label="تعديل التصنيف" onClick={()=>{setEditingId(c.id);setForm({name:c.name,slug:c.slug,subtitle:c.subtitle,coverImageUrl:c.cover_image_url,sortOrder:c.sort_order,isActive:c.is_active});setMessage("");}}><Pencil size={15}/></button>}
+ {loading?<div className="admin-empty">جارٍ تحميل التصنيفات...</div>:<div className="admin-table">{categories.map((c,index)=>{const used=tracks.filter(t=>t.category===c.name).length;return <div className="admin-table-row" key={c.id}><div className="admin-table-main"><strong>{c.name}</strong><span dir="ltr">/category/{c.slug} · {used} عمل · {c.is_active?"ظاهر للزوار":"مخفي"}</span>{c.subtitle&&<small>{c.subtitle}</small>}</div>
+ {!readOnly&&<div className="admin-sort-actions"><button disabled={index===0} aria-label="تحريك التصنيف للأعلى" onClick={async()=>{await adminMoveCategory({data:{id:c.id,direction:"up"}});await qc.invalidateQueries({queryKey:["categories"]});}}><ChevronUp size={15}/></button><button disabled={index===categories.length-1} aria-label="تحريك التصنيف للأسفل" onClick={async()=>{await adminMoveCategory({data:{id:c.id,direction:"down"}});await qc.invalidateQueries({queryKey:["categories"]});}}><ChevronDown size={15}/></button></div>}{!readOnly&&<button className="admin-icon-edit" aria-label="تعديل التصنيف" onClick={()=>{setEditingId(c.id);setForm({name:c.name,slug:c.slug,subtitle:c.subtitle,coverImageUrl:c.cover_image_url,sortOrder:c.sort_order,isActive:c.is_active});setMessage("");}}><Pencil size={15}/></button>}
  {canDelete&&<button className="admin-icon-danger" aria-label="حذف التصنيف" onClick={async()=>{if(!window.confirm(`هل تريد حذف تصنيف «${c.name}»؟`))return;try{await adminDeleteCategory({data:{id:c.id}});await qc.invalidateQueries({queryKey:["categories"]});setMessage("تم حذف التصنيف.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حذف التصنيف.");}}}><Trash2 size={16}/></button>}</div>;})}{!categories.length&&<div className="admin-empty">لا توجد تصنيفات بعد.</div>}</div>}
  {message&&<p className="admin-inline-error" role="status">{message}</p>}</div></div>;
 }
