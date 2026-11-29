@@ -416,6 +416,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </div>
       </header>
       <main>
+        {!initialCategory && <>
         <section
           className="hero hero-carousel"
           id="home"
@@ -550,6 +551,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
         <Recommender tracks={tracks} play={play} playing={playing} />
+        </>}
         <section className="section motion-reveal" id="library" data-reveal>
           <div className="section-head parallax-target" data-parallax="0.035">
             <div>
@@ -563,7 +565,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وأضف اختياراتك إلى السلة." : "استكشف نماذج من أعمالنا، واختر الإحساس الأقرب إلى لحظتك."}</p>
           </div>
           <div className="tools">
-            <div className="tabs">
+            {!initialCategory && <div className="tabs">
               {["الكل", "زفات عرايس", "زفات مسار", "شيلات", "مخصص"].map((c) => (
                 <button
                   key={c}
@@ -576,7 +578,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   {c}
                 </button>
               ))}
-            </div>
+            </div>}
             <div className="tool-right">
               <button
                 className={onlyFav ? "fav selected" : "fav"}
@@ -729,6 +731,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <span>{visible.length} أعمال معروضة</span>
           </div>
         </section>
+        {!initialCategory && <>
         <section className="quote motion-reveal" id="about" data-reveal>
           <div>“</div>
           <p className="parallax-target" data-parallax="0.055">
@@ -754,6 +757,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </button>
         </section>
         <Reviews />
+        </>}
       </main>
       <footer className="footer" id="contact">
         <div className="footer-main">
