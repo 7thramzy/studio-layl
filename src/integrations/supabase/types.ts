@@ -116,6 +116,7 @@ export type Database = {
           phone: string;
           items: Json;
           total_amount: number;
+          archived_at: string | null;
         };
         Insert: {
           admin_notes?: string;
@@ -134,6 +135,7 @@ export type Database = {
           phone?: string;
           items?: Json;
           total_amount?: number;
+          archived_at?: string | null;
         };
         Update: {
           admin_notes?: string;
@@ -152,7 +154,14 @@ export type Database = {
           phone?: string;
           items?: Json;
           total_amount?: number;
+          archived_at?: string | null;
         };
+        Relationships: [];
+      };
+      order_status_history: {
+        Row: { id:number; order_id:string; old_status:string|null; new_status:string; changed_by:string|null; created_at:string };
+        Insert: { id?:number; order_id:string; old_status?:string|null; new_status:string; changed_by?:string|null; created_at?:string };
+        Update: { id?:number; order_id?:string; old_status?:string|null; new_status?:string; changed_by?:string|null; created_at?:string };
         Relationships: [];
       };
       tracks: {
