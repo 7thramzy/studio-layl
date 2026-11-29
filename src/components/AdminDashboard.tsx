@@ -41,6 +41,7 @@ import {
   adminUpdateReviewStatus,
   adminUpdateOrder,
   adminUpdateOrderNotes,
+  adminUploadImage,
 } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -679,10 +680,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
               <small className="admin-discount-preview">خصم {getTrackDiscountPercent(Number(priceSAR), Number(discountPriceSAR))}% · السعر الظاهر للزائر {Number(discountPriceSAR).toLocaleString("ar-SA")} ر.س</small>
             )}
           </label>
-          <label className="wide">
-            رابط صورة الغلاف
-            <input dir="ltr" type="url" value={coverImageUrl} onChange={(event) => setCoverImageUrl(event.target.value)} placeholder="https://..." />
-          </label>
+          <div className="wide"><ImageUploadField label="صورة غلاف العمل" value={coverImageUrl} onChange={setCoverImageUrl} /></div>
           <label className="wide">
             وصف العمل
             <input
@@ -797,6 +795,32 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
 
 
 type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean};
+
+
+function ImageUploadField({label,value,onChange,disabled=false}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const upload=async(file:File)=>{
+  setError("");
+  if(!file.type.startsWith("image/")){setError("اختر ملف صورة صالحاً.");return;}
+  if(file.size>20*1024*1024){setError("حجم الصورة الأصلي يجب ألا يتجاوز 20 ميجابايت.");return;}
+  setBusy(true);
+  try{
+   const bitmap=await createImageBitmap(file);
+   const scale=Math.min(1,2400/Math.max(bitmap.width,bitmap.height));
+   const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+   const context=canvas.getContext("2d");if(!context)throw new Error("تعذر تجهيز الصورة.");
+   context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+   const blob:Blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error("تعذر تحويل الصورة إلى WebP.")),"image/webp",0.84));
+   if(blob.size>10*1024*1024)throw new Error("الصورة بعد التحويل أكبر من 10 ميجابايت.");
+   const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("تعذر قراءة الصورة."));reader.onerror=()=>reject(new Error("تعذر قراءة الصورة."));reader.readAsDataURL(blob);});
+   const result=await adminUploadImage({data:{dataUrl,originalName:file.name}});onChange(result.url);
+  }catch(e){setError(e instanceof Error?e.message:"تعذر رفع الصورة.");}finally{setBusy(false);}
+ };
+ return <div className="admin-image-field"><span className="admin-image-label">{label}</span><div className="admin-image-control">
+  {value?<img className="admin-image-preview" src={value} alt={`معاينة ${label}`}/>:<div className="admin-image-placeholder"><PanelsTopLeft size={22}/><span>لا توجد صورة مضافة</span></div>}
+  <div className="admin-image-actions"><label className={`admin-image-pick ${disabled||busy?"disabled":""}`}><Plus size={15}/>{busy?"جارٍ التحويل والرفع...":value?"استبدال الصورة":"اختيار صورة"}<input type="file" accept="image/*" disabled={disabled||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value="";}}/></label>
+  {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة</button>}<small>تحويل تلقائي إلى WebP وتحسين الأبعاد قبل الرفع.</small></div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
+}
 
 type HeroSlideRow = Database["public"]["Tables"]["hero_slides"]["Row"];
 type HeroSlideForm = {
@@ -913,12 +937,7 @@ function HeroSlidesAdmin({
             <label>عنوان الزر<input value={form.ctaLabel} maxLength={80} onChange={(e) => setForm((v) => ({ ...v, ctaLabel: e.target.value }))} placeholder="اكتشف الأعمال" /></label>
             <label className="wide">العنوان الرئيسي<input value={form.title} maxLength={180} onChange={(e) => setForm((v) => ({ ...v, title: e.target.value }))} placeholder="لحظتكم تستحق صوتًا لا يُنسى." /></label>
             <label className="wide">الوصف<textarea value={form.body} maxLength={600} rows={3} onChange={(e) => setForm((v) => ({ ...v, body: e.target.value }))} placeholder="اكتب وصفًا موجزًا للخدمة أو المناسبة..." /></label>
-            <label className="wide">رابط صورة الخلفية<input dir="ltr" type="url" value={form.imageUrl} maxLength={1000} onChange={(e) => setForm((v) => ({ ...v, imageUrl: e.target.value }))} placeholder="https://example.com/hero.webp" /></label>
-            {form.imageUrl.trim() && (
-              <div className="admin-hero-image-preview wide">
-                <img src={form.imageUrl} alt="معاينة صورة الشريحة" />
-              </div>
-            )}
+            <div className="wide"><ImageUploadField label="صورة خلفية الشريحة" value={form.imageUrl} onChange={(imageUrl) => setForm((v) => ({ ...v, imageUrl }))} /></div>
             <label>سلوك الزر الرئيسي
               <select value={form.ctaAction} onChange={(e) => setForm((v) => ({ ...v, ctaAction: e.target.value as HeroSlideForm["ctaAction"] }))}>
                 <option value="category">فتح تصنيف</option>
@@ -1000,7 +1019,7 @@ function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categor
  <label>اسم التصنيف<input value={form.name} maxLength={80} onChange={e=>setForm(v=>({...v,name:e.target.value,slug:v.slug||slugify(e.target.value)}))} placeholder="مثلاً: زفات تخرج"/></label>
  <label>الرابط (بالإنجليزية)<input dir="ltr" value={form.slug} maxLength={100} onChange={e=>setForm(v=>({...v,slug:slugify(e.target.value)}))} placeholder="graduation-zafat"/></label>
  <label className="wide">وصف مختصر<input value={form.subtitle} maxLength={180} onChange={e=>setForm(v=>({...v,subtitle:e.target.value}))}/></label>
- <label className="wide">رابط صورة التصنيف<input dir="ltr" type="url" value={form.coverImageUrl} maxLength={1000} onChange={e=>setForm(v=>({...v,coverImageUrl:e.target.value}))} placeholder="https://..."/></label>
+ <div className="wide"><ImageUploadField label="صورة غلاف التصنيف" value={form.coverImageUrl} onChange={coverImageUrl=>setForm(v=>({...v,coverImageUrl}))}/></div>
  <label>ترتيب الظهور<input type="number" min={0} max={9999} value={form.sortOrder} onChange={e=>setForm(v=>({...v,sortOrder:Number(e.target.value)}))}/></label>
  <label><input type="checkbox" checked={form.isActive} onChange={e=>setForm(v=>({...v,isActive:e.target.checked}))}/> إظهار التصنيف للزوار</label></div>
  <div className="admin-form-actions"><button className="admin-primary" disabled={busy||!form.name.trim()} onClick={()=>void save()}><Plus size={16}/>{busy?"جارٍ الحفظ...":editingId?"حفظ التعديلات":"إضافة التصنيف"}</button>{editingId&&<button className="admin-secondary" onClick={reset} disabled={busy}>إلغاء</button>}{message&&<span className="admin-success">{message}</span>}</div></div>}
