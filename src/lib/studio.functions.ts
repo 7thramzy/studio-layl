@@ -7,6 +7,7 @@ export const listTracks = createServerFn({ method: "GET" }).handler(async () => 
 
 export const listTestimonials = createServerFn({ method: "GET" }).handler(async () => loadTestimonials());
 export const listCategories = createServerFn({ method: "GET" }).handler(async () => loadCategories());
+export const listHeroSlides = createServerFn({ method: "GET" }).handler(async () => loadHeroSlides());
 
 const words = (value: string) =>
   value
