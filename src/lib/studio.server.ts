@@ -18,6 +18,7 @@ export type PublicTrack = {
   featured: boolean;
   sortOrder: number;
   audioUrl: string | null;
+  hasAudioPreview: boolean;
   artist: string;
   versions: string[];
   youtubeUrl: string | null;
@@ -55,16 +56,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       .order("created_at", { ascending: false });
     if (error) throw new Error(`TRACKS_QUERY_FAILED: ${error.message}`);
     if (!data?.length) return [];
-    const paths = data.map((t) => t.audio_path).filter((p): p is string => !!p);
-    const urls = new Map<string, string>();
-    if (paths.length) {
-      // Audio lives in a private bucket; only paths attached to published works get short-lived links.
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: signed } = await supabaseAdmin.storage
-        .from("track-audio")
-        .createSignedUrls(paths, 60 * 60 * 6);
-      for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
-    }
+    // Never expose signed audio URLs in the catalogue payload. A short-lived URL is issued only when a visitor presses Play.
     return data.map((t) => ({
       id: t.id,
       title: t.title,
@@ -81,7 +73,8 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       priceSAR: t.price_sar === null ? null : Number(t.price_sar),
       discountPriceSAR: t.discount_price_sar === null ? null : Number(t.discount_price_sar),
       coverImageUrl: t.cover_image_url ?? "",
-      audioUrl: t.audio_path ? (urls.get(t.audio_path) ?? null) : null,
+      audioUrl: null,
+      hasAudioPreview: Boolean(t.audio_path),
     }));
   } catch (error) {
     console.error("[Studio] Failed to load published tracks", error);
