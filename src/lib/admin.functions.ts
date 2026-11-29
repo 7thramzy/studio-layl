@@ -10,6 +10,22 @@ async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
   return supabaseAdmin;
 }
 
+
+export const adminUploadImage = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ dataUrl: z.string().min(30).max(14_000_000), originalName: z.string().trim().max(180).default("image") }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const match = data.dataUrl.match(/^data:image\/webp;base64,([A-Za-z0-9+/]+=*)$/);
+    if (!match) throw new Error("الصورة يجب أن تكون بصيغة WebP.");
+    const bytes = Buffer.from(match[1], "base64");
+    if (bytes.byteLength < 16 || bytes.byteLength > 10 * 1024 * 1024 || bytes.toString("ascii",0,4)!=="RIFF" || bytes.toString("ascii",8,12)!=="WEBP") throw new Error("ملف WebP غير صالح أو يتجاوز الحجم المسموح.");
+    const path = `admin/${crypto.randomUUID()}.webp`;
+    const { error } = await db.storage.from("studio-images").upload(path, bytes, { contentType:"image/webp", cacheControl:"31536000", upsert:false });
+    if (error) throw new Error("تعذر رفع الصورة إلى مساحة التخزين.");
+    const { data: asset } = db.storage.from("studio-images").getPublicUrl(path);
+    return { url:asset.publicUrl, path };
+  });
+
 const trackInput = z.object({
   title: z.string().trim().min(1).max(160),
   category: z.string().trim().min(1).max(80),
