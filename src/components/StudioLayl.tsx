@@ -557,6 +557,28 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             })}
           </div>
         </section>
+        {tracks.length > 0 && (
+          <section className="section best-sellers motion-reveal" aria-label="الأعمال المميزة" data-reveal>
+            <div className="section-head">
+              <div><div className="eyebrow"><i /> اختيارات ليال</div><h2>الأعمال <em>الأكثر تميزًا</em></h2></div>
+              <p>مجموعة مختارة من الأعمال التي تستحق أن تكون ضمن اختياراتكم.</p>
+            </div>
+            <div className="best-seller-track">
+              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track) => (
+                <article className="best-seller-card" key={track.id}>
+                  <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
+                    {track.coverImageUrl ? <img src={track.coverImageUrl} alt="" loading="lazy" /> : <AudioLines size={30} />}
+                    <span><Play size={14} fill="currentColor" /></span>
+                  </button>
+                  <b>{track.title}</b>
+                  <small>{track.category}</small>
+                  <strong>{track.priceSAR === null ? "السعر غير محدد" : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}</strong>
+                  <button className="listen" onClick={() => addToCart(track)} disabled={track.priceSAR === null}><ShoppingCart size={13}/> أضف للسلة</button>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
         <Recommender tracks={tracks} play={play} playing={playing} />
         </>}
         <section className="section motion-reveal" id="library" data-reveal>
@@ -978,6 +1000,7 @@ function TrackDetailsModal({
           <span>{track.plays} تشغيل</span>
         </div>
         <p className="intro">{track.description}</p>
+        <strong className="track-price">{track.priceSAR === null ? "السعر غير محدد" : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}</strong>
         <div className="detail-versions">
           {track.versions.map((version) => (
             <span key={version}>{VL[version]}</span>
