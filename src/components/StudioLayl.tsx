@@ -658,6 +658,15 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
+        <section className="newdesign-intro" aria-label="عن استوديو ليال">
+          <div className="eyebrow">أهلاً بكم في عالم استوديو ليال</div>
+          <h1>ليلتكم تستحق زفّة استثنائية</h1>
+          <p>زفات خاصة تُنفّذ بأسمائكم وتفاصيل مناسبتكم، وأعذب الأصوات الخليجية، وأعمال صوتية تليق بأجمل لحظاتكم.</p>
+          <div className="newdesign-intro-actions">
+            <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشفوا الأعمال</button>
+            <button type="button" className="secondary" onClick={order}>اطلبوا زفّتكم الخاصة</button>
+          </div>
+        </section>
         <section className="section category-showcase motion-reveal" aria-label="تصنيفات الاستوديو" data-reveal>
           <div className="section-head">
             <div><div className="eyebrow"><i /> اكتشف حسب المناسبة</div><h2>اختر <em>حكايتك</em></h2></div>

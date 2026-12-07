@@ -9,6 +9,7 @@
 @source "../src";
 @import "tw-animate-css";
 @import "./studio-layl.css";
+@import "./newdesign-theme.css";
 
 @custom-variant dark (&:is(.dark *));
 
