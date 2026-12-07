@@ -154,8 +154,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const [theme, setTheme] = useState<"dark" | "light">(
     () =>
       (typeof window !== "undefined"
-        ? (localStorage.getItem("layl-theme") as "dark" | "light")
-        : null) || "dark",
+        ? (localStorage.getItem("layl-theme-v2") as "dark" | "light")
+        : null) || "light",
   );
   const fetchTracks = useServerFn(listTracks);
   const recordTrackPlay = useServerFn(incrementTrackPlay);
@@ -214,7 +214,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     countedPlays = useRef(new Set<string>());
   useEffect(() => {
     document.documentElement.dataset["theme"] = theme;
-    localStorage.setItem("layl-theme", theme);
+    localStorage.setItem("layl-theme-v2", theme);
   }, [theme]);
   useEffect(() => localStorage.setItem("layl-favorites", JSON.stringify(favorites)), [favorites]);
   useEffect(() => localStorage.setItem("layl-cart", JSON.stringify(cart)), [cart]);
@@ -429,6 +429,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             localStorage.setItem(`layl-position-${cur.id}`, String(e.currentTarget.currentTime));
         }}
       />
+      <div className="newdesign-announcement">
+        <span>زفات خاصة لكل عرايس الخليج</span>
+        <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer">
+          الطلب عبر واتساب <MessageCircle size={13} />
+        </a>
+      </div>
       <header className="top">
         <a className="brand" href={initialCategory ? "/" : "#home"}>
           <img
@@ -450,6 +456,20 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <a href="#library" onClick={() => setMenu(false)}>
             الأعمال
           </a>
+          {categories.slice(0, 4).map((item) => (
+            <a
+              href="#library"
+              key={item.id}
+              onClick={() => {
+                setCategory(item.name);
+                setOnlyFav(false);
+                setOnlyDiscounts(false);
+                setMenu(false);
+              }}
+            >
+              {item.name}
+            </a>
+          ))}
           <a href={initialCategory ? "/#about" : "#about"} onClick={() => setMenu(false)}>
             عن الاستوديو
           </a>
