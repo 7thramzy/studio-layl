@@ -63,6 +63,12 @@ function TrackPrice({ track, compact = false }: { track: Pick<Track, "priceSAR" 
     </div>
   );
 }
+const NEWDESIGN_HERO_IMAGES = [
+  "https://raw.githubusercontent.com/7thramzy/Newdesign/main/layl-homepage-preview-settings-approved%20(1)/layl-homepage-preview/assets/banner-main.jpg",
+  "https://raw.githubusercontent.com/7thramzy/Newdesign/main/layl-homepage-preview-settings-approved%20(1)/layl-homepage-preview/assets/banner-dark.jpg",
+  "https://raw.githubusercontent.com/7thramzy/Newdesign/main/layl-homepage-preview-settings-approved%20(1)/layl-homepage-preview/assets/banner-alt.jpg",
+  "https://raw.githubusercontent.com/7thramzy/Newdesign/main/layl-homepage-preview-settings-approved%20(1)/layl-homepage-preview/assets/banner-studio.jpg",
+];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const waNum = (p: string) => {
   const d = p.replace(/\D/g, "");
@@ -407,6 +413,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     activeHeroSlide.imageUrl ||
     activeHeroTrack?.coverImageUrl ||
     activeHeroCategory?.coverImageUrl ||
+    NEWDESIGN_HERO_IMAGES[activeHeroIndex % NEWDESIGN_HERO_IMAGES.length] ||
     "/banner-hero.webp";
   return (
     <div className="shell">
