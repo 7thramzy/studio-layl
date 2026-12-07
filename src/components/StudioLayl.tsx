@@ -155,7 +155,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     () =>
       (typeof window !== "undefined"
         ? (localStorage.getItem("layl-theme") as "dark" | "light")
-        : null) || "dark",
+        : null) || "light",
   );
   const fetchTracks = useServerFn(listTracks);
   const recordTrackPlay = useServerFn(incrementTrackPlay);
