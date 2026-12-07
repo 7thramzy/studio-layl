@@ -82,7 +82,7 @@ export const submitOrder = createServerFn({ method: "POST" })
     if (data.items.length) {
       const ids = [...new Set(data.items.map((item) => item.trackId))];
       const { data: tracks, error: tracksError } = await supabaseAdmin
-        .from("tracks")
+      .from("tracks")
         .select("id,title,category,price_sar,discount_price_sar")
         .in("id", ids);
       if (tracksError || !tracks || tracks.length !== ids.length) throw new Error("أحد الأعمال المختارة لم يعد متاحًا");
@@ -100,6 +100,10 @@ export const submitOrder = createServerFn({ method: "POST" })
       .from("orders")
       .insert({
         name: data.name,
+        bride_name: data.brideName,
+        groom_name: data.groomName,
+        country: data.country,
+        execution_mode: data.executionMode,
         work_type: data.items.length ? "طلب متعدد" : data.workType,
         occasion: data.occasion,
         event_date: data.eventDate || null,

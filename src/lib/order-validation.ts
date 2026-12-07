@@ -15,7 +15,11 @@ const eventDateSchema = z
 
 export const orderInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  workType: z.enum(["زفة", "شيلة", "إهداء صوتي", "موسيقى خاصة", "طلب متعدد"]),
+  brideName: z.string().trim().min(1).max(80),
+  groomName: z.string().trim().min(1).max(80),
+  country: z.string().trim().min(1).max(80),
+  executionMode: z.enum(["تنفيذ حسب الطلب", "جاهز مع تخصيص", "استشارة قبل التنفيذ"]),
+  workType: z.enum(["زفة", "زفة كورال", "زفة موسيقية", "زفة بدون موسيقى", "معزوفة ناي وعود", "شيلة", "إهداء صوتي", "موسيقى خاصة", "طلب متعدد"]),
   occasion: z.string().trim().max(160).default(""),
   eventDate: eventDateSchema.nullable().optional(),
   details: z.string().trim().max(1500).default(""),

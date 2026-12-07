@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /api
 
-Sitemap: https://studio-layl.vercel.app/sitemap.xml
+Sitemap: https://studio-layl-bqwshlvei-ramzys-projects-90515bbd.vercel.app/sitemap.xml

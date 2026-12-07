@@ -664,7 +664,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <p>زفات خاصة تُنفّذ بأسمائكم وتفاصيل مناسبتكم، وأعذب الأصوات الخليجية، وأعمال صوتية تليق بأجمل لحظاتكم.</p>
           <div className="newdesign-intro-actions">
             <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشفوا الأعمال</button>
-            <button type="button" className="secondary" onClick={order}>اطلبوا زفّتكم الخاصة</button>
+            <button type="button" className="secondary" onClick={() => order()}>اطلبوا زفّتكم الخاصة</button>
           </div>
         </section>
         <section className="section category-showcase motion-reveal" aria-label="تصنيفات الاستوديو" data-reveal>
@@ -1157,7 +1157,11 @@ function TrackDetailsModal({
 function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }: { close: () => void; preset: string; cartItems?: CartLine[]; tracks?: Track[]; clearCart?: () => void }) {
   const saveOrder = useServerFn(submitOrder);
   const [name, setName] = useState(""),
-    [type, setType] = useState<"زفة" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة">("زفة"),
+    [brideName, setBrideName] = useState(""),
+    [groomName, setGroomName] = useState(""),
+    [country, setCountry] = useState(""),
+    [executionMode, setExecutionMode] = useState<"تنفيذ حسب الطلب" | "جاهز مع تخصيص" | "استشارة قبل التنفيذ">("تنفيذ حسب الطلب"),
+    [type, setType] = useState<"زفة" | "زفة كورال" | "زفة موسيقية" | "زفة بدون موسيقى" | "معزوفة ناي وعود" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة">("زفة"),
     [occasion, setOccasion] = useState(""),
     [date, setDate] = useState(""),
     [details, setDetails] = useState(preset ? "مرجع: " + preset : ""),
@@ -1171,7 +1175,7 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
     [error, setError] = useState(""),
     [savedCode, setSavedCode] = useState("");
   const send = async () => {
-    if (!name.trim() || saving) return;
+    if (!name.trim() || !brideName.trim() || !groomName.trim() || !country || saving) return;
     setSaving(true);
     setError("");
     const whatsappWindow = window.open("about:blank", "_blank");
@@ -1183,6 +1187,10 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
       const savedOrder = await saveOrder({
         data: {
           name: name.trim(),
+          brideName: brideName.trim(),
+          groomName: groomName.trim(),
+          country,
+          executionMode,
           workType: type,
           occasion,
           eventDate: date || null,
@@ -1205,7 +1213,7 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
       return;
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("ar-SA")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("ar-SA")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("ar-SA")} ر.س\n` : ""}المناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("ar-SA")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
@@ -1250,9 +1258,34 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
             />
           </label>
           <label>
+            اسم العروس
+            <input value={brideName} onChange={(e) => setBrideName(e.target.value)} placeholder="اسم العروس" />
+          </label>
+          <label>
+            اسم المعرس
+            <input value={groomName} onChange={(e) => setGroomName(e.target.value)} placeholder="اسم المعرس" />
+          </label>
+          <label>
+            الدولة
+            <select value={country} onChange={(e) => setCountry(e.target.value)}>
+              <option value="">اختاري الدولة</option>
+              <option>السعودية</option><option>الإمارات</option><option>الكويت</option><option>قطر</option><option>عُمان</option><option>البحرين</option>
+            </select>
+          </label>
+          <label>
+            طريقة التنفيذ
+            <select value={executionMode} onChange={(e) => setExecutionMode(e.target.value as typeof executionMode)}>
+              <option>تنفيذ حسب الطلب</option><option>جاهز مع تخصيص</option><option>استشارة قبل التنفيذ</option>
+            </select>
+          </label>
+          <label>
             نوع العمل
-            <select value={type} onChange={(e) => setType(e.target.value as "زفة" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة")}>
+            <select value={type} onChange={(e) => setType(e.target.value as typeof type)}>
               <option>زفة</option>
+              <option>زفة كورال</option>
+              <option>زفة موسيقية</option>
+              <option>زفة بدون موسيقى</option>
+              <option>معزوفة ناي وعود</option>
               <option>شيلة</option>
               <option>إهداء صوتي</option>
               <option>موسيقى خاصة</option>
@@ -1314,7 +1347,7 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
         </div>
         <button
           className="gold-btn submit"
-          disabled={!name.trim() || saving || !!savedCode}
+          disabled={!name.trim() || !brideName.trim() || !groomName.trim() || !country || saving || !!savedCode}
           onClick={() => void send()}
         >
           {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"}{" "}

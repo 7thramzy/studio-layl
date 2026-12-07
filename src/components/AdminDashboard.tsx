@@ -23,6 +23,7 @@ import type { AdminSession } from "@/lib/admin-auth.server";
 import { adminLogin, adminLogout, adminSession } from "@/lib/admin-auth.functions";
 import {
   adminListCategories,
+  adminListTracks,
   adminListHeroSlides,
   adminAddHeroSlide,
   adminUpdateHeroSlide,
@@ -55,7 +56,6 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { PublicTrack } from "@/lib/studio.server";
-import { listTracks } from "@/lib/studio.functions";
 import { getTrackDiscountPercent } from "@/lib/pricing";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
 
@@ -91,6 +91,10 @@ const exportCsv = (rows: OrderRow[]) => {
     "رقم الطلب",
     "التاريخ",
     "الاسم",
+    "العروس",
+    "المعرس",
+    "الدولة",
+    "طريقة التنفيذ",
     "الجوال",
     "النوع",
     "النسخة",
@@ -107,6 +111,10 @@ const exportCsv = (rows: OrderRow[]) => {
       (order.order_number || (order.order_number || orderCodeOf(order.details))),
       order.created_at.slice(0, 10),
       order.name,
+      order.bride_name,
+      order.groom_name,
+      order.country,
+      order.execution_mode,
       order.phone,
       order.work_type,
       order.version,
@@ -311,9 +319,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
   const [tab, setTab] = useState<Tab>("overview");
   const { data: tracks = [], isLoading: tracksLoading } = useQuery({
     queryKey: ["tracks"],
-    queryFn: async () => {
-      return listTracks();
-    },
+    queryFn: () => adminListTracks(),
   });
   const { data: categories = [], isLoading: categoriesLoading } = useQuery({queryKey:["categories"],queryFn:()=>adminListCategories()});
   const { data: heroSlides = [], isLoading: heroSlidesLoading } = useQuery({ queryKey: ["hero-slides-admin"], queryFn: () => adminListHeroSlides() });
@@ -554,6 +560,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   const [priceSAR, setPriceSAR] = useState("");
   const [discountPriceSAR, setDiscountPriceSAR] = useState("");
   const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [publicationStatus, setPublicationStatus] = useState<"draft" | "published" | "archived">("published");
   const [yt, setYt] = useState("");
   const [lyrics, setLyrics] = useState("");
   const [busy, setBusy] = useState(false);
@@ -571,6 +578,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setPriceSAR("");
     setDiscountPriceSAR("");
     setCoverImageUrl("");
+    setPublicationStatus("published");
     setEditingId(null);
   };
   const editTrack = (track: Track) => {
@@ -580,6 +588,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setPriceSAR(track.priceSAR === null ? "" : String(track.priceSAR));
     setDiscountPriceSAR(track.discountPriceSAR === null ? "" : String(track.discountPriceSAR));
     setCoverImageUrl(track.coverImageUrl);
+    setPublicationStatus(track.publicationStatus);
     setDescription(track.description);
     setArtist(track.artist);
     setYt(track.youtubeUrl ?? "");
@@ -623,7 +632,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         setBusy(false);
         return;
       }
-      const trackData = { title: title.trim(), category, description: description.trim(), artist: artist.trim() || "استوديو ليال", youtubeUrl: yt.trim(), lyrics: lyrics.trim(), featured, sortOrder, priceSAR: parsedPrice, discountPriceSAR: parsedDiscountPrice, coverImageUrl: coverImageUrl.trim() };
+      const trackData = { title: title.trim(), category, description: description.trim(), artist: artist.trim() || "استوديو ليال", youtubeUrl: yt.trim(), lyrics: lyrics.trim(), featured, sortOrder, priceSAR: parsedPrice, discountPriceSAR: parsedDiscountPrice, coverImageUrl: coverImageUrl.trim(), publicationStatus };
       if (editingId) {
         await adminUpdateTrack({ data: { ...trackData, id: editingId } });
       } else {
@@ -733,6 +742,14 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             ترتيب الظهور
             <input type="number" min={0} max={9999} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value))} />
           </label>
+          <label>
+            حالة النشر
+            <select value={publicationStatus} onChange={(event) => setPublicationStatus(event.target.value as "draft" | "published" | "archived")}>
+              <option value="published">منشور للعامة</option>
+              <option value="draft">مسودة</option>
+              <option value="archived">مؤرشف</option>
+            </select>
+          </label>
         </div>
         <div className="admin-form-actions">
           <button
@@ -776,7 +793,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
                 <div className="admin-table-main">
                   <strong>{track.title}</strong>
                   <span>
-                    {track.artist} · {track.category} · {track.priceSAR === null ? "السعر غير محدد" : track.discountPriceSAR !== null ? `${track.discountPriceSAR.toLocaleString("ar-SA")} ر.س بدل ${track.priceSAR.toLocaleString("ar-SA")} ر.س · خصم ${getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR)}%` : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}
+                    {track.artist} · {track.category} · {track.publicationStatus === "published" ? "منشور" : track.publicationStatus === "draft" ? "مسودة" : "مؤرشف"} · {track.priceSAR === null ? "السعر غير محدد" : track.discountPriceSAR !== null ? `${track.discountPriceSAR.toLocaleString("ar-SA")} ر.س بدل ${track.priceSAR.toLocaleString("ar-SA")} ر.س · خصم ${getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR)}%` : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}
                   </span>
                 </div>
                 <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
@@ -1110,6 +1127,9 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
                   <bdi dir="ltr">{(order.order_number || orderCodeOf(order.details))}</bdi> ·{" "}
                   {order.event_date || "التاريخ غير محدد"}
                 </span>
+                <small>
+                  العروس: {order.bride_name || "—"} · المعرس: {order.groom_name || "—"} · {order.country || "الدولة غير محددة"} · {order.execution_mode}
+                </small>
                 {order.phone && (
                   <a
                     href={`https://wa.me/${waNum(order.phone)}`}

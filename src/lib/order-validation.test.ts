@@ -3,6 +3,10 @@ import { orderInputSchema } from "./order-validation";
 
 const validOrder = {
   name: "سارة",
+  brideName: "سارة",
+  groomName: "محمد",
+  country: "السعودية",
+  executionMode: "تنفيذ حسب الطلب",
   workType: "زفة",
   occasion: "زفاف",
   eventDate: "2027-03-18",
@@ -16,7 +20,7 @@ const validOrder = {
 
 describe("orderInputSchema", () => {
   it("accepts a valid order and applies safe defaults", () => {
-    const result = orderInputSchema.parse({ name: "سارة", workType: "زفة" });
+    const result = orderInputSchema.parse({ name: "سارة", brideName: "سارة", groomName: "محمد", country: "السعودية", executionMode: "تنفيذ حسب الطلب", workType: "زفة" });
     expect(result.occasion).toBe("");
     expect(result.addons).toEqual([]);
     expect(result.website).toBe("");

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { PublicTrack } from "./studio.server";
 
 type AdminRole = "admin" | "editor" | "viewer";
 async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
@@ -9,6 +10,26 @@ async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
+
+export const adminListTracks = createServerFn({ method: "GET" }).handler(async () => {
+  const db = await requireAdmin(["admin", "editor", "viewer"]);
+  const { data, error } = await db
+    .from("tracks")
+    .select("id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url")
+    .order("sort_order")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error("تعذر تحميل مكتبة الأعمال");
+  return (data ?? []).map((t): PublicTrack => ({
+    id: t.id, title: t.title, category: t.category, categoryId: t.category_id,
+    publicationStatus: t.publication_status, duration: t.duration, description: t.description,
+    featured: t.featured, sortOrder: t.sort_order, audioUrl: null,
+    hasAudioPreview: Boolean(t.audio_path), artist: t.artist, versions: t.versions,
+    youtubeUrl: t.youtube_url, lyrics: t.lyrics, plays: t.plays,
+    priceSAR: t.price_sar === null ? null : Number(t.price_sar),
+    discountPriceSAR: t.discount_price_sar === null ? null : Number(t.discount_price_sar),
+    coverImageUrl: t.cover_image_url ?? "",
+  }));
+});
 
 
 function studioImagePath(url: string) {
@@ -59,6 +80,7 @@ const trackInput = z.object({
   priceSAR: z.number().min(0).max(1000000).nullable().default(null),
   discountPriceSAR: z.number().min(0).max(1000000).nullable().default(null),
   coverImageUrl: z.string().trim().max(1000).default(""),
+  publicationStatus: z.enum(["draft", "published", "archived"]).default("published"),
 });
 const validateTrackPricing = (
   data: { priceSAR: number | null; discountPriceSAR: number | null },
@@ -77,11 +99,14 @@ export const adminAddTrack = createServerFn({ method: "POST" })
   .inputValidator(trackInput.superRefine(validateTrackPricing))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
+    const { data: categoryRow } = await db.from("categories").select("id").eq("name", data.category).maybeSingle();
     const { data: track, error } = await db
       .from("tracks")
       .insert({
         title: data.title,
         category: data.category,
+        category_id: categoryRow?.id ?? null,
+        publication_status: data.publicationStatus,
         description: data.description,
         artist: data.artist || "استوديو ليال",
         youtube_url: data.youtubeUrl || null,
@@ -102,6 +127,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
   .inputValidator(trackInput.extend({ id: z.string().uuid() }).superRefine(validateTrackPricing))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
+    const { data: categoryRow } = await db.from("categories").select("id").eq("name", data.category).maybeSingle();
     const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url").eq("id", data.id).maybeSingle();
     if (previousTrackError || !previousTrack) throw new Error("العمل غير موجود");
     const { data: track, error } = await db
@@ -109,6 +135,8 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
       .update({
         title: data.title,
         category: data.category,
+        category_id: categoryRow?.id ?? null,
+        publication_status: data.publicationStatus,
         description: data.description,
         artist: data.artist || "استوديو ليال",
         youtube_url: data.youtubeUrl || null,
@@ -267,7 +295,7 @@ export const adminListOrders = createServerFn({ method: "GET" }).handler(async (
   const { data, error } = await db
     .from("orders")
     .select(
-      "id,order_number,created_at,details,event_date,name,occasion,work_type,version,addons,reference,status,phone,admin_notes,items,total_amount,archived_at",
+      "id,order_number,created_at,details,event_date,name,bride_name,groom_name,country,execution_mode,occasion,work_type,version,addons,reference,status,phone,admin_notes,items,total_amount,archived_at",
     )
     .order("created_at", { ascending: false }).limit(500);
   if (error) throw new Error("تعذر تحميل الطلبات");

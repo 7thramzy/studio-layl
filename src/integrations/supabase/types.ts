@@ -113,6 +113,10 @@ export type Database = {
       orders: {
         Row: {
           admin_notes: string;
+          bride_name: string;
+          groom_name: string;
+          country: string;
+          execution_mode: string;
           created_at: string;
           details: string;
           event_date: string | null;
@@ -132,6 +136,10 @@ export type Database = {
         };
         Insert: {
           admin_notes?: string;
+          bride_name?: string;
+          groom_name?: string;
+          country?: string;
+          execution_mode?: string;
           created_at?: string;
           details?: string;
           event_date?: string | null;
@@ -151,6 +159,10 @@ export type Database = {
         };
         Update: {
           admin_notes?: string;
+          bride_name?: string;
+          groom_name?: string;
+          country?: string;
+          execution_mode?: string;
           created_at?: string;
           details?: string;
           event_date?: string | null;
@@ -179,6 +191,9 @@ export type Database = {
       tracks: {
         Row: {
           audio_path: string | null;
+          category_id: string | null;
+          publication_status: "draft" | "published" | "archived";
+          artist_image_url: string | null;
           artist: string;
           lyrics: string;
           plays: number;
@@ -198,6 +213,9 @@ export type Database = {
         };
         Insert: {
           audio_path?: string | null;
+          category_id?: string | null;
+          publication_status?: "draft" | "published" | "archived";
+          artist_image_url?: string | null;
           artist?: string;
           lyrics?: string;
           plays?: number;
@@ -217,6 +235,9 @@ export type Database = {
         };
         Update: {
           audio_path?: string | null;
+          category_id?: string | null;
+          publication_status?: "draft" | "published" | "archived";
+          artist_image_url?: string | null;
           artist?: string;
           lyrics?: string;
           plays?: number;
@@ -234,7 +255,15 @@ export type Database = {
           sort_order?: number;
           title?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "tracks_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       testimonials: {
         Row: { body: string; city: string; created_at: string; id: string; name: string; status: string };
