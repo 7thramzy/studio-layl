@@ -4264,3 +4264,62 @@ button:disabled, select:disabled {
     animation: none;
   }
 }
+
+
+
+/* Announcement strip and DB-driven category navigation from Newdesign */
+.newdesign-announcement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 36px;
+  margin-inline: calc(-1 * clamp(14px, 4.2vw, 58px));
+  padding: 6px clamp(14px, 4.2vw, 58px);
+  background: #171719;
+  color: #f7f5f1;
+  font: 500 11px Tajawal,Arial,sans-serif;
+  text-align: center;
+}
+.newdesign-announcement a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #d7bd91;
+}
+.newdesign-announcement a:hover {
+  color: #fff;
+}
+:root[data-theme="light"] .shell {
+  font-family: Tajawal,Alexandria,sans-serif;
+}
+:root[data-theme="light"] .newdesign-announcement {
+  background: #171719;
+  color: #f7f5f1;
+}
+:root[data-theme="light"] .top {
+  top: 0;
+}
+@media (max-width: 900px) {
+  :root[data-theme="light"] .nav {
+    gap: 10px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 650px) {
+  .newdesign-announcement {
+    min-height: 32px;
+    gap: 10px;
+    font-size: 10px;
+  }
+  :root[data-theme="light"] .top {
+    top: 0;
+  }
+  :root[data-theme="light"] .nav {
+    top: 68px;
+    gap: 15px;
+    background: #fff;
+    border-color: #e9e5df;
+    box-shadow: 0 16px 25px rgba(23,23,25,.08);
+  }
+}
