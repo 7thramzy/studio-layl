@@ -40,6 +40,7 @@ import {
   Star,
   ArrowUp,
   SlidersHorizontal,
+  Check,
 } from "lucide-react";
 type Track = PublicTrack;
 type CartLine = { trackId: string; quantity: number };
@@ -53,6 +54,105 @@ const CURRENCIES: Record<CurrencyCode, { label: string; symbol: string; rate: nu
   OMR: { label: "OMR ر.ع", symbol: "ر.ع", rate: 0.102, digits: 2 },
   BHD: { label: "BHD د.ب", symbol: "د.ب", rate: 0.1, digits: 2 },
 };
+
+type LaylSelectOption = { value: string; label: string };
+
+function LaylSelect({
+  id,
+  value,
+  onChange,
+  options,
+  placeholder = "تحديد...",
+  ariaLabel,
+  variant = "default",
+}: {
+  id?: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: LaylSelectOption[];
+  placeholder?: string;
+  ariaLabel?: string;
+  variant?: "currency" | "default";
+}) {
+  const [open, setOpen] = useState(false);
+  const [dropUp, setDropUp] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [open]);
+
+  const selected = options.find((opt) => opt.value === value);
+
+  const toggleOpen = () => {
+    if (!open && wrapRef.current) {
+      const rect = wrapRef.current.getBoundingClientRect();
+      setDropUp(window.innerHeight - rect.bottom < 220 && rect.top > 220);
+    }
+    setOpen((prev) => !prev);
+  };
+
+  return (
+    <div
+      ref={wrapRef}
+      className={`layl-select ${variant === "currency" ? "is-currency" : ""} ${open ? "open" : ""} ${dropUp ? "drop-up" : ""}`}
+    >
+      <button
+        id={id}
+        type="button"
+        className="layl-select-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onClick={toggleOpen}
+      >
+        <span>{selected?.label ?? placeholder}</span>
+        <ChevronDown size={14} className="layl-select-chevron" />
+      </button>
+      {open && (
+        <div className="layl-select-menu" role="listbox" aria-label={ariaLabel}>
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={`${opt.value}-${opt.label}`}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={isSelected ? "layl-select-opt active" : "layl-select-opt"}
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+              >
+                <span>{opt.label}</span>
+                {isSelected && <Check size={14} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function formatMoney(amountSAR: number, currency: CurrencyCode): string {
   const cfg = CURRENCIES[currency] ?? CURRENCIES.SAR;
@@ -371,9 +471,9 @@ const contactIcon = (href: string) => {
 const WHATSAPP_NUMBER = "966505174857";
 const moodOf = (t: Track) => {
   const text = `${t.title} ${t.description} ${t.category}`;
+  if (/هادئ|هادئة|تحرس|رقيق|رقيقة|ناعم|ناعمة|بالهون|دافئة/i.test(text)) return "هادئ";
   if (/ترحيب|عرضة|فخر|حماس|شيلة/i.test(text)) return "حماسي";
-  if (/فخم|مهابة|ملكة|كوشة/i.test(text)) return "فخم";
-  if (/هادئ|تحرس|رقيق|ناعم/i.test(text)) return "هادئ";
+  if (/فخم|فخمة|مهابة|ملكة|كوشة/i.test(text)) return "فخم";
   if (/عاطف|ذكرى|إهداء|حب/i.test(text)) return "عاطفي";
   return "ترحيبي";
 };
@@ -464,12 +564,8 @@ const HERO_FALLBACK: HeroSlideView[] = [
   },
 ];
 export default function App({ initialCategory }: { initialCategory?: string } = {}) {
-  const [theme, setTheme] = useState<"dark" | "light">(
-    () =>
-      (typeof window !== "undefined"
-        ? (localStorage.getItem("layl-theme-v2") as "dark" | "light")
-        : null) || "light",
-  );
+  const [theme, setTheme] = useState<"dark" | "light">("light");
+  const themeLoaded = useRef(false);
   const fetchTracks = useServerFn(listTracks);
   const recordTrackPlay = useServerFn(incrementTrackPlay);
   const refreshAudio = useServerFn(refreshTrackAudio);
@@ -494,14 +590,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     staleTime: 5 * 60 * 1000,
   });
   const heroSlides: HeroSlideView[] = fetchedHeroSlides.length ? fetchedHeroSlides : HERO_FALLBACK;
-  const [favorites, setFavorites] = useState<string[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      return JSON.parse(localStorage.getItem("layl-favorites") || "[]");
-    } catch {
-      return [];
-    }
-  });
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const favoritesLoaded = useRef(false);
   const [category, setCategory] = useState(initialCategory ?? "الكل"),
     [search, setSearch] = useState(""),
     [artistFilter, setArtistFilter] = useState("الكل"),
@@ -521,13 +611,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     [time, setTime] = useState(0),
     [dur, setDur] = useState(0),
     [detailsFor, setDetailsFor] = useState<Track | null>(null);
-  const [cart, setCart] = useState<CartLine[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = JSON.parse(localStorage.getItem("layl-cart") || "[]");
-      return Array.isArray(saved) ? saved.filter((item) => typeof item.trackId === "string" && Number.isInteger(item.quantity) && item.quantity > 0) : [];
-    } catch { return []; }
-  });
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const cartLoaded = useRef(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState("");
@@ -535,11 +620,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [requestWorkType, setRequestWorkType] = useState<WorkTypeOption>("زفة");
   const [requestAddon, setRequestAddon] = useState<string | undefined>(undefined);
-  const [currency, setCurrency] = useState<CurrencyCode>(() => {
-    if (typeof window === "undefined") return "SAR";
-    const saved = localStorage.getItem("layl-currency") as CurrencyCode | null;
-    return saved && saved in CURRENCIES ? saved : "SAR";
-  });
+  const [currency, setCurrency] = useState<CurrencyCode>("SAR");
+  const currencyLoaded = useRef(false);
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const audio = useRef<HTMLAudioElement>(null),
@@ -557,10 +639,31 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     window.requestAnimationFrame(() => cartTriggerRef.current?.focus());
   };
   useEffect(() => {
+    if (!themeLoaded.current) {
+      themeLoaded.current = true;
+      const saved = localStorage.getItem("layl-theme-v2");
+      if (saved === "dark" || saved === "light") {
+        document.documentElement.dataset["theme"] = saved;
+        if (saved !== theme) {
+          setTheme(saved);
+          return;
+        }
+      }
+    }
     document.documentElement.dataset["theme"] = theme;
     localStorage.setItem("layl-theme-v2", theme);
   }, [theme]);
-  useEffect(() => localStorage.setItem("layl-currency", currency), [currency]);
+  useEffect(() => {
+    if (!currencyLoaded.current) {
+      currencyLoaded.current = true;
+      const saved = localStorage.getItem("layl-currency") as CurrencyCode | null;
+      if (saved && saved in CURRENCIES && saved !== currency) {
+        setCurrency(saved);
+        return;
+      }
+    }
+    localStorage.setItem("layl-currency", currency);
+  }, [currency]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -585,8 +688,39 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     window.addEventListener("scroll", onScrollVisibility, { passive: true });
     return () => window.removeEventListener("scroll", onScrollVisibility);
   }, []);
-  useEffect(() => localStorage.setItem("layl-favorites", JSON.stringify(favorites)), [favorites]);
-  useEffect(() => localStorage.setItem("layl-cart", JSON.stringify(cart)), [cart]);
+  useEffect(() => {
+    if (!favoritesLoaded.current) {
+      favoritesLoaded.current = true;
+      try {
+        const saved = JSON.parse(localStorage.getItem("layl-favorites") || "[]");
+        if (Array.isArray(saved) && saved.length) {
+          setFavorites(saved);
+          return;
+        }
+      } catch {
+        /* ignore malformed localStorage */
+      }
+    }
+    localStorage.setItem("layl-favorites", JSON.stringify(favorites));
+  }, [favorites]);
+  useEffect(() => {
+    if (!cartLoaded.current) {
+      cartLoaded.current = true;
+      try {
+        const saved = JSON.parse(localStorage.getItem("layl-cart") || "[]");
+        const valid = Array.isArray(saved)
+          ? saved.filter((item) => typeof item.trackId === "string" && Number.isInteger(item.quantity) && item.quantity > 0)
+          : [];
+        if (valid.length) {
+          setCart(valid);
+          return;
+        }
+      } catch {
+        /* ignore malformed localStorage */
+      }
+    }
+    localStorage.setItem("layl-cart", JSON.stringify(cart));
+  }, [cart]);
   useEffect(() => {
     if (heroPaused || heroSlides.length < 2) return;
     const timer = window.setInterval(
@@ -887,21 +1021,17 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </a>
         <nav className={menu ? "nav open" : "nav"}>
           <div className="mobile-nav-settings">
-            <label className="currency-wrap" htmlFor="mobile-currency-select" aria-label="اختيار العملة">
-              <select
-                id="mobile-currency-select"
-                name="mobileCurrency"
-                className="currency-select"
-                value={currency}
-                onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
-              >
-                {(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => (
-                  <option key={code} value={code}>
-                    {CURRENCIES[code].label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <LaylSelect
+              id="mobile-currency-select"
+              variant="currency"
+              ariaLabel="تحديد العملة"
+              value={currency}
+              onChange={(val) => setCurrency(val as CurrencyCode)}
+              options={(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => ({
+                value: code,
+                label: CURRENCIES[code].label,
+              }))}
+            />
             <button
               type="button"
               className="icon-btn"
@@ -1019,21 +1149,17 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           >
             <Search size={17} />
           </button>
-          <label className="currency-wrap" htmlFor="currency-select" aria-label="اختيار العملة">
-            <select
-              id="currency-select"
-              name="currency"
-              className="currency-select"
-              value={currency}
-              onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
-            >
-              {(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => (
-                <option key={code} value={code}>
-                  {CURRENCIES[code].label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LaylSelect
+            id="currency-select"
+            variant="currency"
+            ariaLabel="تحديد العملة"
+            value={currency}
+            onChange={(val) => setCurrency(val as CurrencyCode)}
+            options={(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => ({
+              value: code,
+              label: CURRENCIES[code].label,
+            }))}
+          />
           <button
             ref={cartTriggerRef}
             className="icon-btn cart-trigger"
@@ -1222,7 +1348,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </section>
         <section className="section category-showcase motion-reveal" aria-label="المناسبات الرئيسية" data-reveal>
           <div className="section-head">
-            <div><div className="eyebrow"><i /> تصفّح حسب القسم</div><h2>اختر <em>مناسبتك</em></h2></div>
+            <div><div className="eyebrow"><i /> تصفّح حسب القسم</div><h2>تصفح <em>المناسبات</em></h2></div>
             <div className="section-head-actions">
               <button
                 type="button"
@@ -1389,7 +1515,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         <section className="section motion-reveal" aria-label="تصفح المناسبات الفرعية" data-reveal>
           <div className="section-head">
             <div><div className="eyebrow"><i /> تصنيفات دقيقة</div><h2>زفات ومناسبات <em>متخصصة</em></h2></div>
-            <p>اختر الطابع المناسب لدخول العروس أو العريس أو التخرج أو الشيلات.</p>
+            <p>تصنيفات متخصصة تناسب دخول العروس والعريس والتخرج والشيلات.</p>
           </div>
           <div className="sub-occasions-grid">
             {SUB_OCCASIONS.map((sub) => (
@@ -1416,7 +1542,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 {initialCategory ? <> {initialCategory} <em>استوديو ليال</em></> : <>أعمال تلامس <em>الإحساس</em></>}
               </h2>
             </div>
-            <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وأضف اختياراتك إلى السلة." : "استكشف نماذج من أعمالنا، واختر الإحساس الأقرب إلى لحظتك."}</p>
+            <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
           </div>
           {discountedTracks.length > 0 && (
             <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
@@ -1498,31 +1624,38 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             ))}
           </div>
           <div className="smart-filters" aria-label="مرشحات إضافية">
-            <label>
-              الإحساس
-              <select value={moodFilter} onChange={(e) => setMoodFilter(e.target.value)}>
-                {MOODS.map((mood) => (
-                  <option key={mood}>{mood}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              الفنان
-              <select value={artistFilter} onChange={(e) => setArtistFilter(e.target.value)}>
-                {artists.map((artist) => (
-                  <option key={artist}>{artist}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              ترتيب
-              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                <option value="featured">اختيار الاستوديو</option>
-                <option value="newest">الأحدث</option>
-                <option value="plays">الأكثر استماعًا</option>
-                <option value="title">أبجديًا</option>
-              </select>
-            </label>
+            <div className="smart-filter-item">
+              <span>الإحساس</span>
+              <LaylSelect
+                ariaLabel="تصفية حسب الإحساس"
+                value={moodFilter}
+                onChange={setMoodFilter}
+                options={MOODS.map((mood) => ({ value: mood, label: mood }))}
+              />
+            </div>
+            <div className="smart-filter-item">
+              <span>الفنان</span>
+              <LaylSelect
+                ariaLabel="تصفية حسب الفنان"
+                value={artistFilter}
+                onChange={setArtistFilter}
+                options={artists.map((artist) => ({ value: artist, label: artist }))}
+              />
+            </div>
+            <div className="smart-filter-item">
+              <span>ترتيب</span>
+              <LaylSelect
+                ariaLabel="ترتيب الأعمال"
+                value={sortBy}
+                onChange={setSortBy}
+                options={[
+                  { value: "featured", label: "اختيار الاستوديو" },
+                  { value: "newest", label: "الأحدث" },
+                  { value: "plays", label: "الأكثر استماعًا" },
+                  { value: "title", label: "أبجديًا" },
+                ]}
+              />
+            </div>
           </div>
           {isDemoCatalog && (
             <div className="demo-catalog-notice">
@@ -1634,7 +1767,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> تصفّح حسب النسخة</div>
-              <h2>اختر النسخة <em>المناسبة لليلتك</em></h2>
+              <h2>تصفح حسب <em>النسخة الصوتية</em></h2>
             </div>
             <p>موسيقى كاملة، إيقاع ودف، مؤثرات بدون موسيقى، أو صوت صافي.</p>
           </div>
@@ -1732,7 +1865,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <i /> زفّتك الخاصة
               </div>
               <h2>زفّتك الخاصة تبدأ من هنا</h2>
-              <p>اختر الزفة، أضف اسم العروس واسم المعرس، واترك لنا تفاصيل التنفيذ والتجهيز.</p>
+              <p>تحديد العمل المناسب، وتدوين اسم العروس واسم المعرس، مع ترك تفاصيل التنفيذ والتجهيز علينا.</p>
             </div>
             <button className="gold-btn" onClick={() => order()}>
               اطلب زفّتك الخاصة <ArrowUpLeft />
@@ -1749,16 +1882,16 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
           <div className="steps-grid">
             <div className="step-card">
-              <strong>01 — اختر الزفة</strong>
-              <span>تصفح التصنيفات واستمع إلى المعاينة الصوتية المناسبة لذوقك.</span>
+              <strong>01 — تحديد العمل</strong>
+              <span>تصفح التصنيفات والاستماع إلى المعاينة الصوتية المناسبة.</span>
             </div>
             <div className="step-card">
-              <strong>02 — أضف الأسماء</strong>
-              <span>اكتب اسم العروس واسم المعرس بدقة واختر النسخة الصوتية.</span>
+              <strong>02 — كتابة الأسماء</strong>
+              <span>تدوين اسم العروس واسم المعرس بدقة وتحديد النسخة الصوتية.</span>
             </div>
             <div className="step-card">
-              <strong>03 — أرسل الطلب</strong>
-              <span>أضف اختياراتك إلى السلة أو قدّم طلباً مخصصاً في ثوانٍ.</span>
+              <strong>03 — إرسال الطلب</strong>
+              <span>إضافة الاختيارات إلى السلة أو تقديم طلب مخصص في ثوانٍ.</span>
             </div>
             <div className="step-card">
               <strong>04 — استلم عبر واتساب</strong>
@@ -2029,11 +2162,11 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </button>
         </div>
         <p className="drawer-note">
-          أضف الزفات والأعمال التي ترغب بها، ثم أرسل طلبك عبر واتساب لتأكيد التفاصيل والتسليم.
+          يمكن إضافة الزفات والأعمال المطلوبة، ثم إرسال الطلب عبر واتساب لتأكيد التفاصيل والتسليم.
         </p>
         <div className="drawer-body">
           {cartTracks.length === 0 ? (
-            <p className="intro">السلة فارغة حاليًا. أضف الأعمال التي ترغب بطلبها.</p>
+            <p className="intro">السلة فارغة حاليًا. يمكن تصفح المكتبة وإضافة الأعمال المطلوبة.</p>
           ) : (
             <div className="cart-lines">
               {cartTracks.map(({ track, quantity }) => {
@@ -2157,7 +2290,7 @@ function TrackDetailsModal({
             }}
             disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}
           >
-            <ShoppingCart size={15} /> أضف للسلة
+            <ShoppingCart size={15} /> إضافة للسلة
           </button>
           <button className="listen" onClick={order}>
             <MessageCircle size={14} /> اطلبها باسمك
@@ -2331,32 +2464,54 @@ function RequestModal({
             اسم المعرس
             <input value={groomName} onChange={(e) => setGroomName(e.target.value)} placeholder="اسم المعرس" />
           </label>
-          <label>
-            الدولة
-            <select value={country} onChange={(e) => setCountry(e.target.value)}>
-              <option value="">اختر الدولة</option>
-              <option>السعودية</option><option>الإمارات</option><option>الكويت</option><option>قطر</option><option>عُمان</option><option>البحرين</option>
-            </select>
-          </label>
-          <label>
-            طريقة التنفيذ
-            <select value={executionMode} onChange={(e) => setExecutionMode(e.target.value as typeof executionMode)}>
-              <option>تنفيذ حسب الطلب</option><option>جاهز مع تخصيص</option><option>استشارة قبل التنفيذ</option>
-            </select>
-          </label>
-          <label>
-            نوع العمل
-            <select value={type} onChange={(e) => setType(e.target.value as typeof type)}>
-              <option>زفة</option>
-              <option>زفة كورال</option>
-              <option>زفة موسيقية</option>
-              <option>زفة بدون موسيقى</option>
-              <option>معزوفة ناي وعود</option>
-              <option>شيلة</option>
-              <option>إهداء صوتي</option>
-              <option>موسيقى خاصة</option>
-            </select>
-          </label>
+          <div className="form-select-field">
+            <span>الدولة</span>
+            <LaylSelect
+              ariaLabel="الدولة"
+              value={country}
+              placeholder="تحديد الدولة"
+              onChange={setCountry}
+              options={[
+                { value: "السعودية", label: "السعودية" },
+                { value: "الإمارات", label: "الإمارات" },
+                { value: "الكويت", label: "الكويت" },
+                { value: "قطر", label: "قطر" },
+                { value: "عُمان", label: "عُمان" },
+                { value: "البحرين", label: "البحرين" },
+              ]}
+            />
+          </div>
+          <div className="form-select-field">
+            <span>طريقة التنفيذ</span>
+            <LaylSelect
+              ariaLabel="طريقة التنفيذ"
+              value={executionMode}
+              onChange={(val) => setExecutionMode(val as typeof executionMode)}
+              options={[
+                { value: "تنفيذ حسب الطلب", label: "تنفيذ حسب الطلب" },
+                { value: "جاهز مع تخصيص", label: "جاهز مع تخصيص" },
+                { value: "استشارة قبل التنفيذ", label: "استشارة قبل التنفيذ" },
+              ]}
+            />
+          </div>
+          <div className="form-select-field">
+            <span>نوع العمل</span>
+            <LaylSelect
+              ariaLabel="نوع العمل"
+              value={type}
+              onChange={(val) => setType(val as typeof type)}
+              options={[
+                { value: "زفة", label: "زفة" },
+                { value: "زفة كورال", label: "زفة كورال" },
+                { value: "زفة موسيقية", label: "زفة موسيقية" },
+                { value: "زفة بدون موسيقى", label: "زفة بدون موسيقى" },
+                { value: "معزوفة ناي وعود", label: "معزوفة ناي وعود" },
+                { value: "شيلة", label: "شيلة" },
+                { value: "إهداء صوتي", label: "إهداء صوتي" },
+                { value: "موسيقى خاصة", label: "موسيقى خاصة" },
+              ]}
+            />
+          </div>
           <label>
             المناسبة
             <input
@@ -2379,15 +2534,18 @@ function RequestModal({
               placeholder="05xxxxxxxx"
             />
           </label>
-          <label>
-            النسخة الصوتية
-            <select value={ver} onChange={(e) => setVer(e.target.value)}>
-              {Object.values(VL).map((l) => (
-                <option key={l}>{l}</option>
-              ))}
-              <option>نسختان معاً</option>
-            </select>
-          </label>
+          <div className="form-select-field">
+            <span>النسخة الصوتية</span>
+            <LaylSelect
+              ariaLabel="النسخة الصوتية"
+              value={ver}
+              onChange={setVer}
+              options={[
+                ...Object.values(VL).map((l) => ({ value: l, label: l })),
+                { value: "نسختان معاً", label: "نسختان معاً" },
+              ]}
+            />
+          </div>
           <div className="wide">
             <span style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 7 }}>
               موعد التسليم المرغوب
