@@ -38,36 +38,128 @@ import {
   Plus,
   Minus,
   Trash2,
+  Star,
+  ArrowUp,
+  SlidersHorizontal,
 } from "lucide-react";
 type Track = PublicTrack;
 type CartLine = { trackId: string; quantity: number };
+type CurrencyCode = "SAR" | "AED" | "KWD" | "QAR" | "OMR" | "BHD";
 
-function TrackPrice({ track, compact = false }: { track: Pick<Track, "priceSAR" | "discountPriceSAR">; compact?: boolean }) {
+const CURRENCIES: Record<CurrencyCode, { label: string; symbol: string; rate: number; digits: number }> = {
+  SAR: { label: "SAR ر.س", symbol: "ر.س", rate: 1, digits: 0 },
+  AED: { label: "AED د.إ", symbol: "د.إ", rate: 0.98, digits: 0 },
+  KWD: { label: "KWD د.ك", symbol: "د.ك", rate: 0.082, digits: 2 },
+  QAR: { label: "QAR ر.ق", symbol: "ر.ق", rate: 0.97, digits: 0 },
+  OMR: { label: "OMR ر.ع", symbol: "ر.ع", rate: 0.102, digits: 2 },
+  BHD: { label: "BHD د.ب", symbol: "د.ب", rate: 0.1, digits: 2 },
+};
+
+function formatMoney(amountSAR: number, currency: CurrencyCode): string {
+  const cfg = CURRENCIES[currency] ?? CURRENCIES.SAR;
+  const converted = amountSAR * cfg.rate;
+  const formatted = cfg.digits === 0
+    ? Math.round(converted).toLocaleString("ar-SA")
+    : converted.toLocaleString("ar-SA", { minimumFractionDigits: cfg.digits, maximumFractionDigits: cfg.digits });
+  return `${formatted} ${cfg.symbol}`;
+}
+
+function TrackPrice({
+  track,
+  currency = "SAR",
+  compact = false,
+}: {
+  track: Pick<Track, "priceSAR" | "discountPriceSAR">;
+  currency?: CurrencyCode;
+  compact?: boolean;
+}) {
   const activePrice = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR);
   const discountPercent = getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR);
   return (
     <div className={compact ? "track-price-line compact" : "track-price-line"}>
       {activePrice === null ? (
-        <strong className="track-price-current">السعر غير محدد</strong>
+        <strong className="track-price-current">متاحة للاستفسار</strong>
       ) : (
         <>
-          <strong className="track-price-current">{activePrice.toLocaleString("ar-SA")} ر.س</strong>
+          <strong className="track-price-current">{formatMoney(activePrice, currency)}</strong>
           {discountPercent > 0 && track.priceSAR !== null && (
             <>
-              <s className="track-price-old">{track.priceSAR.toLocaleString("ar-SA")} ر.س</s>
+              <s className="track-price-old">{formatMoney(track.priceSAR, currency)}</s>
               <span className="discount-pill">خصم {discountPercent}%</span>
             </>
+          )}
+          {currency !== "SAR" && (
+            <small className="currency-hint">تقريبي ({activePrice.toLocaleString("ar-SA")} ر.س)</small>
           )}
         </>
       )}
     </div>
   );
 }
-const NEWDESIGN_HERO_IMAGES = [
-  "https://raw.githubusercontent.com/7thramzy/Newdesign/main/layl-homepage-preview-settings-approved%20(1)/layl-homepage-preview/assets/banner-main.jpg",
-  "https://raw.githubusercontent.com/7thramzy/Newdesign/main/layl-homepage-preview-settings-approved%20(1)/layl-homepage-preview/assets/banner-dark.jpg",
-  "https://raw.githubusercontent.com/7thramzy/Newdesign/main/layl-homepage-preview-settings-approved%20(1)/layl-homepage-preview/assets/banner-alt.jpg",
-  "https://raw.githubusercontent.com/7thramzy/Newdesign/main/layl-homepage-preview-settings-approved%20(1)/layl-homepage-preview/assets/banner-studio.jpg",
+
+const HERO_BANNERS = [
+  "/banners/hero-luxury-studio.webp",
+  "/banners/hero-celebration-hall.webp",
+  "/banners/hero-floral-aisle.webp",
+  "/banners/hero-sheilat-gold.webp",
+  "/banners/hero-poetry-quill.webp",
+  "/banners/hero-gift-mic.webp",
+];
+
+const FALLBACK_COVERS = [
+  "/covers/khadhak-ya-hath-qalbah.webp",
+  "/covers/aldar-althameen.webp",
+  "/covers/badr-altamam.webp",
+  "/covers/aqbalat-bilhoun.webp",
+  "/covers/ya-hathi-maak.webp",
+  "/covers/mzoon-alteeb.webp",
+  "/covers/mahrouz-bilrahman.webp",
+];
+
+function getFallbackTrackCover(track: Pick<Track, "title" | "artist" | "category">, index = 0): string {
+  const haystack = `${track.title} ${track.artist}`;
+  if (/خذاك|حظ قلب/.test(haystack)) return FALLBACK_COVERS[0]!;
+  if (/الدر الثمين|الجسمي/.test(haystack)) return FALLBACK_COVERS[1]!;
+  if (/بدر التمام|ديانا/.test(haystack)) return FALLBACK_COVERS[2]!;
+  if (/أقبلت|بالهون/.test(haystack)) return FALLBACK_COVERS[3]!;
+  if (/يا حظي|معاك/.test(haystack)) return FALLBACK_COVERS[4]!;
+  if (/مزون/.test(haystack)) return FALLBACK_COVERS[5]!;
+  if (/محروز/.test(haystack)) return FALLBACK_COVERS[6]!;
+  return FALLBACK_COVERS[index % FALLBACK_COVERS.length]!;
+}
+
+type WorkTypeOption = "زفة" | "زفة كورال" | "زفة موسيقية" | "زفة بدون موسيقى" | "معزوفة ناي وعود" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة";
+
+const FEATURED_ARTISTS: { name: string; image?: string }[] = [
+  { name: "عبدالمجيد عبدالله", image: "/covers/khadhak-ya-hath-qalbah.webp" },
+  { name: "حسين الجسمي", image: "/covers/aldar-althameen.webp" },
+  { name: "ديانا كرزون", image: "/covers/badr-altamam.webp" },
+  { name: "محمد عبده" },
+  { name: "راشد الماجد" },
+  { name: "ماجد المهندس" },
+  { name: "إسماعيل مبارك" },
+  { name: "غناء المجموعة", image: "/covers/mzoon-alteeb.webp" },
+];
+
+const SUB_OCCASIONS: { title: string; subtitle: string; searchTerm: string }[] = [
+  { title: "زفات طلة", subtitle: "دخلة العروس الهادئة", searchTerm: "طلة" },
+  { title: "زفات مسار", subtitle: "ممشى القاعة والكوشة", searchTerm: "مسار" },
+  { title: "زفات كوشة", subtitle: "لحظة الوصول والوقفة", searchTerm: "كوشة" },
+  { title: "زفات ملكة", subtitle: "فخامة ليلة الملكة", searchTerm: "ملكة" },
+  { title: "شيلات زواج", subtitle: "حماس وفرح الأهل", searchTerm: "شيلة" },
+  { title: "شيلات تخرج", subtitle: "إنجاز وفخر التخرج", searchTerm: "تخرج" },
+  { title: "شيلات مواليد", subtitle: "استقبال المولود الجديد", searchTerm: "مواليد" },
+  { title: "معزوفات ناي وعود", subtitle: "ألحان موسيقية راقية", searchTerm: "معزوف" },
+];
+
+const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: string }[] = [
+  { label: "زفة باسم العروسين", workType: "زفة" },
+  { label: "شيلة خاصة بالأسماء", workType: "شيلة" },
+  { label: "كتابة قصيدة خاصة", workType: "زفة", addon: "كتابة قصيدة خاصة" },
+  { label: "إلقاء شعري في المقدمة", workType: "زفة", addon: "إلقاء شعري في المقدمة" },
+  { label: "إهداء صوتي لمناسبة", workType: "إهداء صوتي" },
+  { label: "مونتاج فيديو 4K", workType: "زفة", addon: "مونتاج فيديو 4K" },
+  { label: "معزوفة ناي وعود خاصة", workType: "معزوفة ناي وعود" },
 ];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const waNum = (p: string) => {
@@ -118,42 +210,78 @@ type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
 
 const HERO_FALLBACK: HeroSlideView[] = [
   {
-    id: "fallback-wedding",
-    kicker: "زفات الزواج",
-    title: "لحظتكم تستحق صوتًا لا يُنسى.",
-    body: "نصنع زفات تحمل أسماءكم وتفاصيل مناسبتكم، لتبقى أجمل لحظاتكم حاضرة في الذاكرة.",
-    ctaLabel: "اكتشف زفات الزواج",
+    id: "fallback-luxury",
+    kicker: "زفات ليل الأمسيات",
+    title: "متجرك الأول للزفات الخاصة.",
+    body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
+    ctaLabel: "اكتشفي الزفات",
     ctaAction: "category",
     targetCategoryId: null,
     targetCategoryName: "زفات عرايس",
-    imageUrl: null,
+    imageUrl: HERO_BANNERS[0]!,
     previewTrackId: null,
     sortOrder: 10,
   },
   {
-    id: "fallback-sheilat",
-    kicker: "شيلات ومناسبات",
-    title: "لكل إنجاز نغمة تليق به.",
-    body: "شيلات بصوت الفخر، وكلمات تصنع للحظة حضورًا يليق بصاحبها.",
-    ctaLabel: "استكشف الشيلات",
-    ctaAction: "category",
+    id: "fallback-celebration",
+    kicker: "تنظيم متكامل",
+    title: "مناسبتك بإدارة احترافية كاملة.",
+    body: "تنظيم متكامل من الفكرة حتى التنفيذ لأرقى ليالي الزفاف والملكات.",
+    ctaLabel: "احجز زفتك الآن",
+    ctaAction: "request",
     targetCategoryId: null,
-    targetCategoryName: "شيلات",
-    imageUrl: null,
+    imageUrl: HERO_BANNERS[1]!,
     previewTrackId: null,
     sortOrder: 20,
   },
   {
-    id: "fallback-custom",
-    kicker: "عمل يحمل اسمكم",
-    title: "حكاية صوتية لا تشبه غيرها.",
-    body: "من أول فكرة إلى آخر تفصيلة، نصنع العمل حول مناسبتكم وما تحبون أن يبقى منها.",
-    ctaLabel: "ابدأ طلبك الخاص",
+    id: "fallback-floral",
+    kicker: "زفاتكم بدون توتر",
+    title: "حنا ننفذ زفتك بكل التفاصيل.",
+    body: "دخلة العروس والكوشة والمسار بتنسيق صوتي متقن يليق بأجمل لحظاتكم.",
+    ctaLabel: "اطلبي زفّتك الخاصة",
     ctaAction: "request",
     targetCategoryId: null,
-    imageUrl: null,
+    imageUrl: HERO_BANNERS[2]!,
     previewTrackId: null,
     sortOrder: 30,
+  },
+  {
+    id: "fallback-sheilat",
+    kicker: "شيلات ليل الأمسيات",
+    title: "صمّم شيلتك بأجمل الأصوات.",
+    body: "شيلات زواج، تخرج، مواليد، ترقية، وتقاعد تُنفّذ بالأسماء وبأعلى جودة.",
+    ctaLabel: "استكشف الشيلات",
+    ctaAction: "category",
+    targetCategoryId: null,
+    targetCategoryName: "شيلات",
+    imageUrl: HERO_BANNERS[3]!,
+    previewTrackId: null,
+    sortOrder: 40,
+  },
+  {
+    id: "fallback-poetry",
+    kicker: "سحر القصيد",
+    title: "نكتب لك أجمل الأشعار وبأحلى القوافي.",
+    body: "قصائد خاصة تُصاغ لأسماء العروس والعريس وتُلقى بصوت فخم في مقدمة الزفة.",
+    ctaLabel: "اطلب قصيدة خاصة",
+    ctaAction: "request",
+    targetCategoryId: null,
+    imageUrl: HERO_BANNERS[4]!,
+    previewTrackId: null,
+    sortOrder: 50,
+  },
+  {
+    id: "fallback-gifts",
+    kicker: "إهداءات صوتية",
+    title: "أهدِ لأحبابك لحظة ما توصف.",
+    body: "وخلّي هديتك توصل بإحساس يليق فيهم في كل مناسباتهم السعيدة.",
+    ctaLabel: "ابدأ إهداءك الآن",
+    ctaAction: "request",
+    targetCategoryId: null,
+    imageUrl: HERO_BANNERS[5]!,
+    previewTrackId: null,
+    sortOrder: 60,
   },
 ];
 export default function App({ initialCategory }: { initialCategory?: string } = {}) {
@@ -213,15 +341,62 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     } catch { return []; }
   });
   const [cartOpen, setCartOpen] = useState(false);
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const [quickQuery, setQuickQuery] = useState("");
+  const [openDropdown, setOpenDropdown] = useState<"categories" | "request" | "artists" | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [requestWorkType, setRequestWorkType] = useState<WorkTypeOption>("زفة");
+  const [requestAddon, setRequestAddon] = useState<string | undefined>(undefined);
+  const [currency, setCurrency] = useState<CurrencyCode>(() => {
+    if (typeof window === "undefined") return "SAR";
+    const saved = localStorage.getItem("layl-currency") as CurrencyCode | null;
+    return saved && saved in CURRENCIES ? saved : "SAR";
+  });
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const audio = useRef<HTMLAudioElement>(null),
+    cartTriggerRef = useRef<HTMLButtonElement>(null),
+    bestSellerTrackRef = useRef<HTMLDivElement>(null),
+    artistsTrackRef = useRef<HTMLDivElement>(null),
+    quickSearchInputRef = useRef<HTMLInputElement>(null),
     deep = useRef(false),
     countedPlays = useRef(new Set<string>());
+  const closeCartDrawer = () => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setCartOpen(false);
+    window.requestAnimationFrame(() => cartTriggerRef.current?.focus());
+  };
   useEffect(() => {
     document.documentElement.dataset["theme"] = theme;
     localStorage.setItem("layl-theme-v2", theme);
   }, [theme]);
+  useEffect(() => localStorage.setItem("layl-currency", currency), [currency]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (quickSearchOpen) setQuickSearchOpen(false);
+      else if (detailsFor) setDetailsFor(null);
+      else if (request) setRequest(false);
+      else if (cartOpen) closeCartDrawer();
+      else if (openDropdown) setOpenDropdown(null);
+      else if (menu) setMenu(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [quickSearchOpen, detailsFor, request, cartOpen, openDropdown, menu]);
+  useEffect(() => {
+    if (quickSearchOpen) {
+      window.requestAnimationFrame(() => quickSearchInputRef.current?.focus());
+    }
+  }, [quickSearchOpen]);
+  useEffect(() => {
+    const onScrollVisibility = () => setShowScrollTop(window.scrollY > 420);
+    onScrollVisibility();
+    window.addEventListener("scroll", onScrollVisibility, { passive: true });
+    return () => window.removeEventListener("scroll", onScrollVisibility);
+  }, []);
   useEffect(() => localStorage.setItem("layl-favorites", JSON.stringify(favorites)), [favorites]);
   useEffect(() => localStorage.setItem("layl-cart", JSON.stringify(cart)), [cart]);
   useEffect(() => {
@@ -396,10 +571,51 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
       if (work) window.scrollTo({ top: work.offsetTop - 80, behavior: "smooth" });
     }, 300);
   }, [tracks]);
-  const order = (t?: Track) => {
+  const order = (t?: Track, workTypeOverride: WorkTypeOption = "زفة", addonOverride?: string) => {
     setPreset(t ? t.title : "");
+    setRequestWorkType(workTypeOverride);
+    setRequestAddon(addonOverride);
     setRequest(true);
   };
+  const scrollToLibraryWithFilter = (opts: {
+    cat?: string;
+    artist?: string;
+    version?: string;
+    query?: string;
+  }) => {
+    if (opts.cat !== undefined) setCategory(opts.cat);
+    if (opts.artist !== undefined) setArtistFilter(opts.artist);
+    if (opts.version !== undefined) setVer(opts.version);
+    if (opts.query !== undefined) setSearch(opts.query);
+    setOnlyFav(false);
+    setOnlyDiscounts(false);
+    setOpenDropdown(null);
+    setMenu(false);
+    window.requestAnimationFrame(() => {
+      document.getElementById("library")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+  const scrollCarousel = (ref: React.RefObject<HTMLDivElement | null>, delta: number) => {
+    ref.current?.scrollBy({ left: delta, behavior: "smooth" });
+  };
+  const artistShowcase = useMemo(() => {
+    const byName = new Map<string, string | undefined>();
+    FEATURED_ARTISTS.forEach((a) => byName.set(a.name, a.image));
+    tracks.forEach((t, idx) => {
+      if (!t.artist) return;
+      if (!byName.has(t.artist) || !byName.get(t.artist)) {
+        byName.set(t.artist, t.coverImageUrl || getFallbackTrackCover(t, idx));
+      }
+    });
+    return Array.from(byName.entries()).map(([name, image]) => ({ name, image }));
+  }, [tracks]);
+  const quickSearchMatches = useMemo(() => {
+    const q = quickQuery.trim().toLowerCase();
+    const list = q
+      ? tracks.filter((t) => `${t.title} ${t.artist} ${t.category} ${t.description}`.toLowerCase().includes(q))
+      : [...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays);
+    return list.slice(0, 6);
+  }, [tracks, quickQuery]);
   const activeHeroIndex = Math.min(heroSlide, heroSlides.length - 1);
   const activeHeroSlide = heroSlides[activeHeroIndex] ?? HERO_FALLBACK[0]!;
   const activeHeroCategory =
@@ -409,12 +625,29 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     tracks.find((item) => item.id === activeHeroSlide.previewTrackId) ??
     (activeHeroCategory ? tracks.find((item) => item.category === activeHeroCategory.name) : undefined) ??
     tracks.find((item) => item.featured);
+  const spotlightTrack =
+    tracks.find((item) => item.hasAudioPreview && item.featured) ??
+    tracks.find((item) => item.hasAudioPreview) ??
+    activeHeroTrack ??
+    tracks[0];
   const heroImage =
     activeHeroSlide.imageUrl ||
-    activeHeroTrack?.coverImageUrl ||
-    activeHeroCategory?.coverImageUrl ||
-    NEWDESIGN_HERO_IMAGES[activeHeroIndex % NEWDESIGN_HERO_IMAGES.length] ||
+    HERO_BANNERS[activeHeroIndex % HERO_BANNERS.length] ||
     "/banner-hero.webp";
+  const handleHeroAction = () => {
+    if (activeHeroSlide.ctaAction === "request") {
+      order();
+      return;
+    }
+    if (activeHeroCategory) {
+      setCategory(activeHeroCategory.name);
+      const library = document.querySelector<HTMLElement>("#library");
+      if (library) window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
+      return;
+    }
+    const library = document.querySelector<HTMLElement>("#library");
+    if (library) window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
+  };
   return (
     <div className="shell">
       <audio
@@ -437,9 +670,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         }}
       />
       <div className="newdesign-announcement">
-        <span>زفات خاصة لكل عرايس الخليج</span>
-        <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer">
-          الطلب عبر واتساب <MessageCircle size={13} />
+        <span>زفات خاصة لكل عرايس الخليج • الطلب عبر الموقع أو</span>
+        <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer" dir="ltr">
+          +966505174857 <MessageCircle size={13} />
         </a>
       </div>
       <header className="top">
@@ -447,46 +680,108 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <img
             className="brand-logo"
             src="/logo.webp"
-            alt="شعار استوديو ليال"
-            width={44}
-            height={44}
+            alt="شعار استوديو ليل الأمسيات"
+            width={52}
+            height={52}
           />
           <span>
-            <b>استوديو ليال</b>
-            <small>زفات وشيلات</small>
+            <b>استوديو ليل الأمسيات</b>
+            <small>STUDIO LAYL</small>
           </span>
         </a>
         <nav className={menu ? "nav open" : "nav"}>
           <a href={initialCategory ? "/" : "#home"} onClick={() => setMenu(false)}>
             الرئيسية
           </a>
-          <a href="#library" onClick={() => setMenu(false)}>
-            الأعمال
-          </a>
-          {categories.slice(0, 4).map((item) => (
-            <a
-              href="#library"
-              key={item.id}
-              onClick={() => {
-                setCategory(item.name);
-                setOnlyFav(false);
-                setOnlyDiscounts(false);
-                setMenu(false);
-              }}
+          <div className={openDropdown === "categories" ? "nav-item-drop open" : "nav-item-drop"}>
+            <button
+              type="button"
+              className="nav-drop-trigger"
+              aria-expanded={openDropdown === "categories"}
+              onClick={() => setOpenDropdown((curr) => (curr === "categories" ? null : "categories"))}
             >
-              {item.name}
-            </a>
-          ))}
+              الأقسام <ChevronDown size={14} />
+            </button>
+            <div className="nav-drop-panel">
+              <button type="button" onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all", query: "" })}>
+                جميع الأعمال <span>{tracks.length}</span>
+              </button>
+              {categories.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  onClick={() => scrollToLibraryWithFilter({ cat: item.name, artist: "الكل", version: "all", query: "" })}
+                >
+                  {item.name}
+                </button>
+              ))}
+              {SUB_OCCASIONS.slice(0, 4).map((sub) => (
+                <button
+                  type="button"
+                  key={sub.title}
+                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
+                >
+                  {sub.title}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className={openDropdown === "request" ? "nav-item-drop open" : "nav-item-drop"}>
+            <button
+              type="button"
+              className="nav-drop-trigger"
+              aria-expanded={openDropdown === "request"}
+              onClick={() => setOpenDropdown((curr) => (curr === "request" ? null : "request"))}
+            >
+              طلب جديد <ChevronDown size={14} />
+            </button>
+            <div className="nav-drop-panel">
+              {CUSTOM_SERVICE_LINKS.map((svc) => (
+                <button
+                  type="button"
+                  key={svc.label}
+                  onClick={() => {
+                    setOpenDropdown(null);
+                    setMenu(false);
+                    order(undefined, svc.workType, svc.addon);
+                  }}
+                >
+                  {svc.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className={openDropdown === "artists" ? "nav-item-drop open" : "nav-item-drop"}>
+            <button
+              type="button"
+              className="nav-drop-trigger"
+              aria-expanded={openDropdown === "artists"}
+              onClick={() => setOpenDropdown((curr) => (curr === "artists" ? null : "artists"))}
+            >
+              كبار الفنانين <ChevronDown size={14} />
+            </button>
+            <div className="nav-drop-panel">
+              {artistShowcase.slice(0, 8).map((art) => (
+                <button
+                  type="button"
+                  key={art.name}
+                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: art.name })}
+                >
+                  {art.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <a href={initialCategory ? "/#browse-versions" : "#browse-versions"} onClick={() => setMenu(false)}>
+            تصفح النسخ
+          </a>
           <a href={initialCategory ? "/#about" : "#about"} onClick={() => setMenu(false)}>
             عن الاستوديو
-          </a>
-          <a href={initialCategory ? "/#contact" : "#contact"} onClick={() => setMenu(false)}>
-            تواصل
           </a>
           <button
             className="nav-cta"
             onClick={() => {
-              setRequest(true);
+              order();
               setMenu(false);
             }}
           >
@@ -494,8 +789,37 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </button>
         </nav>
         <div className="top-actions">
-          <button className="icon-btn cart-trigger" onClick={() => setCartOpen(true)} aria-label={`سلة الطلبات، ${cartCount} قطعة`}>
-            <ShoppingCart size={19} />
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setQuickSearchOpen(true)}
+            aria-label="بحث سريع"
+            title="بحث سريع"
+          >
+            <Search size={17} />
+          </button>
+          <label className="currency-wrap" htmlFor="currency-select" aria-label="اختيار العملة">
+            <select
+              id="currency-select"
+              name="currency"
+              className="currency-select"
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
+            >
+              {(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => (
+                <option key={code} value={code}>
+                  {CURRENCIES[code].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            ref={cartTriggerRef}
+            className="icon-btn cart-trigger"
+            onClick={() => setCartOpen(true)}
+            aria-label={`سلة الطلبات، ${cartCount} قطعة`}
+          >
+            <ShoppingCart size={18} />
             {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
           </button>
           <button
@@ -503,10 +827,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             aria-label="تبديل المظهر"
           >
-            {theme === "dark" ? <Sun /> : <Moon />}
+            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
           </button>
           <button className="icon-btn mobile" onClick={() => setMenu(!menu)} aria-label="القائمة">
-            {menu ? <X /> : <Menu />}
+            {menu ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </header>
@@ -523,11 +847,22 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <img
               key={activeHeroSlide.id}
               src={heroImage}
-              alt=""
+              alt={activeHeroSlide.title}
               fetchPriority={activeHeroIndex === 0 ? "high" : "auto"}
               decoding="async"
             />
           </div>
+          {theme === "light" && (
+            <>
+              <button
+                type="button"
+                className="hero-slide-link"
+                onClick={handleHeroAction}
+                aria-label={`${activeHeroSlide.title} — ${activeHeroSlide.ctaLabel}`}
+              />
+              <div className="hero-note-pill">تتغير البنرات تلقائيًا</div>
+            </>
+          )}
           <div className="hero-cinematic-content">
             <div className="hero-cinematic-copy">
               <div className="hero-cinematic-kicker">
@@ -658,55 +993,201 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
-        <section className="newdesign-intro" aria-label="عن استوديو ليال">
-          <div className="eyebrow">أهلاً بكم في عالم استوديو ليال</div>
-          <h1>ليلتكم تستحق زفّة استثنائية</h1>
-          <p>زفات خاصة تُنفّذ بأسمائكم وتفاصيل مناسبتكم، وأعذب الأصوات الخليجية، وأعمال صوتية تليق بأجمل لحظاتكم.</p>
+        <section className="newdesign-intro" aria-label="عن استوديو ليل الأمسيات">
+          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل الأمسيات</div>
+          <h1>ليلتك تستحق زفّة استثنائية</h1>
+          <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
           <div className="newdesign-intro-actions">
-            <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشفوا الأعمال</button>
-            <button type="button" className="secondary" onClick={() => order()}>اطلبوا زفّتكم الخاصة</button>
+            <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشفي الزفات</button>
+            <button type="button" className="secondary" onClick={() => order()}>اطلبي زفّتك الخاصة</button>
           </div>
         </section>
-        <section className="section category-showcase motion-reveal" aria-label="تصنيفات الاستوديو" data-reveal>
+        <section className="section category-showcase motion-reveal" aria-label="المناسبات الرئيسية" data-reveal>
           <div className="section-head">
-            <div><div className="eyebrow"><i /> اكتشف حسب المناسبة</div><h2>اختر <em>حكايتك</em></h2></div>
-            <p>تصنيفات متنوعة، وكل قسم يأخذك مباشرة إلى الأعمال المناسبة له.</p>
+            <div><div className="eyebrow"><i /> تصفّحي حسب القسم</div><h2>اختاري <em>مناسبتك</em></h2></div>
+            <div className="section-head-actions">
+              <button
+                type="button"
+                className="pill-link-btn"
+                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all", query: "" })}
+              >
+                عرض الكل
+              </button>
+            </div>
           </div>
-          <div className="category-cards">
-            {categories.map((item,index)=>{
-              const cover=item.coverImageUrl||tracks.find(track=>track.category===item.name&&track.coverImageUrl)?.coverImageUrl;
-              return <button className="category-card" key={item.id} onClick={()=>window.location.assign(`/category/${encodeURIComponent(item.slug)}`)}>
-                {cover&&<img src={cover} alt="" loading="lazy"/>}
-                <span className="category-card-mark">{["♡","♫","♪","✦"][index%4]}</span>
-                <span className="category-card-copy"><b>{item.name}</b><small>{item.subtitle||"اكتشف الأعمال المتاحة في هذا القسم"}</small></span>
-                <span className="category-card-arrow"><ArrowUpLeft size={18}/></span>
-              </button>;
+          <div className="occasions-2col">
+            {categories.slice(0, 5).map((item, index) => {
+              const cover =
+                item.coverImageUrl ||
+                tracks.find((track) => track.category === item.name && track.coverImageUrl)?.coverImageUrl ||
+                FALLBACK_COVERS[index % FALLBACK_COVERS.length];
+              return (
+                <button
+                  type="button"
+                  className="occasion-tile"
+                  key={item.id}
+                  onClick={() => window.location.assign(`/category/${encodeURIComponent(item.slug)}`)}
+                >
+                  {cover && <img src={cover} alt="" loading="lazy" />}
+                  <span className="occasion-tile-label">
+                    <b>{item.name}</b>
+                    <small>{item.subtitle || "استكشفي الأعمال المتاحة في هذا القسم"}</small>
+                  </span>
+                </button>
+              );
             })}
-            {!categories.length&&<p className="admin-empty">ستظهر التصنيفات هنا عند إضافتها من لوحة الإدارة.</p>}
+            <button
+              type="button"
+              className="occasion-tile"
+              onClick={() => order(undefined, "زفة")}
+            >
+              <img src="/banners/hero-luxury-studio.webp" alt="" loading="lazy" />
+              <span className="occasion-tile-label">
+                <b>أنشئي طلبك الخاص</b>
+                <small>زفة أو شيلة تُنفّذ بالأسماء حسب ذوقك</small>
+              </span>
+            </button>
           </div>
         </section>
-        {tracks.length > 0 && (
-          <section className="section best-sellers motion-reveal" aria-label="الأعمال المميزة" data-reveal>
-            <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليال</div><h2>الأعمال <em>الأكثر تميزًا</em></h2></div>
-              <p>مجموعة مختارة من الأعمال التي تستحق أن تكون ضمن اختياراتكم.</p>
+
+        <section className="promo-banner-wrap motion-reveal" aria-label="بطاقة إهداء صوتي" data-reveal>
+          <button
+            type="button"
+            className="promo-banner-btn"
+            onClick={() => order(undefined, "إهداء صوتي")}
+            aria-label="أهدِ لأحبابك لحظة ما توصف — اطلب إهداءً صوتياً"
+          >
+            <img src="/banners/hero-gift-mic.webp" alt="أهدِ لأحبابك لحظة ما توصف" loading="lazy" />
+          </button>
+        </section>
+
+        <section className="section motion-reveal" aria-label="كبار الفنانين" data-reveal>
+          <div className="section-head">
+            <div><div className="eyebrow"><i /> أصوات الخليج</div><h2>كبار <em>الفنانين</em></h2></div>
+            <div className="section-head-actions">
+              <button
+                type="button"
+                className="carousel-arrow-btn"
+                onClick={() => scrollCarousel(artistsTrackRef, 320)}
+                aria-label="الفنانون السابقون"
+              >
+                <ChevronRight size={16} />
+              </button>
+              <button
+                type="button"
+                className="carousel-arrow-btn"
+                onClick={() => scrollCarousel(artistsTrackRef, -320)}
+                aria-label="الفنانون التالون"
+              >
+                <ChevronLeft size={16} />
+              </button>
             </div>
-            <div className="best-seller-track">
-              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track) => (
+          </div>
+          <div className="artists-track" ref={artistsTrackRef}>
+            {artistShowcase.map((artist) => (
+              <button
+                type="button"
+                className="artist-avatar-btn"
+                key={artist.name}
+                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: artist.name })}
+              >
+                <span className="artist-avatar-ring">
+                  {artist.image ? (
+                    <img src={artist.image} alt={artist.name} loading="lazy" />
+                  ) : (
+                    <span className="artist-avatar-fallback">{artist.name.slice(0, 1)}</span>
+                  )}
+                </span>
+                <b>{artist.name}</b>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {tracks.length > 0 && (
+          <section className="section best-sellers motion-reveal" aria-label="الأكثر تميزاً ومبيعاً" data-reveal>
+            <div className="section-head">
+              <div><div className="eyebrow"><i /> اختيارات ليال</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
+              <div className="section-head-actions">
+                <button
+                  type="button"
+                  className="pill-link-btn"
+                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all" })}
+                >
+                  عرض الكل
+                </button>
+                <button
+                  type="button"
+                  className="carousel-arrow-btn"
+                  onClick={() => scrollCarousel(bestSellerTrackRef, 320)}
+                  aria-label="الأعمال السابقة"
+                >
+                  <ChevronRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="carousel-arrow-btn"
+                  onClick={() => scrollCarousel(bestSellerTrackRef, -320)}
+                  aria-label="الأعمال التالية"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="best-seller-track" ref={bestSellerTrackRef}>
+              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track, index) => {
+                const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
+                return (
                 <article className="best-seller-card" key={track.id}>
                   <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
-                    {track.coverImageUrl ? <img src={track.coverImageUrl} alt="" loading="lazy" /> : <AudioLines size={30} />}
+                    <img src={artUrl} alt={track.title} loading="lazy" />
                     <span><Play size={14} fill="currentColor" /></span>
                   </button>
                   <b>{track.title}</b>
-                  <small>{track.category}</small>
-                  <TrackPrice track={track} compact />
+                  <small>{track.artist} · {track.category}</small>
+                  <TrackPrice track={track} currency={currency} compact />
                   <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
                 </article>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
+
+        <section className="promo-banner-wrap motion-reveal" aria-label="كتابة الأشعار والقصائد الخاصة" data-reveal>
+          <button
+            type="button"
+            className="promo-banner-btn"
+            onClick={() => order(undefined, "زفة", "كتابة قصيدة خاصة")}
+            aria-label="مين ما يحب القصيد — اطلب قصيدة خاصة"
+          >
+            <img src="/banners/hero-poetry-quill.webp" alt="سحر القصيد — نكتب لك أجمل الأشعار" loading="lazy" />
+          </button>
+        </section>
+
+        <section className="section motion-reveal" aria-label="تصفح المناسبات الفرعية" data-reveal>
+          <div className="section-head">
+            <div><div className="eyebrow"><i /> تصنيفات دقيقة</div><h2>زفات ومناسبات <em>متخصصة</em></h2></div>
+            <p>اختاري الطابع المناسب لدخلة العروس أو التخرج أو الشيلات.</p>
+          </div>
+          <div className="sub-occasions-grid">
+            {SUB_OCCASIONS.map((sub) => (
+              <button
+                type="button"
+                className="sub-occasion-chip"
+                key={sub.title}
+                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
+              >
+                <span>
+                  <b>{sub.title}</b>
+                  <small>{sub.subtitle}</small>
+                </span>
+                <ArrowUpLeft size={16} />
+              </button>
+            ))}
+          </div>
+        </section>
+
         <Recommender tracks={tracks} play={play} playing={playing} />
         </>}
         <section className="section motion-reveal" id="library" data-reveal>
@@ -777,9 +1258,11 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               >
                 <Heart size={15} /> المفضلة
               </button>
-              <label className="search">
+              <label className="search" htmlFor="library-search">
                 <Search size={16} />
                 <input
+                  id="library-search"
+                  name="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="ابحث عن عمل..."
@@ -826,25 +1309,27 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </label>
           </div>
           <div className="cards motion-stagger">
-            {visible.map((t, i) => (
+            {visible.map((t, i) => {
+              const coverSrc = t.coverImageUrl || getFallbackTrackCover(t, i);
+              const primaryVersion = t.versions[0] ? VL[t.versions[0]] : null;
+              const isLiked = favorites.includes(t.id);
+              return (
               <article className="track motion-item" id={"w-" + t.id} key={t.id}>
                 <div className="cover">
-                  {t.coverImageUrl && <img className="track-cover-image" src={t.coverImageUrl} alt={t.title} loading="lazy" />}
-                  <div className="wave" aria-hidden="true">
-                    {Array.from({ length: 19 }, (_, n) => <i key={n} />)}
-                  </div>
+                  <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" />
                   <span className="num">{String(i + 1).padStart(2, "0")}</span>
                   <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
-                    {playing === t.id ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+                    {playing === t.id ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
                   </button>
                   <button
-                    className={favorites.includes(t.id) ? "heart liked" : "heart"}
+                    className={isLiked ? "heart liked" : "heart"}
                     onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
-                    aria-label={favorites.includes(t.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}
+                    aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}
                   >
-                    <Heart size={16} fill={favorites.includes(t.id) ? "currentColor" : "none"} />
+                    <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
                   </button>
-                  {t.featured && <span className="featured">اختيار الاستوديو</span>}
+                  {t.featured && <span className="featured">جديد ومميز</span>}
+                  {primaryVersion && <span className="track-version-pill">نسخة {primaryVersion}</span>}
                 </div>
                 <div className="track-info">
                   <div className="track-meta">
@@ -852,29 +1337,45 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     <span><Clock3 size={12} /> {t.duration}</span>
                   </div>
                   <h3>{t.title}</h3>
-                  <p className="track-description">{t.description || t.artist}</p>
+                  <p className="track-description">{t.description || `أداء: ${t.artist}`}</p>
+                  {(t.featured || t.plays > 0) && (
+                    <div className="track-rating-row" aria-label="تقييم 5 من 5">
+                      <Star size={12} fill="currentColor" /> <span>5</span>
+                    </div>
+                  )}
                   <div className="vtags">
                     {t.versions.map((v) => <span key={v}>{VL[v]}</span>)}
                   </div>
                   <div className="track-card-footer">
-                    <TrackPrice track={t} />
+                    <TrackPrice track={t} currency={currency} />
                     <div className="track-actions">
-                      <button className="listen" onClick={() => setDetailsFor(t)}>
-                        <Music2 size={13} /> التفاصيل
+                      <button type="button" className="details-pill" onClick={() => setDetailsFor(t)}>
+                        عرض التفاصيل
                       </button>
                       <button
-                        className="gold-btn cart-add"
+                        type="button"
+                        className="icon-square-btn cart-add"
                         onClick={() => addToCart(t)}
                         disabled={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null}
-                        title={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null ? "السعر غير محدد بعد" : "إضافة إلى السلة"}
+                        aria-label="إضافة إلى السلة"
+                        title={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null ? "متاحة للاستفسار" : "إضافة إلى السلة"}
                       >
-                        <ShoppingCart size={14} /> أضف للسلة
+                        <ShoppingCart size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className={isLiked ? "icon-square-btn liked" : "icon-square-btn"}
+                        onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
+                        aria-label={isLiked ? "إزالة من المفضلة" : "إضافة للمفضلة"}
+                      >
+                        <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
                       </button>
                     </div>
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
             {loadingTracks && (
               <div className="empty">
                 <Music2 />
@@ -895,6 +1396,152 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
         {!initialCategory && <>
+        <section className="promo-banner-wrap motion-reveal" aria-label="شيلات ليل الأمسيات الذهبية" data-reveal>
+          <button
+            type="button"
+            className="promo-banner-btn"
+            onClick={() => order(undefined, "شيلة")}
+            aria-label="صمّم شيلتك الآن من استوديو ليل الأمسيات"
+          >
+            <img src="/banners/hero-sheilat-gold.webp" alt="شيلات ليل الأمسيات — صمم شيلتك" loading="lazy" />
+          </button>
+        </section>
+        <section className="section motion-reveal" id="browse-versions" data-reveal>
+          <div className="section-head">
+            <div>
+              <div className="eyebrow"><i /> تصفّح حسب النسخة</div>
+              <h2>اختاري النسخة <em>المناسبة لليلتك</em></h2>
+            </div>
+            <p>موسيقى كاملة، إيقاع ودف، مؤثرات بدون موسيقى، أو صوت صافي.</p>
+          </div>
+          <div className="version-browse-top">
+            <button
+              type="button"
+              className="version-card"
+              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", version: "full" })}
+            >
+              <span className="version-badge-gold">توزيع موسيقي كامل</span>
+              <strong>موسيقى كاملة</strong>
+              <span>أوركسترا وتوزيع استوديو احترافي</span>
+            </button>
+            <button
+              type="button"
+              className="version-card"
+              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", version: "daf" })}
+            >
+              <span className="version-badge-nomusic">بدون موسيقى</span>
+              <strong>إيقاع ودف</strong>
+              <span>إيقاعات خليجية ودفوف إسلامية نقية</span>
+            </button>
+          </div>
+          <div className="version-browse-bottom">
+            <button
+              type="button"
+              className="version-card"
+              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", version: "fx" })}
+            >
+              <span className="version-badge-nomusic">بدون موسيقى</span>
+              <strong>مؤثرات صوتية</strong>
+              <span>زفات ومقدمات بمؤثرات سينمائية</span>
+            </button>
+            <button
+              type="button"
+              className="version-card"
+              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", version: "pure" })}
+            >
+              <span className="version-badge-nomusic">بدون موسيقى</span>
+              <strong>نسخة صافية</strong>
+              <span>صوت نقي بدون إيقاع أو موسيقى</span>
+            </button>
+            <button
+              type="button"
+              className="version-card"
+              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: "معزوف" })}
+            >
+              <span className="version-badge-gold">ناي وعود</span>
+              <strong>معزوفات خاصة</strong>
+              <span>مقطوعات ناي وعود هادئة للاستقبال والكوشة</span>
+            </button>
+          </div>
+        </section>
+        <section className="section motion-reveal" id="music-spotlight" data-reveal>
+          <div className="section-head">
+            <div>
+              <div className="eyebrow"><i /> المعاينات الموسيقية</div>
+              <h2>استمعي لأجواء <em>ليل الأمسيات</em></h2>
+            </div>
+            <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
+          </div>
+          <div className="music-spotlight">
+            <div className="music-spotlight-copy">
+              <h3>{spotlightTrack ? `معاينة: ${spotlightTrack.title}` : "استمعي لأجواء ليل الأمسيات"}</h3>
+              <p>
+                {spotlightTrack
+                  ? `${spotlightTrack.artist} · ${spotlightTrack.category} — اضغطي للتشغيل الفوري عبر مشغل الاستوديو.`
+                  : "تُربط المعاينات الصوتية بالأعمال فور رفعها من لوحة الإدارة."}
+              </p>
+            </div>
+            <div className="music-spotlight-controls">
+              {spotlightTrack && (
+                <>
+                  <button
+                    type="button"
+                    className="music-spotlight-play"
+                    onClick={() => play(spotlightTrack)}
+                  >
+                    {playing === spotlightTrack.id ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
+                    {playing === spotlightTrack.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}
+                  </button>
+                  <span className="music-spotlight-meta">♫ {spotlightTrack.duration}</span>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+        <section className="section motion-reveal" id="special" data-reveal>
+          <div className="custom">
+            <div className="custom-icon parallax-target" data-parallax="0.04">
+              <AudioLines />
+            </div>
+            <div>
+              <div className="eyebrow">
+                <i /> زفّتك الخاصة
+              </div>
+              <h2>زفّتك الخاصة تبدأ من هنا</h2>
+              <p>اختاري الزفة، أضيفي اسم العروس واسم المعرس، واتركي لنا تفاصيل التنفيذ والتجهيز.</p>
+            </div>
+            <button className="gold-btn" onClick={() => order()}>
+              اطلبي زفّتك الخاصة <ArrowUpLeft />
+            </button>
+          </div>
+        </section>
+        <section className="section motion-reveal" aria-label="خطوات طلب الزفة" data-reveal>
+          <div className="section-head">
+            <div>
+              <div className="eyebrow"><i /> خطوات واضحة</div>
+              <h2>كيف تطلبين <em>زفّتك؟</em></h2>
+            </div>
+            <p>رحلة سلسة من اختيار العمل حتى استلام النسخة النهائية.</p>
+          </div>
+          <div className="steps-grid">
+            <div className="step-card">
+              <strong>01 — اختاري الزفة</strong>
+              <span>تصفحي التصنيفات واستمعي إلى المعاينة الصوتية المناسبة لذوقك.</span>
+            </div>
+            <div className="step-card">
+              <strong>02 — أضيفي الأسماء</strong>
+              <span>اكتبي اسم العروس واسم المعرس بدقة واختاري النسخة الصوتية.</span>
+            </div>
+            <div className="step-card">
+              <strong>03 — أرسلي الطلب</strong>
+              <span>أضيفي اختياراتك إلى السلة أو قدّمي طلباً مخصصاً في ثوانٍ.</span>
+            </div>
+            <div className="step-card">
+              <strong>04 — استلمي عبر واتساب</strong>
+              <span>نؤكد معك التفاصيل ونجهز الملف النهائي بأعلى جودة.</span>
+            </div>
+          </div>
+        </section>
         <section className="quote motion-reveal" id="about" data-reveal>
           <div>“</div>
           <p className="parallax-target" data-parallax="0.055">
@@ -902,22 +1549,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <br />
             كلما عادت الذاكرة إلى تلك الليلة.
           </p>
-          <small>استوديو ليال — نصنع صوت لحظتكم</small>
-        </section>
-        <section className="custom motion-reveal" data-reveal>
-          <div className="custom-icon parallax-target" data-parallax="0.04">
-            <AudioLines />
-          </div>
-          <div>
-            <div className="eyebrow">
-              <i /> عمل يحمل اسمكم
-            </div>
-            <h2>حكايتكم لا تشبه غيرها.</h2>
-            <p>أخبرونا بالتفاصيل، ونبدأ معكم بصناعة عمل صوتي يليق بالمناسبة.</p>
-          </div>
-          <button className="gold-btn" onClick={() => setRequest(true)}>
-            ابدأ طلبك الآن <ArrowUpLeft />
-          </button>
+          <small>استوديو ليل الأمسيات — نصنع صوت لحظتكم</small>
         </section>
         <Reviews />
         </>}
@@ -928,22 +1560,23 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <img
               className="brand-logo"
               src="/logo.webp"
-              alt="شعار استوديو ليال"
-              width={44}
-              height={44}
+              alt="شعار استوديو ليل الأمسيات"
+              width={48}
+              height={48}
             />
             <span>
-              <b>استوديو ليال</b>
-              <small>زفات وشيلات</small>
+              <b>استوديو ليل الأمسيات</b>
+              <small>STUDIO LAYL</small>
             </span>
           </a>
           <div className="footer-intro">
-            <b>نصنع صوت لحظتكم.</b>
-            <span>تواصلوا معنا مباشرة عبر القناة الأنسب لكم.</span>
+            <b>زفات خاصة، كورال، شيلات ومعزوفات</b>
+            <span>بكل حب لأجمل لياليكم • تواصلوا معنا مباشرة عبر القناة الأنسب لكم.</span>
           </div>
           <div className="footer-links">
             <a href="#library">الأعمال</a>
-            <a href="#about">من نحن</a>
+            <a href="#special">الزفات الخاصة</a>
+            <a href="#about">عن الاستوديو</a>
             <a href="/admin">إدارة الاستوديو</a>
           </div>
         </div>
@@ -970,11 +1603,40 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             );
           })}
         </div>
+        <div className="footer-trust-bar">
+          <div className="footer-pay-badges" aria-label="وسائل الدفع والتوثيق">
+            <span className="pay-badge">مدى Mada</span>
+            <span className="pay-badge">Visa / Mastercard</span>
+            <span className="pay-badge">Apple Pay</span>
+            <span className="pay-badge">تحويل بنكي</span>
+            <span className="pay-badge">تسليم وتوثيق عبر واتساب</span>
+          </div>
+        </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} استوديو ليال. جميع الحقوق محفوظة.</span>
-          <span>صوت يليق ببداية الحكاية.</span>
+          <span>© {new Date().getFullYear()} استوديو ليل الأمسيات — جميع الحقوق محفوظة.</span>
+          <span>الأسعار بالريال السعودي الأساس • العملات الأخرى للعرض التقريبي.</span>
         </div>
       </footer>
+      <a
+        href={`https://wa.me/${WHATSAPP_NUMBER}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={cur ? "floating-wa dock-raised" : "floating-wa"}
+        aria-label="تواصل معنا عبر واتساب"
+      >
+        <MessageCircle size={20} />
+        <span>اتصل بنا</span>
+      </a>
+      {showScrollTop && (
+        <button
+          type="button"
+          className={cur ? "scroll-top-btn dock-raised" : "scroll-top-btn"}
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="العودة إلى الأعلى"
+        >
+          <ArrowUp size={18} />
+        </button>
+      )}
       {cur && (
         <div className={dockExpanded ? "dock expanded" : "dock compact"}>
           <span className="dock-meta">
@@ -1038,46 +1700,168 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </button>
         </div>
       )}
+      {quickSearchOpen && (
+        <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setQuickSearchOpen(false)}>
+          <div className="modal quick-search-modal" role="dialog" aria-modal="true" aria-label="البحث السريع">
+            <button className="close" onClick={() => setQuickSearchOpen(false)} aria-label="إغلاق البحث">
+              <X size={18} />
+            </button>
+            <div className="eyebrow"><i /> البحث السريع</div>
+            <h2>ابحثي عن زفّتك أو فنانك</h2>
+            <div className="quick-search-input-row">
+              <Search size={17} />
+              <input
+                ref={quickSearchInputRef}
+                id="quick-search-input"
+                name="quickSearch"
+                value={quickQuery}
+                onChange={(e) => setQuickQuery(e.target.value)}
+                placeholder="اكتبي اسم الزفة، الفنان، أو المناسبة..."
+              />
+            </div>
+            <div className="quick-search-group">
+              <h4>التصنيفات الأكثر بحثاً</h4>
+              <div className="quick-search-chips">
+                {["زفات طلة", "زفات ملكة", "شيلات", "بدون موسيقى", "عبدالمجيد عبدالله", "معزوفات"].map((chip) => (
+                  <button
+                    type="button"
+                    key={chip}
+                    className="quick-search-chip"
+                    onClick={() => {
+                      setQuickSearchOpen(false);
+                      scrollToLibraryWithFilter({ cat: "الكل", query: chip === "شيلات" ? "شيلة" : chip });
+                    }}
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {quickSearchMatches.length > 0 && (
+              <div className="quick-search-group">
+                <h4>{quickQuery.trim() ? "نتائج البحث" : "الأعمال الأكثر بحثاً"}</h4>
+                <div className="quick-search-results">
+                  {quickSearchMatches.map((item, idx) => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className="quick-search-item"
+                      onClick={() => {
+                        setQuickSearchOpen(false);
+                        setDetailsFor(item);
+                      }}
+                    >
+                      <img src={item.coverImageUrl || getFallbackTrackCover(item, idx)} alt="" />
+                      <span>
+                        <b>{item.title}</b>
+                        <small>{item.artist} · {item.category}</small>
+                      </span>
+                      <ArrowUpLeft size={16} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {detailsFor && (
         <TrackDetailsModal
           track={detailsFor}
+          currency={currency}
           playing={playing === detailsFor.id}
           play={() => play(detailsFor)}
+          addToCart={() => addToCart(detailsFor)}
           order={() => order(detailsFor)}
           share={() => void share(detailsFor)}
           close={() => setDetailsFor(null)}
         />
       )}
-      {request && <RequestModal preset={preset} close={() => setRequest(false)} cartItems={cart} tracks={tracks} clearCart={() => setCart([])} />}
-      {cartOpen && (
-        <div className="backdrop" onMouseDown={(event) => event.target === event.currentTarget && setCartOpen(false)}>
-          <div className="modal cart-modal">
-            <button className="close" onClick={() => setCartOpen(false)} aria-label="إغلاق السلة"><X /></button>
-            <div className="eyebrow"><i /> سلة الطلبات</div>
-            <h2>اختياراتكم في مكان واحد.</h2>
-            {cartTracks.length === 0 ? <p className="intro">السلة فارغة حاليًا. أضيفوا الأعمال التي ترغبون بطلبها.</p> : (
-              <>
-                <div className="cart-lines">
-                  {cartTracks.map(({ track, quantity }) => (
-                    <div className="cart-line" key={track.id}>
-                      <div className="cart-line-copy"><b>{track.title}</b><small>{track.category} · {(getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0).toLocaleString("ar-SA")} ر.س</small></div>
-                      <div className="cart-quantity">
-                        <button onClick={() => changeCartQuantity(track.id, -1)} aria-label="تقليل الكمية"><Minus size={14}/></button>
-                        <b>{quantity}</b>
-                        <button onClick={() => changeCartQuantity(track.id, 1)} aria-label="زيادة الكمية"><Plus size={14}/></button>
-                      </div>
-                      <strong>{((getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0) * quantity).toLocaleString("ar-SA")} ر.س</strong>
-                      <button className="cart-remove" onClick={() => setCart((current) => current.filter((item) => item.trackId !== track.id))} aria-label="حذف من السلة"><Trash2 size={15}/></button>
-                    </div>
-                  ))}
-                </div>
-                <div className="cart-total"><span>الإجمالي</span><b>{cartTotal.toLocaleString("ar-SA")} ر.س</b></div>
-                <button className="gold-btn submit" onClick={() => { setCartOpen(false); setPreset(""); setRequest(true); }}>إتمام الطلب عبر واتساب <MessageCircle /></button>
-              </>
-            )}
-          </div>
-        </div>
+      {request && (
+        <RequestModal
+          preset={preset}
+          initialWorkType={requestWorkType}
+          initialAddon={requestAddon}
+          close={() => setRequest(false)}
+          cartItems={cart}
+          tracks={tracks}
+          clearCart={() => setCart([])}
+        />
       )}
+      <div
+        className={cartOpen ? "drawer-backdrop open" : "drawer-backdrop"}
+        onClick={closeCartDrawer}
+        aria-hidden={!cartOpen}
+      />
+      <aside
+        className={cartOpen ? "cart-drawer open" : "cart-drawer"}
+        aria-label="سلة الطلبات"
+        aria-hidden={!cartOpen}
+      >
+        <div className="drawer-head">
+          <h2>سلة طلباتك</h2>
+          <button className="icon-btn" onClick={closeCartDrawer} aria-label="إغلاق السلة">
+            <X size={18} />
+          </button>
+        </div>
+        <p className="drawer-note">
+          أضيفي الزفات التي ترغبين بها، ثم أرسلي طلبك عبر واتساب لتأكيد التفاصيل والتسليم.
+        </p>
+        <div className="drawer-body">
+          {cartTracks.length === 0 ? (
+            <p className="intro">السلة فارغة حاليًا. أضيفوا الأعمال التي ترغبون بطلبها.</p>
+          ) : (
+            <div className="cart-lines">
+              {cartTracks.map(({ track, quantity }) => {
+                const unitSAR = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
+                return (
+                  <div className="cart-line" key={track.id}>
+                    <div className="cart-line-copy">
+                      <b>{track.title}</b>
+                      <small>{track.category} · {formatMoney(unitSAR, currency)}</small>
+                    </div>
+                    <div className="cart-quantity">
+                      <button onClick={() => changeCartQuantity(track.id, -1)} aria-label="تقليل الكمية"><Minus size={14} /></button>
+                      <b>{quantity}</b>
+                      <button onClick={() => changeCartQuantity(track.id, 1)} aria-label="زيادة الكمية"><Plus size={14} /></button>
+                    </div>
+                    <strong>{formatMoney(unitSAR * quantity, currency)}</strong>
+                    <button
+                      className="cart-remove"
+                      onClick={() => setCart((current) => current.filter((item) => item.trackId !== track.id))}
+                      aria-label="حذف من السلة"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        {cartTracks.length > 0 && (
+          <div className="drawer-footer">
+            <div className="cart-total">
+              <span>الإجمالي</span>
+              <b>{formatMoney(cartTotal, currency)}</b>
+            </div>
+            {currency !== "SAR" && (
+              <small>الإجمالي المعتمد بالريال السعودي: {cartTotal.toLocaleString("ar-SA")} ر.س</small>
+            )}
+            <button
+              className="gold-btn submit"
+              onClick={() => {
+                setCartOpen(false);
+                setPreset("");
+                setRequest(true);
+              }}
+            >
+              متابعة الطلب عبر واتساب <MessageCircle size={16} />
+            </button>
+            <small>يُحفظ الطلب في الاستوديو أولاً ثم يفتح واتساب برسالة جاهزة للمراجعة.</small>
+          </div>
+        )}
+      </aside>
       {toast && (
         <div className="toast">
           <CheckCircle2 size={17} />
@@ -1089,19 +1873,24 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
 }
 function TrackDetailsModal({
   track,
+  currency,
   playing,
   play,
+  addToCart,
   order,
   share,
   close,
 }: {
   track: Track;
+  currency: CurrencyCode;
   playing: boolean;
   play: () => void;
+  addToCart: () => void;
   order: () => void;
   share: () => void;
   close: () => void;
 }) {
+  const detailCover = track.coverImageUrl || getFallbackTrackCover(track, 0);
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal track-details-modal">
@@ -1111,6 +1900,11 @@ function TrackDetailsModal({
         <div className="eyebrow">
           <i /> تفاصيل العمل
         </div>
+        <img
+          src={detailCover}
+          alt={track.title}
+          style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, marginTop: 10 }}
+        />
         <h2>{track.title}</h2>
         <p className="detail-artist">{track.artist}</p>
         <div className="detail-meta">
@@ -1120,7 +1914,7 @@ function TrackDetailsModal({
           <span>{track.plays} تشغيل</span>
         </div>
         <p className="intro">{track.description}</p>
-        <TrackPrice track={track} />
+        <TrackPrice track={track} currency={currency} />
         <div className="detail-versions">
           {track.versions.map((version) => (
             <span key={version}>{VL[version]}</span>
@@ -1131,11 +1925,21 @@ function TrackDetailsModal({
             {playing ? <Pause size={15} /> : <Play size={15} />}
             {playing ? "إيقاف المعاينة" : "استمع إلى المعاينة"}
           </button>
-          <button className="listen" onClick={share}>
-            <Share2 size={14} /> مشاركة
+          <button
+            className="gold-btn"
+            onClick={() => {
+              addToCart();
+              close();
+            }}
+            disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}
+          >
+            <ShoppingCart size={15} /> أضف للسلة
           </button>
           <button className="listen" onClick={order}>
             <MessageCircle size={14} /> اطلبها باسمك
+          </button>
+          <button className="listen" onClick={share}>
+            <Share2 size={14} /> مشاركة
           </button>
           {track.youtubeUrl && (
             <a className="listen" href={track.youtubeUrl} target="_blank" rel="noopener noreferrer">
@@ -1154,21 +1958,39 @@ function TrackDetailsModal({
     </div>
   );
 }
-function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }: { close: () => void; preset: string; cartItems?: CartLine[]; tracks?: Track[]; clearCart?: () => void }) {
+function RequestModal({
+  close,
+  preset,
+  initialWorkType = "زفة",
+  initialAddon,
+  cartItems = [],
+  tracks = [],
+  clearCart,
+}: {
+  close: () => void;
+  preset: string;
+  initialWorkType?: WorkTypeOption;
+  initialAddon?: string | undefined;
+  cartItems?: CartLine[];
+  tracks?: Track[];
+  clearCart?: () => void;
+}) {
   const saveOrder = useServerFn(submitOrder);
   const [name, setName] = useState(""),
     [brideName, setBrideName] = useState(""),
     [groomName, setGroomName] = useState(""),
     [country, setCountry] = useState(""),
     [executionMode, setExecutionMode] = useState<"تنفيذ حسب الطلب" | "جاهز مع تخصيص" | "استشارة قبل التنفيذ">("تنفيذ حسب الطلب"),
-    [type, setType] = useState<"زفة" | "زفة كورال" | "زفة موسيقية" | "زفة بدون موسيقى" | "معزوفة ناي وعود" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة">("زفة"),
+    [type, setType] = useState<WorkTypeOption>(initialWorkType),
     [occasion, setOccasion] = useState(""),
     [date, setDate] = useState(""),
     [details, setDetails] = useState(preset ? "مرجع: " + preset : ""),
     [phone, setPhone] = useState(""),
     [website, setWebsite] = useState(""),
     [ver, setVer] = useState(VL["daf"] ?? "إيقاع ودف"),
-    [adds, setAdds] = useState<string[]>([]);
+    [adds, setAdds] = useState<string[]>(initialAddon ? [initialAddon] : []),
+    [showAdvanced, setShowAdvanced] = useState(Boolean(initialAddon));
+  const isRushDelivery = adds.includes("تسليم مستعجل VIP");
   const selectedCart = cartItems.map((item) => ({ ...item, track: tracks.find((track) => track.id === item.trackId) })).filter((item): item is CartLine & { track: Track } => !!item.track);
   const selectedTotal = selectedCart.reduce((sum, item) => sum + (getActiveTrackPrice(item.track.priceSAR, item.track.discountPriceSAR) ?? 0) * item.quantity, 0);
   const [saving, setSaving] = useState(false),
@@ -1322,28 +2144,66 @@ function RequestModal({ close, preset, cartItems = [], tracks = [], clearCart }:
               <option>نسختان معاً</option>
             </select>
           </label>
-          <div className="wide adds">
-            {ADDS.map((a) => (
+          <div className="wide">
+            <span style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 7 }}>
+              موعد التسليم المرغوب
+            </span>
+            <div className="delivery-options">
               <button
                 type="button"
-                key={a}
-                className={adds.includes(a) ? "tab active" : "tab"}
+                className={!isRushDelivery ? "delivery-opt-btn active" : "delivery-opt-btn"}
+                onClick={() => setAdds((old) => old.filter((x) => x !== "تسليم مستعجل VIP"))}
+              >
+                تسليم قياسي (خلال 15 يوم)
+              </button>
+              <button
+                type="button"
+                className={isRushDelivery ? "delivery-opt-btn active" : "delivery-opt-btn"}
                 onClick={() =>
-                  setAdds((o) => (o.includes(a) ? o.filter((x) => x !== a) : [...o, a]))
+                  setAdds((old) => (old.includes("تسليم مستعجل VIP") ? old : [...old, "تسليم مستعجل VIP"]))
                 }
               >
-                {a}
+                تسليم مستعجل VIP (خلال 3 أيام)
               </button>
-            ))}
+            </div>
           </div>
-          <label className="wide">
-            التفاصيل
-            <textarea
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="الأسماء، الأسلوب، الإيقاع، وأي تفاصيل تحب إضافتها..."
-            />
-          </label>
+          <button
+            type="button"
+            className="advanced-toggle-btn"
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((v) => !v)}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+              <SlidersHorizontal size={15} /> خيارات متقدمة وإضافات (قصيدة، مونتاج، تفاصيل إضافية)
+            </span>
+            {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+          {showAdvanced && (
+            <>
+              <div className="wide adds">
+                {ADDS.map((a) => (
+                  <button
+                    type="button"
+                    key={a}
+                    className={adds.includes(a) ? "tab active" : "tab"}
+                    onClick={() =>
+                      setAdds((o) => (o.includes(a) ? o.filter((x) => x !== a) : [...o, a]))
+                    }
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+              <label className="wide">
+                التفاصيل
+                <textarea
+                  value={details}
+                  onChange={(e) => setDetails(e.target.value)}
+                  placeholder="الأسماء، الأسلوب، المدة المطلوبة، الإيقاع، وأي تفاصيل تحب إضافتها..."
+                />
+              </label>
+            </>
+          )}
         </div>
         <button
           className="gold-btn submit"

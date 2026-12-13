@@ -17,7 +17,7 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: "https://studio-layl-bqwshlvei-ramzys-projects-90515bbd.vercel.app/logo.webp" },
       { name: "robots", content: "index, follow, max-image-preview:large" },
-      { name: "theme-color", content: "#0b0b0d" },
+      { name: "theme-color", content: "#c5a46d" },
     ],
   }),
   component: Index,
