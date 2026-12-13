@@ -7,7 +7,7 @@ export const Route = createFileRoute("/admin")({
       { title: "لوحة الإدارة | Studio Layl" },
       { name: "description", content: "إدارة مكتبة Studio Layl والطلبات وآراء العملاء." },
       { name: "robots", content: "noindex, nofollow" },
-      { name: "theme-color", content: "#0b0b0d" },
+      { name: "theme-color", content: "#171719" },
     ],
   }),
   component: AdminRoute,

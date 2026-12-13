@@ -547,12 +547,23 @@ function StatCard({
   );
 }
 
+const TRACK_VERSION_OPTIONS = [
+  { id: "full", label: "بموسيقى (كاملة)" },
+  { id: "daf", label: "دفوف فقط" },
+  { id: "fx", label: "بدون موسيقى (مؤثرات)" },
+  { id: "pure", label: "صوت صافي" },
+] as const;
+
+type TrackVersionCode = (typeof TRACK_VERSION_OPTIONS)[number]["id"];
+
 function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]; categories:{id:string;name:string}[]; loading:boolean; readOnly:boolean }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("زفات عرايس");
   const [description, setDescription] = useState("");
-  const [artist, setArtist] = useState("استوديو ليال");
+  const [artist, setArtist] = useState("استوديو ليل الأمسيات");
+  const [duration, setDuration] = useState("03:30");
+  const [versions, setVersions] = useState<TrackVersionCode[]>(["full", "daf", "fx"]);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [featured, setFeatured] = useState(false);
@@ -569,7 +580,9 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setTitle("");
     setCategory(categories[0]?.name ?? "");
     setDescription("");
-    setArtist("استوديو ليال");
+    setArtist("استوديو ليل الأمسيات");
+    setDuration("03:30");
+    setVersions(["full", "daf", "fx"]);
     setAudioFile(null);
     setYt("");
     setLyrics("");
@@ -591,12 +604,25 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setPublicationStatus(track.publicationStatus);
     setDescription(track.description);
     setArtist(track.artist);
+    setDuration(track.duration || "03:30");
+    const validVersions = track.versions.filter((v): v is TrackVersionCode =>
+      TRACK_VERSION_OPTIONS.some((opt) => opt.id === v),
+    );
+    setVersions(validVersions.length ? validVersions : ["full", "daf", "fx"]);
     setYt(track.youtubeUrl ?? "");
     setLyrics(track.lyrics);
     setFeatured(track.featured);
     setSortOrder(track.sortOrder);
     setAudioFile(null);
     setMessage("");
+  };
+  const toggleVersion = (code: TrackVersionCode) => {
+    setVersions((prev) => {
+      if (prev.includes(code)) {
+        return prev.length > 1 ? prev.filter((item) => item !== code) : prev;
+      }
+      return [...prev, code];
+    });
   };
   const save = async () => {
     if (audioFile && audioFile.size > 50 * 1024 * 1024) {
@@ -632,7 +658,22 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         setBusy(false);
         return;
       }
-      const trackData = { title: title.trim(), category, description: description.trim(), artist: artist.trim() || "استوديو ليال", youtubeUrl: yt.trim(), lyrics: lyrics.trim(), featured, sortOrder, priceSAR: parsedPrice, discountPriceSAR: parsedDiscountPrice, coverImageUrl: coverImageUrl.trim(), publicationStatus };
+      const trackData = {
+        title: title.trim(),
+        category,
+        description: description.trim(),
+        artist: artist.trim() || "استوديو ليل الأمسيات",
+        duration: duration.trim() || "03:30",
+        versions,
+        youtubeUrl: yt.trim(),
+        lyrics: lyrics.trim(),
+        featured,
+        sortOrder,
+        priceSAR: parsedPrice,
+        discountPriceSAR: parsedDiscountPrice,
+        coverImageUrl: coverImageUrl.trim(),
+        publicationStatus,
+      };
       if (editingId) {
         await adminUpdateTrack({ data: { ...trackData, id: editingId } });
       } else {
@@ -693,6 +734,36 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             <input value={artist} onChange={(event) => setArtist(event.target.value)} />
           </label>
           <label>
+            المدة التقريبية
+            <input dir="ltr" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="03:30" maxLength={24} />
+          </label>
+          <label>
+            حالة النشر
+            <select value={publicationStatus} onChange={(event) => setPublicationStatus(event.target.value as "draft" | "published" | "archived")}>
+              <option value="published">منشور للعامة</option>
+              <option value="draft">مسودة</option>
+              <option value="archived">مؤرشف</option>
+            </select>
+          </label>
+          <div className="wide admin-versions-block">
+            <span className="admin-image-label">النسخ المتوفرة للعمل</span>
+            <div className="admin-versions-picker">
+              {TRACK_VERSION_OPTIONS.map((opt) => {
+                const active = versions.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={active ? "admin-version-chip active" : "admin-version-chip"}
+                    onClick={() => toggleVersion(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <label>
             السعر الأصلي (ريال سعودي)
             <input type="number" min="0" step="0.01" value={priceSAR} onChange={(event) => setPriceSAR(event.target.value)} placeholder="مثلاً 350" />
           </label>
@@ -742,14 +813,6 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             ترتيب الظهور
             <input type="number" min={0} max={9999} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value))} />
           </label>
-          <label>
-            حالة النشر
-            <select value={publicationStatus} onChange={(event) => setPublicationStatus(event.target.value as "draft" | "published" | "archived")}>
-              <option value="published">منشور للعامة</option>
-              <option value="draft">مسودة</option>
-              <option value="archived">مؤرشف</option>
-            </select>
-          </label>
         </div>
         <div className="admin-form-actions">
           <button
@@ -787,13 +850,17 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
           <div className="admin-table">
             {tracks.map((track, index) => (
               <div className="admin-table-row" key={track.id}>
-                <div className="admin-track-index">
-                  <FileAudio size={15} />
-                </div>
+                {track.coverImageUrl ? (
+                  <img className="admin-track-thumb" src={track.coverImageUrl} alt="" />
+                ) : (
+                  <div className="admin-track-index">
+                    <FileAudio size={15} />
+                  </div>
+                )}
                 <div className="admin-table-main">
                   <strong>{track.title}</strong>
                   <span>
-                    {track.artist} · {track.category} · {track.publicationStatus === "published" ? "منشور" : track.publicationStatus === "draft" ? "مسودة" : "مؤرشف"} · {track.priceSAR === null ? "السعر غير محدد" : track.discountPriceSAR !== null ? `${track.discountPriceSAR.toLocaleString("ar-SA")} ر.س بدل ${track.priceSAR.toLocaleString("ar-SA")} ر.س · خصم ${getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR)}%` : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}
+                    {track.artist} · {track.category} · {track.duration} · {track.publicationStatus === "published" ? "منشور" : track.publicationStatus === "draft" ? "مسودة" : "مؤرشف"} · {track.priceSAR === null ? "السعر غير محدد" : track.discountPriceSAR !== null ? `${track.discountPriceSAR.toLocaleString("ar-SA")} ر.س بدل ${track.priceSAR.toLocaleString("ar-SA")} ر.س · خصم ${getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR)}%` : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}
                   </span>
                 </div>
                 <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
@@ -968,7 +1035,7 @@ function HeroSlidesAdmin({
             </div>
             <PanelsTopLeft size={20} />
           </div>
-          <p className="admin-hero-help">تحكم في العنوان والصورة والزر والمقطع الصوتي الذي يظهر للزوار. استخدم رابط صورة مباشرًا بصيغة HTTPS.</p>
+          <p className="admin-hero-help">تحكم في شرائح البنرات الرئيسية وصورها (تُحوّل تلقائياً إلى WebP) والتصنيف أو الطلب المرتبط بها.</p>
           <div className="admin-form-grid">
             <label>العبارة الصغيرة<input value={form.kicker} maxLength={80} onChange={(e) => setForm((v) => ({ ...v, kicker: e.target.value }))} placeholder="زفات الزواج" /></label>
             <label>عنوان الزر<input value={form.ctaLabel} maxLength={80} onChange={(e) => setForm((v) => ({ ...v, ctaLabel: e.target.value }))} placeholder="اكتشف الأعمال" /></label>
@@ -1222,7 +1289,7 @@ function ReviewsAdmin({reviews:initialReviews,readOnly}:{reviews:{id:string;name
 function ReviewAdminRow({review,readOnly,onChange}:{review:{id:string;name:string;body:string;city:string|null;status:string};readOnly:boolean;onChange:()=>void}) {
  const update=async(status:"approved"|"rejected")=>{await adminUpdateReviewStatus({data:{id:review.id,status}});onChange();};
  const remove=async()=>{if(!window.confirm("حذف هذا الرأي؟"))return;await adminDeleteReview({data:{id:review.id}});onChange();};
- return <div className="admin-review-row"><div className="admin-review-mark">“</div><div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city||"عميل استوديو ليال"} · {review.status==="approved"?"منشور":review.status==="rejected"?"مرفوض":"بانتظار الموافقة"}</span></div>
+ return <div className="admin-review-row"><div className="admin-review-mark">“</div><div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city||"عميل استوديو ليل الأمسيات"} · {review.status==="approved"?"منشور":review.status==="rejected"?"مرفوض":"بانتظار الموافقة"}</span></div>
   <div className="admin-review-actions"><button className="admin-secondary" disabled={readOnly||review.status==="rejected"} onClick={()=>void update("rejected")}>رفض النشر</button><button className="admin-primary" disabled={readOnly||review.status==="approved"} onClick={()=>void update("approved")}><CheckCircle2 size={15}/> موافقة</button><button className="admin-icon-danger" disabled={readOnly} onClick={()=>void remove()} aria-label="حذف الرأي"><Trash2 size={16}/></button></div>
  </div>;
 }

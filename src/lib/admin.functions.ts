@@ -81,6 +81,8 @@ const trackInput = z.object({
   discountPriceSAR: z.number().min(0).max(1000000).nullable().default(null),
   coverImageUrl: z.string().trim().max(1000).default(""),
   publicationStatus: z.enum(["draft", "published", "archived"]).default("published"),
+  duration: z.string().trim().max(24).default("03:30"),
+  versions: z.array(z.enum(["full", "daf", "fx", "pure"])).min(1).default(["full", "daf", "fx"]),
 });
 const validateTrackPricing = (
   data: { priceSAR: number | null; discountPriceSAR: number | null },
@@ -108,7 +110,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         category_id: categoryRow?.id ?? null,
         publication_status: data.publicationStatus,
         description: data.description,
-        artist: data.artist || "استوديو ليال",
+        artist: data.artist || "استوديو ليل الأمسيات",
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
         featured: data.featured,
@@ -116,6 +118,8 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         price_sar: data.priceSAR,
         discount_price_sar: data.discountPriceSAR,
         cover_image_url: data.coverImageUrl || null,
+        duration: data.duration || "03:30",
+        versions: data.versions,
       })
       .select("id")
       .single();
@@ -138,7 +142,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         category_id: categoryRow?.id ?? null,
         publication_status: data.publicationStatus,
         description: data.description,
-        artist: data.artist || "استوديو ليال",
+        artist: data.artist || "استوديو ليل الأمسيات",
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
         featured: data.featured,
@@ -146,6 +150,8 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         price_sar: data.priceSAR,
         discount_price_sar: data.discountPriceSAR,
         cover_image_url: data.coverImageUrl || null,
+        duration: data.duration || "03:30",
+        versions: data.versions,
       })
       .eq("id", data.id)
       .select("id")
