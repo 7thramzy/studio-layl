@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listTracks, listTestimonials, listHeroSlides, recommendTracks, submitOrder, incrementTrackPlay, refreshTrackAudio } from "@/lib/studio.functions";
+import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio } from "@/lib/studio.functions";
 import type { PublicTrack, PublicCategory, PublicHeroSlide } from "@/lib/studio.server";
 import { getActiveTrackPrice, getTrackDiscountPercent } from "@/lib/pricing";
 import { listCategories } from "@/lib/studio.functions";
@@ -21,7 +21,6 @@ import {
   MessageCircle,
   Clock3,
   CheckCircle2,
-  Wand2,
   SkipBack,
   SkipForward,
   Share2,
@@ -141,15 +140,195 @@ const FEATURED_ARTISTS: { name: string; image?: string }[] = [
   { name: "غناء المجموعة", image: "/covers/mzoon-alteeb.webp" },
 ];
 
-const SUB_OCCASIONS: { title: string; subtitle: string; searchTerm: string }[] = [
-  { title: "زفات طلة", subtitle: "دخلة العروس الهادئة", searchTerm: "طلة" },
-  { title: "زفات مسار", subtitle: "ممشى القاعة والكوشة", searchTerm: "مسار" },
-  { title: "زفات كوشة", subtitle: "لحظة الوصول والوقفة", searchTerm: "كوشة" },
-  { title: "زفات ملكة", subtitle: "فخامة ليلة الملكة", searchTerm: "ملكة" },
-  { title: "شيلات زواج", subtitle: "حماس وفرح الأهل", searchTerm: "شيلة" },
-  { title: "شيلات تخرج", subtitle: "إنجاز وفخر التخرج", searchTerm: "تخرج" },
-  { title: "شيلات مواليد", subtitle: "استقبال المولود الجديد", searchTerm: "مواليد" },
-  { title: "معزوفات ناي وعود", subtitle: "ألحان موسيقية راقية", searchTerm: "معزوف" },
+const SUB_OCCASIONS: { title: string; searchTerm: string; image: string }[] = [
+  { title: "زفات طلة", searchTerm: "طلة", image: "/covers/aqbalat-bilhoun.webp" },
+  { title: "زفات مسار", searchTerm: "مسار", image: "/covers/khadhak-ya-hath-qalbah.webp" },
+  { title: "زفات كوشة", searchTerm: "كوشة", image: "/covers/ya-hathi-maak.webp" },
+  { title: "زفات عريس", searchTerm: "عريس", image: "/covers/aldar-althameen.webp" },
+  { title: "زفات وداعية", searchTerm: "وداع", image: "/covers/badr-altamam.webp" },
+  { title: "زفات ملكة", searchTerm: "ملكة", image: "/covers/mzoon-alteeb.webp" },
+  { title: "زفات بدون موسيقى", searchTerm: "بدون موسيقى", image: "/covers/mahrouz-bilrahman.webp" },
+  { title: "شيلات أفراح", searchTerm: "شيلة", image: "/banners/hero-sheilat-gold.webp" },
+  { title: "معزوفات خاصة", searchTerm: "معزوف", image: "/banners/hero-poetry-quill.webp" },
+];
+
+const DEMO_CATEGORIES: PublicCategory[] = [
+  { id: "demo-cat-1", name: "زفات عرايس", slug: "bridal-zaffat", subtitle: "طلة • مسار • كوشة", coverImageUrl: "/covers/aqbalat-bilhoun.webp", sortOrder: 10 },
+  { id: "demo-cat-2", name: "زفات ملكة", slug: "engagement-zaffat", subtitle: "إطلالات ملكية فاخرة", coverImageUrl: "/covers/mzoon-alteeb.webp", sortOrder: 20 },
+  { id: "demo-cat-3", name: "شيلات", slug: "sheilat", subtitle: "زواج • تخرج • مناسبات", coverImageUrl: "/banners/hero-sheilat-gold.webp", sortOrder: 30 },
+  { id: "demo-cat-4", name: "زفات تخرج", slug: "graduation", subtitle: "أفراح التخرج والإنجاز", coverImageUrl: "/covers/aldar-althameen.webp", sortOrder: 40 },
+  { id: "demo-cat-5", name: "معزوفات", slug: "instrumentals", subtitle: "ناي • عود • موسيقى", coverImageUrl: "/banners/hero-poetry-quill.webp", sortOrder: 50 },
+];
+
+const DEMO_TRACKS: Track[] = [
+  {
+    id: "demo-track-1",
+    title: "زفة خذاك يا حظ قلبه",
+    category: "زفات عرايس",
+    categoryId: "demo-cat-1",
+    publicationStatus: "published",
+    duration: "04:15",
+    description: "أداء: عبدالمجيد عبدالله · طلة - مسار",
+    featured: true,
+    sortOrder: 10,
+    audioUrl: null,
+    hasAudioPreview: false,
+    artist: "عبدالمجيد عبدالله",
+    versions: ["full", "daf", "fx"],
+    youtubeUrl: "https://www.youtube.com/@studio-layl",
+    lyrics: "",
+    plays: 1420,
+    priceSAR: 1490,
+    discountPriceSAR: 990,
+    coverImageUrl: "/covers/khadhak-ya-hath-qalbah.webp",
+  },
+  {
+    id: "demo-track-2",
+    title: "زفة الدر الثمين",
+    category: "زفات عرايس",
+    categoryId: "demo-cat-1",
+    publicationStatus: "published",
+    duration: "03:50",
+    description: "أداء: حسين الجسمي · فخامة ملكية",
+    featured: true,
+    sortOrder: 20,
+    audioUrl: null,
+    hasAudioPreview: false,
+    artist: "حسين الجسمي",
+    versions: ["full", "daf", "pure"],
+    youtubeUrl: "https://www.youtube.com/@studio-layl",
+    lyrics: "",
+    plays: 980,
+    priceSAR: 1650,
+    discountPriceSAR: 1150,
+    coverImageUrl: "/covers/aldar-althameen.webp",
+  },
+  {
+    id: "demo-track-3",
+    title: "زفة بدر التمام",
+    category: "زفات ملكة",
+    categoryId: "demo-cat-2",
+    publicationStatus: "published",
+    duration: "04:05",
+    description: "أداء: ديانا كرزون · دخلة هادئة",
+    featured: true,
+    sortOrder: 30,
+    audioUrl: null,
+    hasAudioPreview: false,
+    artist: "ديانا كرزون",
+    versions: ["full", "fx"],
+    youtubeUrl: "https://www.youtube.com/@studio-layl",
+    lyrics: "",
+    plays: 860,
+    priceSAR: 1290,
+    discountPriceSAR: null,
+    coverImageUrl: "/covers/badr-altamam.webp",
+  },
+  {
+    id: "demo-track-4",
+    title: "زفة أقبلت بالهون تمشي",
+    category: "زفات عرايس",
+    categoryId: "demo-cat-1",
+    publicationStatus: "published",
+    duration: "04:30",
+    description: "أداء: عبدالمجيد عبدالله · مسار وكوشة",
+    featured: true,
+    sortOrder: 40,
+    audioUrl: null,
+    hasAudioPreview: false,
+    artist: "عبدالمجيد عبدالله",
+    versions: ["full", "daf", "fx"],
+    youtubeUrl: "https://www.youtube.com/@studio-layl",
+    lyrics: "",
+    plays: 1120,
+    priceSAR: 1550,
+    discountPriceSAR: 1090,
+    coverImageUrl: "/covers/aqbalat-bilhoun.webp",
+  },
+  {
+    id: "demo-track-5",
+    title: "زفة يا حظي معاك",
+    category: "زفات ملكة",
+    categoryId: "demo-cat-2",
+    publicationStatus: "published",
+    duration: "03:45",
+    description: "أداء: عبدالمجيد عبدالله · كوشة",
+    featured: false,
+    sortOrder: 50,
+    audioUrl: null,
+    hasAudioPreview: false,
+    artist: "عبدالمجيد عبدالله",
+    versions: ["full", "daf"],
+    youtubeUrl: null,
+    lyrics: "",
+    plays: 640,
+    priceSAR: 1190,
+    discountPriceSAR: 890,
+    coverImageUrl: "/covers/ya-hathi-maak.webp",
+  },
+  {
+    id: "demo-track-6",
+    title: "زفة مزون الطيب (بدون موسيقى)",
+    category: "زفات عرايس",
+    categoryId: "demo-cat-1",
+    publicationStatus: "published",
+    duration: "04:10",
+    description: "أداء: غناء المجموعة · دف ومؤثرات",
+    featured: true,
+    sortOrder: 60,
+    audioUrl: null,
+    hasAudioPreview: false,
+    artist: "غناء المجموعة",
+    versions: ["daf", "fx", "pure"],
+    youtubeUrl: null,
+    lyrics: "",
+    plays: 910,
+    priceSAR: 1350,
+    discountPriceSAR: 950,
+    coverImageUrl: "/covers/mzoon-alteeb.webp",
+  },
+  {
+    id: "demo-track-7",
+    title: "زفة محروز بالرحمن (بدون موسيقى)",
+    category: "زفات عرايس",
+    categoryId: "demo-cat-1",
+    publicationStatus: "published",
+    duration: "03:55",
+    description: "أداء: غناء المجموعة · صافي بدون موسيقى",
+    featured: false,
+    sortOrder: 70,
+    audioUrl: null,
+    hasAudioPreview: false,
+    artist: "غناء المجموعة",
+    versions: ["fx", "pure"],
+    youtubeUrl: null,
+    lyrics: "",
+    plays: 730,
+    priceSAR: 1100,
+    discountPriceSAR: null,
+    coverImageUrl: "/covers/mahrouz-bilrahman.webp",
+  },
+  {
+    id: "demo-track-8",
+    title: "شيلة فخر الأمسيات (تنفيذ بالأسماء)",
+    category: "شيلات",
+    categoryId: "demo-cat-3",
+    publicationStatus: "published",
+    duration: "03:35",
+    description: "شيلة حماسية للزواج والتخرج",
+    featured: true,
+    sortOrder: 80,
+    audioUrl: null,
+    hasAudioPreview: false,
+    artist: "إسماعيل مبارك",
+    versions: ["full", "daf", "fx"],
+    youtubeUrl: null,
+    lyrics: "",
+    plays: 540,
+    priceSAR: 950,
+    discountPriceSAR: 690,
+    coverImageUrl: "/banners/hero-sheilat-gold.webp",
+  },
 ];
 
 const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: string }[] = [
@@ -214,7 +393,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
     kicker: "زفات ليل الأمسيات",
     title: "متجرك الأول للزفات الخاصة.",
     body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
-    ctaLabel: "اكتشفي الزفات",
+    ctaLabel: "اكتشف الزفات",
     ctaAction: "category",
     targetCategoryId: null,
     targetCategoryName: "زفات عرايس",
@@ -239,7 +418,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
     kicker: "زفاتكم بدون توتر",
     title: "حنا ننفذ زفتك بكل التفاصيل.",
     body: "دخلة العروس والكوشة والمسار بتنسيق صوتي متقن يليق بأجمل لحظاتكم.",
-    ctaLabel: "اطلبي زفّتك الخاصة",
+    ctaLabel: "اطلب زفّتك الخاصة",
     ctaAction: "request",
     targetCategoryId: null,
     imageUrl: HERO_BANNERS[2]!,
@@ -295,11 +474,20 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const recordTrackPlay = useServerFn(incrementTrackPlay);
   const refreshAudio = useServerFn(refreshTrackAudio);
   const queryClient = useQueryClient();
-  const { data: tracks = [], isLoading: loadingTracks } = useQuery({
+  const { data: fetchedTracks = [], isLoading: loadingTracks } = useQuery({
     queryKey: ["tracks"],
     queryFn: () => fetchTracks(),
   });
-  const { data: categories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
+  const { data: fetchedCategories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
+  const isDemoCatalog = !loadingTracks && fetchedTracks.length === 0;
+  const tracks = useMemo(
+    () => (fetchedTracks.length ? fetchedTracks : loadingTracks ? [] : DEMO_TRACKS),
+    [fetchedTracks, loadingTracks],
+  );
+  const categories = useMemo(
+    () => (fetchedCategories.length ? fetchedCategories : isDemoCatalog ? DEMO_CATEGORIES : []),
+    [fetchedCategories, isDemoCatalog],
+  );
   const { data: fetchedHeroSlides = [] } = useQuery<PublicHeroSlide[]>({
     queryKey: ["hero-slides"],
     queryFn: () => listHeroSlides(),
@@ -670,12 +858,20 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         }}
       />
       <div className="newdesign-announcement">
-        <span>زفات خاصة لكل عرايس الخليج • الطلب عبر الموقع أو</span>
+        <span>زفات وشيلات خاصة لأرقى مناسبات الخليج • الطلب عبر الموقع أو</span>
         <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer" dir="ltr">
           +966505174857 <MessageCircle size={13} />
         </a>
       </div>
       <header className="top">
+        <button
+          type="button"
+          className="icon-btn mobile-menu-start"
+          onClick={() => setMenu(!menu)}
+          aria-label="القائمة"
+        >
+          {menu ? <X size={18} /> : <Menu size={18} />}
+        </button>
         <a className="brand" href={initialCategory ? "/" : "#home"}>
           <img
             className="brand-logo"
@@ -690,6 +886,31 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </span>
         </a>
         <nav className={menu ? "nav open" : "nav"}>
+          <div className="mobile-nav-settings">
+            <label className="currency-wrap" htmlFor="mobile-currency-select" aria-label="اختيار العملة">
+              <select
+                id="mobile-currency-select"
+                name="mobileCurrency"
+                className="currency-select"
+                value={currency}
+                onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
+              >
+                {(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => (
+                  <option key={code} value={code}>
+                    {CURRENCIES[code].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              aria-label="تبديل المظهر"
+            >
+              {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
+          </div>
           <a href={initialCategory ? "/" : "#home"} onClick={() => setMenu(false)}>
             الرئيسية
           </a>
@@ -823,14 +1044,11 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
           </button>
           <button
-            className="icon-btn"
+            className="icon-btn theme-toggle-btn"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             aria-label="تبديل المظهر"
           >
             {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
-          <button className="icon-btn mobile" onClick={() => setMenu(!menu)} aria-label="القائمة">
-            {menu ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </header>
@@ -998,13 +1216,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <h1>ليلتك تستحق زفّة استثنائية</h1>
           <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
           <div className="newdesign-intro-actions">
-            <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشفي الزفات</button>
-            <button type="button" className="secondary" onClick={() => order()}>اطلبي زفّتك الخاصة</button>
+            <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشف الزفات</button>
+            <button type="button" className="secondary" onClick={() => order()}>اطلب زفّتك الخاصة</button>
           </div>
         </section>
         <section className="section category-showcase motion-reveal" aria-label="المناسبات الرئيسية" data-reveal>
           <div className="section-head">
-            <div><div className="eyebrow"><i /> تصفّحي حسب القسم</div><h2>اختاري <em>مناسبتك</em></h2></div>
+            <div><div className="eyebrow"><i /> تصفّح حسب القسم</div><h2>اختر <em>مناسبتك</em></h2></div>
             <div className="section-head-actions">
               <button
                 type="button"
@@ -1026,12 +1244,15 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   type="button"
                   className="occasion-tile"
                   key={item.id}
-                  onClick={() => window.location.assign(`/category/${encodeURIComponent(item.slug)}`)}
+                  onClick={() => {
+                    if (isDemoCatalog) scrollToLibraryWithFilter({ cat: item.name, artist: "الكل", version: "all", query: "" });
+                    else window.location.assign(`/category/${encodeURIComponent(item.slug)}`);
+                  }}
                 >
                   {cover && <img src={cover} alt="" loading="lazy" />}
                   <span className="occasion-tile-label">
                     <b>{item.name}</b>
-                    <small>{item.subtitle || "استكشفي الأعمال المتاحة في هذا القسم"}</small>
+                    <small>{item.subtitle || "استكشف الأعمال المتاحة في هذا القسم"}</small>
                   </span>
                 </button>
               );
@@ -1043,7 +1264,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             >
               <img src="/banners/hero-luxury-studio.webp" alt="" loading="lazy" />
               <span className="occasion-tile-label">
-                <b>أنشئي طلبك الخاص</b>
+                <b>أنشئ طلبك الخاص</b>
                 <small>زفة أو شيلة تُنفّذ بالأسماء حسب ذوقك</small>
               </span>
             </button>
@@ -1154,41 +1375,36 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </section>
         )}
 
-        <section className="promo-banner-wrap motion-reveal" aria-label="كتابة الأشعار والقصائد الخاصة" data-reveal>
+        <section className="promo-banner-wrap motion-reveal" aria-label="زفاتكم بدون توتر" data-reveal>
           <button
             type="button"
             className="promo-banner-btn"
-            onClick={() => order(undefined, "زفة", "كتابة قصيدة خاصة")}
-            aria-label="مين ما يحب القصيد — اطلب قصيدة خاصة"
+            onClick={() => order(undefined, "زفة")}
+            aria-label="زفاتكم بدون توتر — احجز زفتك الآن"
           >
-            <img src="/banners/hero-poetry-quill.webp" alt="سحر القصيد — نكتب لك أجمل الأشعار" loading="lazy" />
+            <img src="/banners/hero-floral-aisle.webp" alt="زفاتكم بدون توتر — حنا ننفذ زفتك بكل التفاصيل" loading="lazy" />
           </button>
         </section>
 
         <section className="section motion-reveal" aria-label="تصفح المناسبات الفرعية" data-reveal>
           <div className="section-head">
             <div><div className="eyebrow"><i /> تصنيفات دقيقة</div><h2>زفات ومناسبات <em>متخصصة</em></h2></div>
-            <p>اختاري الطابع المناسب لدخلة العروس أو التخرج أو الشيلات.</p>
+            <p>اختر الطابع المناسب لدخول العروس أو العريس أو التخرج أو الشيلات.</p>
           </div>
           <div className="sub-occasions-grid">
             {SUB_OCCASIONS.map((sub) => (
               <button
                 type="button"
-                className="sub-occasion-chip"
+                className="sub-occasion-tile"
                 key={sub.title}
                 onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
               >
-                <span>
-                  <b>{sub.title}</b>
-                  <small>{sub.subtitle}</small>
-                </span>
-                <ArrowUpLeft size={16} />
+                <img src={sub.image} alt="" loading="lazy" />
+                <span>{sub.title}</span>
               </button>
             ))}
           </div>
         </section>
-
-        <Recommender tracks={tracks} play={play} playing={playing} />
         </>}
         <section className="section motion-reveal" id="library" data-reveal>
           <div className="section-head parallax-target" data-parallax="0.035">
@@ -1308,6 +1524,11 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               </select>
             </label>
           </div>
+          {isDemoCatalog && (
+            <div className="demo-catalog-notice">
+              <span><b>معاينة كتالوج تجريبية:</b> هذه الأعمال معروضة بأسعار وبيانات تجريبية لاستعراض شكل البطاقات والبحث والسلة؛ تظهر أعمالكم الحقيقية تلقائياً عند الربط بقاعدة البيانات.</span>
+            </div>
+          )}
           <div className="cards motion-stagger">
             {visible.map((t, i) => {
               const coverSrc = t.coverImageUrl || getFallbackTrackCover(t, i);
@@ -1328,7 +1549,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   >
                     <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
                   </button>
-                  {t.featured && <span className="featured">جديد ومميز</span>}
+                  {t.featured && <span className="featured">جديد</span>}
                   {primaryVersion && <span className="track-version-pill">نسخة {primaryVersion}</span>}
                 </div>
                 <div className="track-info">
@@ -1343,33 +1564,36 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                       <Star size={12} fill="currentColor" /> <span>5</span>
                     </div>
                   )}
-                  <div className="vtags">
-                    {t.versions.map((v) => <span key={v}>{VL[v]}</span>)}
-                  </div>
-                  <div className="track-card-footer">
-                    <TrackPrice track={t} currency={currency} />
-                    <div className="track-actions">
-                      <button type="button" className="details-pill" onClick={() => setDetailsFor(t)}>
-                        عرض التفاصيل
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-square-btn cart-add"
-                        onClick={() => addToCart(t)}
-                        disabled={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null}
-                        aria-label="إضافة إلى السلة"
-                        title={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null ? "متاحة للاستفسار" : "إضافة إلى السلة"}
-                      >
-                        <ShoppingCart size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        className={isLiked ? "icon-square-btn liked" : "icon-square-btn"}
-                        onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
-                        aria-label={isLiked ? "إزالة من المفضلة" : "إضافة للمفضلة"}
-                      >
-                        <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
-                      </button>
+                  <div className="track-chord-bottom">
+                    <div className="track-chord-actions">
+                      <div className="track-actions">
+                        <button type="button" className="details-pill" onClick={() => setDetailsFor(t)}>
+                          عرض التفاصيل
+                        </button>
+                      </div>
+                      <div className="track-chord-icon-row">
+                        <button
+                          type="button"
+                          className="icon-square-btn cart-add"
+                          onClick={() => addToCart(t)}
+                          disabled={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null}
+                          aria-label="إضافة إلى السلة"
+                          title={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null ? "متاحة للاستفسار" : "إضافة إلى السلة"}
+                        >
+                          <ShoppingCart size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className={isLiked ? "icon-square-btn liked" : "icon-square-btn"}
+                          onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
+                          aria-label={isLiked ? "إزالة من المفضلة" : "إضافة للمفضلة"}
+                        >
+                          <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="track-chord-price">
+                      <TrackPrice track={t} currency={currency} compact />
                     </div>
                   </div>
                 </div>
@@ -1396,21 +1620,21 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
         {!initialCategory && <>
-        <section className="promo-banner-wrap motion-reveal" aria-label="شيلات ليل الأمسيات الذهبية" data-reveal>
+        <section className="promo-banner-wrap motion-reveal" aria-label="كتابة الأشعار والقصائد الخاصة" data-reveal>
           <button
             type="button"
             className="promo-banner-btn"
-            onClick={() => order(undefined, "شيلة")}
-            aria-label="صمّم شيلتك الآن من استوديو ليل الأمسيات"
+            onClick={() => order(undefined, "زفة", "كتابة قصيدة خاصة")}
+            aria-label="مين ما يحب القصيد — اطلب قصيدة خاصة"
           >
-            <img src="/banners/hero-sheilat-gold.webp" alt="شيلات ليل الأمسيات — صمم شيلتك" loading="lazy" />
+            <img src="/banners/hero-poetry-quill.webp" alt="سحر القصيد — نكتب لك أجمل الأشعار" loading="lazy" />
           </button>
         </section>
         <section className="section motion-reveal" id="browse-versions" data-reveal>
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> تصفّح حسب النسخة</div>
-              <h2>اختاري النسخة <em>المناسبة لليلتك</em></h2>
+              <h2>اختر النسخة <em>المناسبة لليلتك</em></h2>
             </div>
             <p>موسيقى كاملة، إيقاع ودف، مؤثرات بدون موسيقى، أو صوت صافي.</p>
           </div>
@@ -1468,16 +1692,16 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> المعاينات الموسيقية</div>
-              <h2>استمعي لأجواء <em>ليل الأمسيات</em></h2>
+              <h2>استمع لأجواء <em>ليل الأمسيات</em></h2>
             </div>
             <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
           </div>
           <div className="music-spotlight">
             <div className="music-spotlight-copy">
-              <h3>{spotlightTrack ? `معاينة: ${spotlightTrack.title}` : "استمعي لأجواء ليل الأمسيات"}</h3>
+              <h3>{spotlightTrack ? `معاينة: ${spotlightTrack.title}` : "استمع لأجواء ليل الأمسيات"}</h3>
               <p>
                 {spotlightTrack
-                  ? `${spotlightTrack.artist} · ${spotlightTrack.category} — اضغطي للتشغيل الفوري عبر مشغل الاستوديو.`
+                  ? `${spotlightTrack.artist} · ${spotlightTrack.category} — اضغط للتشغيل الفوري عبر مشغل الاستوديو.`
                   : "تُربط المعاينات الصوتية بالأعمال فور رفعها من لوحة الإدارة."}
               </p>
             </div>
@@ -1508,10 +1732,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <i /> زفّتك الخاصة
               </div>
               <h2>زفّتك الخاصة تبدأ من هنا</h2>
-              <p>اختاري الزفة، أضيفي اسم العروس واسم المعرس، واتركي لنا تفاصيل التنفيذ والتجهيز.</p>
+              <p>اختر الزفة، أضف اسم العروس واسم المعرس، واترك لنا تفاصيل التنفيذ والتجهيز.</p>
             </div>
             <button className="gold-btn" onClick={() => order()}>
-              اطلبي زفّتك الخاصة <ArrowUpLeft />
+              اطلب زفّتك الخاصة <ArrowUpLeft />
             </button>
           </div>
         </section>
@@ -1519,25 +1743,25 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> خطوات واضحة</div>
-              <h2>كيف تطلبين <em>زفّتك؟</em></h2>
+              <h2>كيف تطلب <em>زفّتك؟</em></h2>
             </div>
             <p>رحلة سلسة من اختيار العمل حتى استلام النسخة النهائية.</p>
           </div>
           <div className="steps-grid">
             <div className="step-card">
-              <strong>01 — اختاري الزفة</strong>
-              <span>تصفحي التصنيفات واستمعي إلى المعاينة الصوتية المناسبة لذوقك.</span>
+              <strong>01 — اختر الزفة</strong>
+              <span>تصفح التصنيفات واستمع إلى المعاينة الصوتية المناسبة لذوقك.</span>
             </div>
             <div className="step-card">
-              <strong>02 — أضيفي الأسماء</strong>
-              <span>اكتبي اسم العروس واسم المعرس بدقة واختاري النسخة الصوتية.</span>
+              <strong>02 — أضف الأسماء</strong>
+              <span>اكتب اسم العروس واسم المعرس بدقة واختر النسخة الصوتية.</span>
             </div>
             <div className="step-card">
-              <strong>03 — أرسلي الطلب</strong>
-              <span>أضيفي اختياراتك إلى السلة أو قدّمي طلباً مخصصاً في ثوانٍ.</span>
+              <strong>03 — أرسل الطلب</strong>
+              <span>أضف اختياراتك إلى السلة أو قدّم طلباً مخصصاً في ثوانٍ.</span>
             </div>
             <div className="step-card">
-              <strong>04 — استلمي عبر واتساب</strong>
+              <strong>04 — استلم عبر واتساب</strong>
               <span>نؤكد معك التفاصيل ونجهز الملف النهائي بأعلى جودة.</span>
             </div>
           </div>
@@ -1707,7 +1931,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               <X size={18} />
             </button>
             <div className="eyebrow"><i /> البحث السريع</div>
-            <h2>ابحثي عن زفّتك أو فنانك</h2>
+            <h2>ابحث عن زفّتك أو فنانك</h2>
             <div className="quick-search-input-row">
               <Search size={17} />
               <input
@@ -1716,7 +1940,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 name="quickSearch"
                 value={quickQuery}
                 onChange={(e) => setQuickQuery(e.target.value)}
-                placeholder="اكتبي اسم الزفة، الفنان، أو المناسبة..."
+                placeholder="اكتب اسم الزفة، الفنان، أو المناسبة..."
               />
             </div>
             <div className="quick-search-group">
@@ -1805,11 +2029,11 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </button>
         </div>
         <p className="drawer-note">
-          أضيفي الزفات التي ترغبين بها، ثم أرسلي طلبك عبر واتساب لتأكيد التفاصيل والتسليم.
+          أضف الزفات والأعمال التي ترغب بها، ثم أرسل طلبك عبر واتساب لتأكيد التفاصيل والتسليم.
         </p>
         <div className="drawer-body">
           {cartTracks.length === 0 ? (
-            <p className="intro">السلة فارغة حاليًا. أضيفوا الأعمال التي ترغبون بطلبها.</p>
+            <p className="intro">السلة فارغة حاليًا. أضف الأعمال التي ترغب بطلبها.</p>
           ) : (
             <div className="cart-lines">
               {cartTracks.map(({ track, quantity }) => {
@@ -2005,6 +2229,17 @@ function RequestModal({
     let orderCode = "";
     let savedItems: { title: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
     let savedTotal = 0;
+    const realCartItems = cartItems.filter((item) => !item.trackId.startsWith("demo-"));
+    const demoCartDetails = selectedCart
+      .filter(({ track }) => track.id.startsWith("demo-"))
+      .map(({ track, quantity }) => {
+        const unit = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
+        return `• ${track.title} — ${quantity} × ${unit.toLocaleString("ar-SA")} ر.س`;
+      })
+      .join("\n");
+    const combinedDetails = [details, demoCartDetails ? `أعمال مختارة (معاينة):\n${demoCartDetails}` : ""]
+      .filter(Boolean)
+      .join("\n");
     try {
       const savedOrder = await saveOrder({
         data: {
@@ -2016,23 +2251,32 @@ function RequestModal({
           workType: type,
           occasion,
           eventDate: date || null,
-          details,
+          details: combinedDetails,
           version: ver,
           addons: adds,
           reference: preset,
           phone: phone.trim(),
           website,
-          items: cartItems,
+          items: realCartItems,
         },
       });
       orderCode = savedOrder.orderNumber;
       savedItems = savedOrder.items;
       savedTotal = savedOrder.totalAmount;
     } catch {
-      whatsappWindow?.close();
-      setSaving(false);
-      setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
-      return;
+      if (selectedCart.some(({ track }) => track.id.startsWith("demo-"))) {
+        orderCode = "DEMO-PREVIEW";
+        savedItems = selectedCart.map(({ track, quantity }) => {
+          const unitPrice = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
+          return { title: track.title, quantity, unitPrice, lineTotal: unitPrice * quantity };
+        });
+        savedTotal = selectedTotal;
+      } else {
+        whatsappWindow?.close();
+        setSaving(false);
+        setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
+        return;
+      }
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("ar-SA")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("ar-SA")} ر.س`).join("\n");
     const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("ar-SA")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
@@ -2090,7 +2334,7 @@ function RequestModal({
           <label>
             الدولة
             <select value={country} onChange={(e) => setCountry(e.target.value)}>
-              <option value="">اختاري الدولة</option>
+              <option value="">اختر الدولة</option>
               <option>السعودية</option><option>الإمارات</option><option>الكويت</option><option>قطر</option><option>عُمان</option><option>البحرين</option>
             </select>
           </label>
@@ -2262,87 +2506,6 @@ function Reviews() {
           </article>
         ))}
       </div>
-    </section>
-  );
-}
-function Recommender({
-  tracks,
-  play,
-  playing,
-}: {
-  tracks: Track[];
-  play: (t: Track) => void;
-  playing: string | null;
-}) {
-  const recommend = useServerFn(recommendTracks);
-  const [mood, setMood] = useState(""),
-    [busy, setBusy] = useState(false),
-    [result, setResult] = useState<{
-      message: string;
-      picks: { id: string; reason: string }[];
-    } | null>(null),
-    [error, setError] = useState("");
-  const ask = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const r = await recommend({ data: { mood } });
-      if (r.error) setError(r.error);
-      else setResult({ message: r.message, picks: r.picks });
-    } catch {
-      setError("تعذر الحصول على اقتراحات الآن، حاول مرة أخرى بعد قليل.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <section className="section ai-match motion-reveal" id="match" data-reveal>
-      <div className="section-head parallax-target" data-parallax="0.025">
-        <div>
-          <div className="eyebrow">
-            <i /> مستشار ليل
-          </div>
-          <h2>
-            صف لنا <em>لحظتك</em>
-          </h2>
-        </div>
-        <p>اكتب المناسبة أو الإحساس الذي تتخيله، وسنقترح لك الأعمال الأقرب إليه.</p>
-      </div>
-      <div className="ai-box">
-        <textarea
-          value={mood}
-          maxLength={500}
-          onChange={(e) => setMood(e.target.value)}
-          placeholder="مثلاً: دخول العروس بهدوء ورقي، أجواء عائلية دافئة..."
-        />
-        <button className="gold-btn" disabled={busy || mood.trim().length < 3} onClick={ask}>
-          {busy ? "جارٍ الاختيار..." : "اقترح لي"} <Wand2 size={16} />
-        </button>
-      </div>
-      {error && <p className="ai-error">{error}</p>}
-      {result && (
-        <div className="ai-results">
-          {result.message && <p className="ai-message">{result.message}</p>}
-          {result.picks.length === 0 && (
-            <p className="ai-message">لم نجد عملاً مطابقاً، اطلب زفتك الخاصة.</p>
-          )}
-          {result.picks.map((p) => {
-            const t = tracks.find((x) => x.id === p.id);
-            if (!t) return null;
-            return (
-              <div className="ai-pick" key={p.id}>
-                <button className="play" onClick={() => play(t)} aria-label="تشغيل">
-                  {playing === t.id ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-                </button>
-                <div>
-                  <b>{t.title}</b> <small>{t.category}</small>
-                  <span>{p.reason}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
     </section>
   );
 }
