@@ -336,7 +336,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
   const [tab, setTab] = useState<Tab>("overview");
 
   useEffect(() => {
-    let idleTimer: ReturnType<typeof window.setTimeout>;
+    let idleTimer: number;
     const resetIdleTimer = () => {
       window.clearTimeout(idleTimer);
       idleTimer = window.setTimeout(() => onLogout(false), 30 * 60 * 1000);
