@@ -147,6 +147,23 @@ const exportCsv = (rows: OrderRow[]) => {
 export default function AdminDashboard() {
   const [session, setSession] = useState<AdminSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const queryClient = useQueryClient();
+
+  const handleLogout = async (confirm = true) => {
+    if (loggingOut) return;
+    if (confirm && !window.confirm("هل تريد تسجيل الخروج من لوحة الإدارة؟")) return;
+    setLoggingOut(true);
+    try {
+      await adminLogout();
+    } catch {
+      window.alert("تعذر تأكيد إبطال الجلسة على الخادم. سيتم إنهاء الجلسة في هذه الصفحة؛ أعد تسجيل الدخول للتحقق.");
+    } finally {
+      queryClient.clear();
+      setSession(null);
+      setLoggingOut(false);
+    }
+  };
 
   useEffect(() => {
     adminSession()
@@ -174,7 +191,7 @@ export default function AdminDashboard() {
           <p>هذه المساحة متاحة فقط للمستخدم صاحب دور admin.</p>
           <button
             className="admin-primary"
-            onClick={() => void adminLogout().then(() => setSession(null))}
+            onClick={() => void handleLogout()}
           >
             <LogOut size={16} /> تسجيل الخروج
           </button>
@@ -185,7 +202,7 @@ export default function AdminDashboard() {
   return (
     <AdminWorkspace
       session={session}
-      onLogout={() => void adminLogout().then(() => setSession(null))}
+      onLogout={handleLogout}
     />
   );
 }
@@ -315,8 +332,23 @@ function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void 
   );
 }
 
-function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout: () => void }) {
+function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout: (confirm?: boolean) => void }) {
   const [tab, setTab] = useState<Tab>("overview");
+
+  useEffect(() => {
+    let idleTimer: number;
+    const resetIdleTimer = () => {
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => onLogout(false), 30 * 60 * 1000);
+    };
+    const activityEvents: (keyof WindowEventMap)[] = ["pointerdown", "keydown", "touchstart", "scroll"];
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, resetIdleTimer, { passive: true }));
+    resetIdleTimer();
+    return () => {
+      window.clearTimeout(idleTimer);
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, resetIdleTimer));
+    };
+  }, [onLogout]);
   const { data: tracks = [], isLoading: tracksLoading } = useQuery({
     queryKey: ["tracks"],
     queryFn: () => adminListTracks(),
@@ -365,8 +397,9 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
             <strong>{session.username}</strong>
             <small>{session.role === "admin" ? "مدير النظام" : session.role === "editor" ? "محرر المحتوى" : "مشاهدة فقط"}</small>
           </div>
-          <button onClick={onLogout} aria-label="تسجيل الخروج">
+          <button className="admin-secondary admin-logout-button" onClick={() => onLogout()} aria-label="تسجيل الخروج" title="تسجيل الخروج">
             <LogOut size={15} />
+            <span>تسجيل الخروج</span>
           </button>
         </div>
       </aside>
