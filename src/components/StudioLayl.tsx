@@ -37,7 +37,6 @@ import {
   Plus,
   Minus,
   Trash2,
-  Star,
   ArrowUp,
   SlidersHorizontal,
   Check,
