@@ -5,7 +5,7 @@ import type { AdminSession } from "@/lib/admin-auth.server";
 import { adminListUsers, adminCreateUser, adminUpdateUser, adminDeleteUser, adminResetUserPassword, adminChangeOwnPassword } from "@/lib/admin-users.functions";
 type AdminRole = "admin" | "editor" | "viewer";
 type AdminUserRow = { id:string; username:string; display_name:string; role:AdminRole; is_active:boolean; created_at:string; last_login_at:string|null };
-export default function AdminUsersPanel({session,onLogout}:{session:AdminSession;onLogout:()=>void}) {
+export default function AdminUsersPanel({session,onLogout}:{session:AdminSession;onLogout:(confirm?:boolean)=>void}) {
  const qc=useQueryClient(); const {data:users=[],isLoading}=useQuery({queryKey:["admin-users"],queryFn:()=>adminListUsers()});
  const [username,setUsername]=useState(""); const [displayName,setDisplayName]=useState(""); const [role,setRole]=useState<AdminRole>("editor"); const [password,setPassword]=useState("");
  const [editing,setEditing]=useState<AdminUserRow|null>(null); const [currentPassword,setCurrentPassword]=useState(""); const [newPassword,setNewPassword]=useState(""); const [message,setMessage]=useState(""); const [busy,setBusy]=useState(false);
@@ -18,7 +18,7 @@ export default function AdminUsersPanel({session,onLogout}:{session:AdminSession
   </div>
   <div className="admin-panel-card admin-form-card"><div className="admin-card-heading"><div><span className="admin-kicker">أمان الحساب الشخصي</span><h3>تغيير كلمة مروري</h3></div><ShieldCheck size={20}/></div>
    <div className="admin-form-grid"><label>كلمة المرور الحالية<input type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/></label><label>كلمة المرور الجديدة<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="12 حرفاً على الأقل"/></label></div>
-   <div className="admin-form-actions"><button className="admin-secondary" disabled={busy||!currentPassword||newPassword.length<12} onClick={async()=>{setBusy(true);setMessage("");try{await adminChangeOwnPassword({data:{currentPassword,newPassword}});setMessage("تم تغيير كلمة المرور. سجّل الدخول مجدداً.");onLogout();}catch(e){setMessage(e instanceof Error?e.message:"تعذر تغيير كلمة المرور.");}finally{setBusy(false);}}}>تغيير كلمة المرور</button></div>
+   <div className="admin-form-actions"><button className="admin-secondary" disabled={busy||!currentPassword||newPassword.length<12} onClick={async()=>{setBusy(true);setMessage("");try{await adminChangeOwnPassword({data:{currentPassword,newPassword}});setMessage("تم تغيير كلمة المرور. سجّل الدخول مجدداً.");onLogout(false);}catch(e){setMessage(e instanceof Error?e.message:"تعذر تغيير كلمة المرور.");}finally{setBusy(false);}}}>تغيير كلمة المرور</button></div>
   </div>
   <div className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">المستخدمون والصلاحيات</span><h3>حسابات الإدارة ({users.length})</h3></div></div>
    {isLoading?<div className="admin-empty">جارٍ تحميل الحسابات...</div>:<div className="admin-table">{users.map(user=><div className="admin-table-row" key={user.id}>
