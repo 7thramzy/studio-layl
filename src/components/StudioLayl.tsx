@@ -1491,7 +1491,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   >
                     <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
                   </button>
-                  {t.featured && <span className="featured">جديد</span>}
+                  {t.featured && <span className="featured">اختيار ليال</span>}
                   {primaryVersion && <span className="track-version-pill">نسخة {primaryVersion}</span>}
                 </div>
                 <div className="track-info">
@@ -1501,11 +1501,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   </div>
                   <h3>{t.title}</h3>
                   <p className="track-description">{t.description || `أداء: ${t.artist}`}</p>
-                  {(t.featured || t.plays > 0) && (
-                    <div className="track-rating-row" aria-label="تقييم 5 من 5">
-                      <Star size={12} fill="currentColor" /> <span>5</span>
-                    </div>
-                  )}
                   <div className="track-chord-bottom">
                     <div className="track-chord-actions">
                       <div className="track-actions">
