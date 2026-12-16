@@ -334,6 +334,21 @@ function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void 
 
 function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout: (confirm?: boolean) => void }) {
   const [tab, setTab] = useState<Tab>("overview");
+
+  useEffect(() => {
+    let idleTimer: ReturnType<typeof window.setTimeout>;
+    const resetIdleTimer = () => {
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => onLogout(false), 30 * 60 * 1000);
+    };
+    const activityEvents: (keyof WindowEventMap)[] = ["pointerdown", "keydown", "touchstart", "scroll"];
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, resetIdleTimer, { passive: true }));
+    resetIdleTimer();
+    return () => {
+      window.clearTimeout(idleTimer);
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, resetIdleTimer));
+    };
+  }, [onLogout]);
   const { data: tracks = [], isLoading: tracksLoading } = useQuery({
     queryKey: ["tracks"],
     queryFn: () => adminListTracks(),
