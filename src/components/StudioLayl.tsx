@@ -252,185 +252,6 @@ const SUB_OCCASIONS: { title: string; searchTerm: string; image: string }[] = [
   { title: "معزوفات خاصة", searchTerm: "معزوف", image: "/banners/hero-poetry-quill.webp" },
 ];
 
-const DEMO_CATEGORIES: PublicCategory[] = [
-  { id: "demo-cat-1", name: "زفات عرايس", slug: "bridal-zaffat", subtitle: "طلة • مسار • كوشة", coverImageUrl: "/covers/aqbalat-bilhoun.webp", sortOrder: 10 },
-  { id: "demo-cat-2", name: "زفات ملكة", slug: "engagement-zaffat", subtitle: "إطلالات ملكية فاخرة", coverImageUrl: "/covers/mzoon-alteeb.webp", sortOrder: 20 },
-  { id: "demo-cat-3", name: "شيلات", slug: "sheilat", subtitle: "زواج • تخرج • مناسبات", coverImageUrl: "/banners/hero-sheilat-gold.webp", sortOrder: 30 },
-  { id: "demo-cat-4", name: "زفات تخرج", slug: "graduation", subtitle: "أفراح التخرج والإنجاز", coverImageUrl: "/covers/aldar-althameen.webp", sortOrder: 40 },
-  { id: "demo-cat-5", name: "معزوفات", slug: "instrumentals", subtitle: "ناي • عود • موسيقى", coverImageUrl: "/banners/hero-poetry-quill.webp", sortOrder: 50 },
-];
-
-const DEMO_TRACKS: Track[] = [
-  {
-    id: "demo-track-1",
-    title: "زفة خذاك يا حظ قلبه",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "04:15",
-    description: "أداء: عبدالمجيد عبدالله · طلة - مسار",
-    featured: true,
-    sortOrder: 10,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "عبدالمجيد عبدالله",
-    versions: ["full", "daf", "fx"],
-    youtubeUrl: "https://www.youtube.com/@studio-layl",
-    lyrics: "",
-    plays: 1420,
-    priceSAR: 1490,
-    discountPriceSAR: 990,
-    coverImageUrl: "/covers/khadhak-ya-hath-qalbah.webp",
-  },
-  {
-    id: "demo-track-2",
-    title: "زفة الدر الثمين",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "03:50",
-    description: "أداء: حسين الجسمي · فخامة ملكية",
-    featured: true,
-    sortOrder: 20,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "حسين الجسمي",
-    versions: ["full", "daf", "pure"],
-    youtubeUrl: "https://www.youtube.com/@studio-layl",
-    lyrics: "",
-    plays: 980,
-    priceSAR: 1650,
-    discountPriceSAR: 1150,
-    coverImageUrl: "/covers/aldar-althameen.webp",
-  },
-  {
-    id: "demo-track-3",
-    title: "زفة بدر التمام",
-    category: "زفات ملكة",
-    categoryId: "demo-cat-2",
-    publicationStatus: "published",
-    duration: "04:05",
-    description: "أداء: ديانا كرزون · دخلة هادئة",
-    featured: true,
-    sortOrder: 30,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "ديانا كرزون",
-    versions: ["full", "fx"],
-    youtubeUrl: "https://www.youtube.com/@studio-layl",
-    lyrics: "",
-    plays: 860,
-    priceSAR: 1290,
-    discountPriceSAR: null,
-    coverImageUrl: "/covers/badr-altamam.webp",
-  },
-  {
-    id: "demo-track-4",
-    title: "زفة أقبلت بالهون تمشي",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "04:30",
-    description: "أداء: عبدالمجيد عبدالله · مسار وكوشة",
-    featured: true,
-    sortOrder: 40,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "عبدالمجيد عبدالله",
-    versions: ["full", "daf", "fx"],
-    youtubeUrl: "https://www.youtube.com/@studio-layl",
-    lyrics: "",
-    plays: 1120,
-    priceSAR: 1550,
-    discountPriceSAR: 1090,
-    coverImageUrl: "/covers/aqbalat-bilhoun.webp",
-  },
-  {
-    id: "demo-track-5",
-    title: "زفة يا حظي معاك",
-    category: "زفات ملكة",
-    categoryId: "demo-cat-2",
-    publicationStatus: "published",
-    duration: "03:45",
-    description: "أداء: عبدالمجيد عبدالله · كوشة",
-    featured: false,
-    sortOrder: 50,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "عبدالمجيد عبدالله",
-    versions: ["full", "daf"],
-    youtubeUrl: null,
-    lyrics: "",
-    plays: 640,
-    priceSAR: 1190,
-    discountPriceSAR: 890,
-    coverImageUrl: "/covers/ya-hathi-maak.webp",
-  },
-  {
-    id: "demo-track-6",
-    title: "زفة مزون الطيب (بدون موسيقى)",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "04:10",
-    description: "أداء: غناء المجموعة · دف ومؤثرات",
-    featured: true,
-    sortOrder: 60,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "غناء المجموعة",
-    versions: ["daf", "fx", "pure"],
-    youtubeUrl: null,
-    lyrics: "",
-    plays: 910,
-    priceSAR: 1350,
-    discountPriceSAR: 950,
-    coverImageUrl: "/covers/mzoon-alteeb.webp",
-  },
-  {
-    id: "demo-track-7",
-    title: "زفة محروز بالرحمن (بدون موسيقى)",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "03:55",
-    description: "أداء: غناء المجموعة · صافي بدون موسيقى",
-    featured: false,
-    sortOrder: 70,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "غناء المجموعة",
-    versions: ["fx", "pure"],
-    youtubeUrl: null,
-    lyrics: "",
-    plays: 730,
-    priceSAR: 1100,
-    discountPriceSAR: null,
-    coverImageUrl: "/covers/mahrouz-bilrahman.webp",
-  },
-  {
-    id: "demo-track-8",
-    title: "شيلة فخر الأمسيات (تنفيذ بالأسماء)",
-    category: "شيلات",
-    categoryId: "demo-cat-3",
-    publicationStatus: "published",
-    duration: "03:35",
-    description: "شيلة حماسية للزواج والتخرج",
-    featured: true,
-    sortOrder: 80,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "إسماعيل مبارك",
-    versions: ["full", "daf", "fx"],
-    youtubeUrl: null,
-    lyrics: "",
-    plays: 540,
-    priceSAR: 950,
-    discountPriceSAR: 690,
-    coverImageUrl: "/banners/hero-sheilat-gold.webp",
-  },
-];
-
 const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: string }[] = [
   { label: "زفة باسم العروسين", workType: "زفة" },
   { label: "شيلة خاصة بالأسماء", workType: "شيلة" },
@@ -575,15 +396,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     queryFn: () => fetchTracks(),
   });
   const { data: fetchedCategories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
-  const isDemoCatalog = !loadingTracks && fetchedTracks.length === 0;
-  const tracks = useMemo(
-    () => (fetchedTracks.length ? fetchedTracks : loadingTracks ? [] : DEMO_TRACKS),
-    [fetchedTracks, loadingTracks],
-  );
-  const categories = useMemo(
-    () => (fetchedCategories.length ? fetchedCategories : isDemoCatalog ? DEMO_CATEGORIES : []),
-    [fetchedCategories, isDemoCatalog],
-  );
+  // Render only records returned by Supabase; never substitute demo products or prices.
+  const tracks = fetchedTracks;
+  const categories = fetchedCategories;
   const { data: fetchedHeroSlides = [] } = useQuery<PublicHeroSlide[]>({
     queryKey: ["hero-slides"],
     queryFn: () => listHeroSlides(),
@@ -1371,8 +1186,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   className="occasion-tile"
                   key={item.id}
                   onClick={() => {
-                    if (isDemoCatalog) scrollToLibraryWithFilter({ cat: item.name, artist: "الكل", version: "all", query: "" });
-                    else window.location.assign(`/category/${encodeURIComponent(item.slug)}`);
+                    window.location.assign(`/category/${encodeURIComponent(item.slug)}`);
                   }}
                 >
                   {cover && <img src={cover} alt="" loading="lazy" />}
@@ -1657,11 +1471,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               />
             </div>
           </div>
-          {isDemoCatalog && (
-            <div className="demo-catalog-notice">
-              <span><b>معاينة كتالوج تجريبية:</b> هذه الأعمال معروضة بأسعار وبيانات تجريبية لاستعراض شكل البطاقات والبحث والسلة؛ تظهر أعمالكم الحقيقية تلقائياً عند الربط بقاعدة البيانات.</span>
-            </div>
-          )}
           <div className="cards motion-stagger">
             {visible.map((t, i) => {
               const coverSrc = t.coverImageUrl || getFallbackTrackCover(t, i);
@@ -2362,17 +2171,8 @@ function RequestModal({
     let orderCode = "";
     let savedItems: { title: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
     let savedTotal = 0;
-    const realCartItems = cartItems.filter((item) => !item.trackId.startsWith("demo-"));
-    const demoCartDetails = selectedCart
-      .filter(({ track }) => track.id.startsWith("demo-"))
-      .map(({ track, quantity }) => {
-        const unit = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
-        return `• ${track.title} — ${quantity} × ${unit.toLocaleString("ar-SA")} ر.س`;
-      })
-      .join("\n");
-    const combinedDetails = [details, demoCartDetails ? `أعمال مختارة (معاينة):\n${demoCartDetails}` : ""]
-      .filter(Boolean)
-      .join("\n");
+    const realCartItems = cartItems;
+    const combinedDetails = details;
     try {
       const savedOrder = await saveOrder({
         data: {
@@ -2397,19 +2197,10 @@ function RequestModal({
       savedItems = savedOrder.items;
       savedTotal = savedOrder.totalAmount;
     } catch {
-      if (selectedCart.some(({ track }) => track.id.startsWith("demo-"))) {
-        orderCode = "DEMO-PREVIEW";
-        savedItems = selectedCart.map(({ track, quantity }) => {
-          const unitPrice = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
-          return { title: track.title, quantity, unitPrice, lineTotal: unitPrice * quantity };
-        });
-        savedTotal = selectedTotal;
-      } else {
-        whatsappWindow?.close();
-        setSaving(false);
-        setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
-        return;
-      }
+      whatsappWindow?.close();
+      setSaving(false);
+      setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
+      return;
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("ar-SA")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("ar-SA")} ر.س`).join("\n");
     const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("ar-SA")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
