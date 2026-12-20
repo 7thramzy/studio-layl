@@ -1365,7 +1365,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
                       <MoreHorizontal size={18} aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" dir="rtl" className="admin-order-dropdown">
+                  <DropdownMenuContent align="end" className="admin-order-dropdown">
                     <DropdownMenuItem onSelect={() => void openOrder(order)}>عرض التفاصيل</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => void copyValue(order.order_number || order.id, "رقم الطلب")}>نسخ رقم الطلب</DropdownMenuItem>
                     {order.phone && <DropdownMenuItem onSelect={() => void copyValue(order.phone, "رقم الهاتف")}>نسخ رقم الهاتف</DropdownMenuItem>}
