@@ -1354,14 +1354,6 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
               </div>
               <div className="admin-order-status-cell">
                 <StatusBadge status={order.status} />
-                <select value={order.status} disabled={readOnly} aria-label={`تحديث حالة طلب ${order.order_number || order.name}`}
-                  onChange={async (event) => {
-                    await adminUpdateOrder({ data: { id: order.id, status: event.target.value as OrderStatus } });
-                    await qc.invalidateQueries({ queryKey: ["orders"] });
-                    if (selectedOrder?.id === order.id) setSelectedOrder({ ...order, status: event.target.value });
-                  }}>
-                  {Object.entries(STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                </select>
               </div>
               <div className="admin-order-actions-cell">
                 <button type="button" className="admin-order-view-button" onClick={() => void openOrder(order)}>
@@ -1408,7 +1400,17 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
 
       <OrderDetailDrawer order={selectedOrder} open={Boolean(selectedOrder)}
         onOpenChange={(open) => { if (!open) setSelectedOrder(null); }}
-        readOnly={readOnly} onStatusChange={(status) => void updateStatus(status)} historyRows={selectedOrder ? historyRows[selectedOrder.id] ?? [] : []} historyLoading={historyLoading} />
+        readOnly={readOnly}
+        onStatusChange={(status) => void updateStatus(status)}
+        onNotesSave={async (notes) => {
+          if (!selectedOrder || readOnly) return;
+          await adminUpdateOrderNotes({ data: { id: selectedOrder.id, notes } });
+          await qc.invalidateQueries({ queryKey: ["orders"] });
+          setSelectedOrder((current) => current ? { ...current, admin_notes: notes } : current);
+          toast.success("تم حفظ الملاحظة الداخلية");
+        }}
+        historyRows={selectedOrder ? historyRows[selectedOrder.id] ?? [] : []}
+        historyLoading={historyLoading} />
 
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <AlertDialogContent dir="rtl" className="admin-confirm-dialog">
