@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpLeft,
+  Copy,
+  Eye,
+  MoreHorizontal,
   BarChart3,
   CheckCircle2,
   ChevronUp,
@@ -61,6 +64,10 @@ import { getTrackDiscountPercent } from "@/lib/pricing";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
 import ShowcaseAdmin from "@/components/ShowcaseAdmin";
 import AdminHelpAssistant from "@/components/AdminHelpAssistant";
+import { AdminEmptyState, AdminSkeleton, KpiCard, OrderDetailDrawer, StatusBadge } from "@/components/admin/AdminPrimitives";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -478,19 +485,21 @@ function Overview({
         </div>
       </div>
       <div className="admin-stat-grid">
-        <StatCard
+        <KpiCard
           icon={FileAudio}
           label="الأعمال في المكتبة"
           value={tracks.length.toString()}
           note="عمل منشور"
+          tone="gold"
         />
-        <StatCard
+        <KpiCard
           icon={BarChart3}
           label="إجمالي التشغيل"
           value={totalPlays.toLocaleString("ar-SA")}
           note={topTrack ? `الأكثر: ${topTrack.title}` : "لا توجد بيانات بعد"}
+          tone="blue"
         />
-        <StatCard
+        <KpiCard
           icon={MessageCircle}
           label="الطلبات الواردة"
           value={orders.length.toString()}
@@ -499,12 +508,14 @@ function Overview({
               ? `${orders.filter((order) => order.status === "new").length} جديد`
               : "كل الطلبات محدثة"
           }
+          tone="green"
         />
-        <StatCard
+        <KpiCard
           icon={Users}
           label="آراء العملاء"
           value={reviews.length.toString()}
           note="رأي محفوظ"
+          tone="rose"
         />
       </div>
       <div className="admin-overview-grid">
@@ -527,7 +538,7 @@ function Overview({
                   {newestOrder.work_type} · {(newestOrder.order_number || orderCodeOf(newestOrder.details))}
                 </span>
               </div>
-              <em>{statusLabel(newestOrder.status)}</em>
+              <StatusBadge status={newestOrder.status} />
             </div>
           ) : (
             <div className="admin-empty">لا توجد طلبات بعد.</div>
@@ -562,29 +573,6 @@ function Overview({
         </section>
       </div>
     </>
-  );
-}
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  note,
-}: {
-  icon: typeof FileAudio;
-  label: string;
-  value: string;
-  note: string;
-}) {
-  return (
-    <div className="admin-stat-card">
-      <div className="admin-stat-icon">
-        <Icon size={18} />
-      </div>
-      <span>{label}</span>
-      <strong>{value}</strong>
-      <small>{note}</small>
-    </div>
   );
 }
 
@@ -1226,139 +1214,193 @@ function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categor
 function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [statusFilter,setStatusFilter]=useState("all");
-  const [showArchived,setShowArchived]=useState(false);
-  const [page,setPage]=useState(1);
-  const [historyOpen,setHistoryOpen]=useState<string|null>(null);
-  const [historyRows,setHistoryRows]=useState<Record<string,Array<{id:number;old_status:string|null;new_status:string;created_at:string}>>>({});
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const { data: orders = initialOrders } = useQuery({
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [showArchived, setShowArchived] = useState(false);
+  const [page, setPage] = useState(1);
+  const [selectedOrder, setSelectedOrder] = useState<OrderRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<OrderRow | null>(null);
+  const [historyRows, setHistoryRows] = useState<Record<string, Array<{ id: number; old_status: string | null; new_status: string; created_at: string }>>>({});
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const { data: orders = initialOrders, isLoading, isError, refetch } = useQuery({
     queryKey: ["orders"],
     queryFn: () => adminListOrders(),
     initialData: initialOrders,
   });
+
   const filteredOrders = orders.filter((order) =>
     (showArchived ? Boolean(order.archived_at) : !order.archived_at) &&
     (statusFilter === "all" || order.status === statusFilter) &&
-    (order.order_number+" "+order.name+" "+order.phone+" "+order.work_type+" "+statusLabel(order.status)).toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar")),
+    (order.order_number + " " + order.name + " " + order.phone + " " + order.work_type + " " + statusLabel(order.status))
+      .toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar")),
   );
-  const pageSize=20;
-  const pageCount=Math.max(1,Math.ceil(filteredOrders.length/pageSize));
-  const visibleOrders=filteredOrders.slice((page-1)*pageSize,page*pageSize);
+  const pageSize = 20;
+  const pageCount = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
+  const visibleOrders = filteredOrders.slice((page - 1) * pageSize, page * pageSize);
+
+  const openOrder = async (order: OrderRow) => {
+    setSelectedOrder(order);
+    setHistoryLoading(true);
+    try {
+      const rows = await adminListOrderHistory({ data: { id: order.id } });
+      setHistoryRows((current) => ({ ...current, [order.id]: rows }));
+    } catch {
+      setHistoryRows((current) => ({ ...current, [order.id]: [] }));
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const copyValue = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`تم نسخ ${label}`);
+    } catch {
+      toast.error("تعذر النسخ من هذا المتصفح");
+    }
+  };
+
+  const updateStatus = async (status: string) => {
+    if (!selectedOrder || readOnly) return;
+    await adminUpdateOrder({ data: { id: selectedOrder.id, status: status as OrderStatus } });
+    await qc.invalidateQueries({ queryKey: ["orders"] });
+    setSelectedOrder((current) => current ? { ...current, status } : current);
+    toast.success("تم تحديث حالة الطلب");
+  };
+
+  const deleteOrder = async () => {
+    if (!deleteTarget || readOnly) return;
+    await adminDeleteOrder({ data: { id: deleteTarget.id } });
+    await qc.invalidateQueries({ queryKey: ["orders"] });
+    if (selectedOrder?.id === deleteTarget.id) setSelectedOrder(null);
+    setDeleteTarget(null);
+    toast.success("تم حذف الطلب");
+  };
+
   return (
     <div className="admin-section-stack">
       <div className="admin-section-toolbar">
         <div>
           <span className="admin-kicker">رسائل العملاء</span>
-          <h2>
-            الطلبات الواردة <small>({filteredOrders.length})</small>
-          </h2>
+          <h2>الطلبات الواردة <small>({filteredOrders.length})</small></h2>
         </div>
         <div className="admin-order-toolbar-actions">
-          <select value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1);}} aria-label="تصفية حسب حالة الطلب"><option value="all">كل الحالات</option>{Object.entries(STATUS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
-          <button className={showArchived?"admin-primary":"admin-secondary"} onClick={()=>{setShowArchived(v=>!v);setPage(1);}}>{showArchived?"عرض الطلبات النشطة":"عرض المؤرشفة"}</button>
-          <input
-            className="admin-order-search"
-            type="search"
-            value={search}
-            onChange={(event) => {setSearch(event.target.value);setPage(1);}}
-            placeholder="ابحث بالاسم أو الرقم أو الجوال..."
-            aria-label="البحث في الطلبات"
-          />
+          <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} aria-label="تصفية حسب حالة الطلب">
+            <option value="all">كل الحالات</option>
+            {Object.entries(STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+          <button className={showArchived ? "admin-primary" : "admin-secondary"} onClick={() => { setShowArchived((value) => !value); setPage(1); }}>
+            {showArchived ? "عرض الطلبات النشطة" : "عرض المؤرشفة"}
+          </button>
+          <input className="admin-order-search" type="search" value={search}
+            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+            placeholder="ابحث بالاسم أو الرقم أو الجوال..." aria-label="البحث في الطلبات" />
           <button className="admin-secondary" onClick={() => exportCsv(orders)}>
-            <Download size={15} /> تصدير CSV
+            <Download size={15} aria-hidden="true" /> تصدير CSV
           </button>
         </div>
       </div>
-      <div className="admin-panel-card">
-        <div className="admin-table admin-orders-table">
-          {visibleOrders.map((order) => (
-            <div className="admin-order-group" key={order.id}><div className="admin-table-row admin-order-row">
-              <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
-              <div className="admin-table-main">
-                <strong>
-                  {order.name} <small>{order.work_type}</small>
-                </strong>
-                <span>
-                  <bdi dir="ltr">{(order.order_number || orderCodeOf(order.details))}</bdi> ·{" "}
-                  {order.event_date || "التاريخ غير محدد"}
-                </span>
-                <small>
-                  العروس: {order.bride_name || "—"} · المعرس: {order.groom_name || "—"} · {order.country || "الدولة غير محددة"} · {order.execution_mode}
-                </small>
-                {order.phone && (
-                  <a
-                    href={`https://wa.me/${waNum(order.phone)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <MessageCircle size={13} /> {order.phone}
-                  </a>
-                )}
-                {Array.isArray(order.items) && order.items.length > 0 && (
-                  <div className="admin-order-items">
-                    <b>محتويات السلة</b>
-                    {(order.items as Array<{ title: string; category: string; quantity: number; unitPrice: number; lineTotal: number }>).map((item, index) => (
-                      <span key={index}>{item.title} × {item.quantity} — {item.lineTotal.toLocaleString("ar-SA")} ر.س</span>
-                    ))}
-                    <strong>الإجمالي: {Number(order.total_amount).toLocaleString("ar-SA")} ر.س</strong>
-                  </div>
-                )}
-                {!readOnly && (
-                  <div className="admin-order-notes">
-                    <textarea
-                      value={notes[order.id] ?? order.admin_notes}
-                      onChange={(event) =>
-                        setNotes((current) => ({ ...current, [order.id]: event.target.value }))
-                      }
-                      rows={2}
-                      maxLength={2000}
-                      placeholder="ملاحظة داخلية لا تظهر للعميل..."
-                      aria-label="ملاحظة داخلية للطلب"
-                    />
-                    <button
-                      className="admin-note-save"
-                      onClick={async () => {
-                        await adminUpdateOrderNotes({
-                          data: { id: order.id, notes: notes[order.id] ?? order.admin_notes },
-                        });
-                        await qc.invalidateQueries({ queryKey: ["orders"] });
-                      }}
-                    >
-                      حفظ الملاحظة
-                    </button>
-                  </div>
-                )}
+
+      <div className="admin-panel-card admin-orders-panel">
+        <div className="admin-orders-table" role="region" aria-label="قائمة الطلبات" tabIndex={0}>
+          <div className="admin-orders-head" role="row">
+            <span>العميل والطلب</span><span>تاريخ المناسبة</span><span>الحالة</span><span>الإجراءات</span>
+          </div>
+          {isLoading ? <AdminSkeleton rows={5} /> : isError ? (
+            <AdminEmptyState title="تعذر تحميل الطلبات" description="تحقق من الاتصال ثم حاول مجددًا." action={<button className="admin-secondary" onClick={() => void refetch()}>إعادة المحاولة</button>} />
+          ) : visibleOrders.map((order) => (
+            <div className="admin-order-table-row" role="row" key={order.id}>
+              <div className="admin-order-customer">
+                <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
+                <div className="admin-table-main">
+                  <strong>{order.name}<small>{order.work_type}</small></strong>
+                  <span className="admin-order-meta"><bdi dir="ltr">{order.order_number || orderCodeOf(order.details)}</bdi></span>
+                  {order.phone && (
+                    <div className="admin-order-contact">
+                      <a href={`https://wa.me/${waNum(order.phone)}`} target="_blank" rel="noopener noreferrer">
+                        <MessageCircle size={13} aria-hidden="true" /> <bdi dir="ltr">{order.phone}</bdi>
+                      </a>
+                      <button type="button" className="admin-copy-button" onClick={() => void copyValue(order.phone, "رقم الهاتف")} aria-label="نسخ رقم الهاتف"><Copy size={13} /></button>
+                    </div>
+                  )}
+                </div>
               </div>
-              <select
-                disabled={readOnly}
-                value={order.status}
-                aria-label="حالة الطلب"
-                onChange={async (event) => {
-                  await adminUpdateOrder({ data: { id: order.id, status: event.target.value as OrderStatus } });
-                  await qc.invalidateQueries({ queryKey: ["orders"] });
-                }}
-              >
-                {Object.entries(STATUS).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <button className="admin-secondary admin-history-button" onClick={async()=>{if(historyOpen===order.id){setHistoryOpen(null);return;}setHistoryOpen(order.id);try{const rows=await adminListOrderHistory({data:{id:order.id}});setHistoryRows(v=>({...v,[order.id]:rows}));}catch{setHistoryRows(v=>({...v,[order.id]:[]}));}}}>سجل الحالة</button>
-              {!readOnly && <button className="admin-secondary admin-archive-button" onClick={async()=>{await adminArchiveOrder({data:{id:order.id,archived:!order.archived_at}});await qc.invalidateQueries({queryKey:["orders"]});}}>{order.archived_at?"استعادة":"أرشفة"}</button>}
-              {!readOnly && <button className="admin-icon-danger" onClick={async()=>{if(!window.confirm("حذف الطلب نهائياً؟ لا يمكن التراجع عن الحذف."))return;await adminDeleteOrder({data:{id:order.id}});await qc.invalidateQueries({queryKey:["orders"]});}} aria-label="حذف الطلب"><Trash2 size={16}/></button>}
+              <div className="admin-order-date">
+                <strong>{order.event_date || "غير محدد"}</strong>
+                <small>{new Date(order.created_at).toLocaleDateString("ar-SA")}</small>
+              </div>
+              <div className="admin-order-status-cell">
+                <StatusBadge status={order.status} />
+                <select value={order.status} disabled={readOnly} aria-label={`تحديث حالة طلب ${order.order_number || order.name}`}
+                  onChange={async (event) => {
+                    await adminUpdateOrder({ data: { id: order.id, status: event.target.value as OrderStatus } });
+                    await qc.invalidateQueries({ queryKey: ["orders"] });
+                    if (selectedOrder?.id === order.id) setSelectedOrder({ ...order, status: event.target.value });
+                  }}>
+                  {Object.entries(STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </div>
+              <div className="admin-order-actions-cell">
+                <button type="button" className="admin-order-view-button" onClick={() => void openOrder(order)}>
+                  <Eye size={15} aria-hidden="true" /> التفاصيل
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="admin-order-menu-trigger" aria-label={`إجراءات الطلب ${order.order_number || order.name}`}>
+                      <MoreHorizontal size={18} aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" dir="rtl" className="admin-order-dropdown">
+                    <DropdownMenuItem onSelect={() => void openOrder(order)}>عرض التفاصيل</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void copyValue(order.order_number || order.id, "رقم الطلب")}>نسخ رقم الطلب</DropdownMenuItem>
+                    {order.phone && <DropdownMenuItem onSelect={() => void copyValue(order.phone, "رقم الهاتف")}>نسخ رقم الهاتف</DropdownMenuItem>}
+                    <DropdownMenuSeparator />
+                    {!readOnly && <DropdownMenuItem onSelect={async () => {
+                      await adminArchiveOrder({ data: { id: order.id, archived: !order.archived_at } });
+                      await qc.invalidateQueries({ queryKey: ["orders"] });
+                      toast.success(order.archived_at ? "تمت استعادة الطلب" : "تمت أرشفة الطلب");
+                    }}>{order.archived_at ? "استعادة الطلب" : "أرشفة الطلب"}</DropdownMenuItem>}
+                    {!readOnly && <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleteTarget(order)}>حذف الطلب</DropdownMenuItem>}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
-            {historyOpen===order.id&&<div className="admin-order-history">{(historyRows[order.id]??[]).map(row=><span key={row.id}>{row.old_status?statusLabel(row.old_status):"إنشاء الطلب"} ← {statusLabel(row.new_status)} · {new Date(row.created_at).toLocaleString("ar-SA")}</span>)}{!(historyRows[order.id]??[]).length&&<small>لا يوجد سجل سابق لتغييرات الحالة.</small>}</div>}</div>
           ))}
-          {!filteredOrders.length && <div className="admin-empty">{search ? "لا توجد نتائج مطابقة للبحث." : "لا توجد طلبات في هذا القسم."}</div>}
-          {filteredOrders.length>0&&<div className="admin-pagination"><span>عرض {((page-1)*pageSize)+1}–{Math.min(page*pageSize,filteredOrders.length)} من {filteredOrders.length}</span><div><button className="admin-secondary" disabled={page<=1} onClick={()=>setPage(v=>Math.max(1,v-1))}>السابق</button><b>{page} / {pageCount}</b><button className="admin-secondary" disabled={page>=pageCount} onClick={()=>setPage(v=>Math.min(pageCount,v+1))}>التالي</button></div></div>}
+          {!isLoading && !isError && filteredOrders.length === 0 && (
+            <AdminEmptyState title={search ? "لا توجد نتائج مطابقة" : "لا توجد طلبات في هذا القسم"}
+              description={search ? "جرّب تغيير كلمات البحث أو مرشحات الحالة." : "ستظهر الطلبات الجديدة هنا عند وصولها."} />
+          )}
+          {filteredOrders.length > 0 && (
+            <div className="admin-pagination">
+              <span>عرض {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, filteredOrders.length)} من {filteredOrders.length}</span>
+              <div>
+                <button className="admin-secondary" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>السابق</button>
+                <b className="tabular-nums">{page} / {pageCount}</b>
+                <button className="admin-secondary" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>التالي</button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      <OrderDetailDrawer order={selectedOrder} open={Boolean(selectedOrder)}
+        onOpenChange={(open) => { if (!open) setSelectedOrder(null); }}
+        readOnly={readOnly} onStatusChange={(status) => void updateStatus(status)} />
+
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <AlertDialogContent dir="rtl" className="admin-confirm-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>حذف الطلب نهائيًا؟</AlertDialogTitle>
+            <AlertDialogDescription>سيتم حذف الطلب المحدد ولا يمكن التراجع عن هذه العملية.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void deleteOrder()}>تأكيد الحذف</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
-
 function ReviewsAdmin({reviews:initialReviews,readOnly}:{reviews:{id:string;name:string;body:string;city:string|null;status:string}[];readOnly:boolean}) {
  const qc=useQueryClient();
  const {data:reviews=initialReviews}=useQuery({queryKey:["testimonials"],queryFn:()=>adminListReviews(),initialData:initialReviews});
