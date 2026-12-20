@@ -69,6 +69,7 @@ import { AdminDataTable } from "@/components/admin/AdminDataTable";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -473,6 +474,8 @@ function Overview({
   onOpen: (tab: Tab) => void;
 }) {
   const topTrack = [...tracks].sort((a, b) => b.plays - a.plays)[0];
+  const topTracks = [...tracks].sort((a, b) => b.plays - a.plays).slice(0, 5);
+  const countStatus = (status: string) => orders.filter((order) => order.status === status).length;
   return (
     <>
       <div className="admin-welcome">
@@ -518,6 +521,10 @@ function Overview({
           note="رأي محفوظ"
           tone="rose"
         />
+        <KpiCard icon={MessageCircle} label="طلبات جديدة" value={countStatus("new").toLocaleString("ar-SA")} note="بانتظار التواصل" tone="gold" />
+        <KpiCard icon={Settings2} label="قيد التنفيذ" value={countStatus("in_progress").toLocaleString("ar-SA")} note="أعمال قيد الإنتاج" tone="blue" />
+        <KpiCard icon={ShieldCheck} label="بانتظار المراجعة" value={countStatus("awaiting_review").toLocaleString("ar-SA")} note="تحتاج مراجعة" tone="rose" />
+        <KpiCard icon={CheckCircle2} label="تم التسليم" value={countStatus("delivered").toLocaleString("ar-SA")} note="طلبات مكتملة" tone="green" />
       </div>
       <div className="admin-overview-grid">
         <section className="admin-panel-card admin-focus-card">
@@ -571,6 +578,22 @@ function Overview({
               ))}
             {!tracks.length && <div className="admin-empty">أضف أول عمل صوتي ليظهر هنا.</div>}
           </div>
+          {topTracks.length > 0 && (
+            <div className="admin-plays-chart" dir="rtl">
+              <div className="admin-chart-heading"><strong>مقارنة التشغيل</strong><small>أعلى خمسة أعمال</small></div>
+              <div className="admin-chart-canvas">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={topTracks} layout="vertical" margin={{ top: 4, right: 12, left: 12, bottom: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(120,108,86,.14)" />
+                    <XAxis type="number" orientation="bottom" tick={{ fontSize: 10, fill: "#8f8576" }} tickFormatter={(value: number) => value.toLocaleString("ar-SA")} />
+                    <YAxis type="category" dataKey="title" orientation="right" width={92} tick={{ fontSize: 10, fill: "#6d6457" }} />
+                    <Tooltip formatter={(value) => [Number(value).toLocaleString("ar-SA"), "مرات التشغيل"]} labelFormatter={(label) => `العمل: ${label}`} contentStyle={{ direction: "rtl", borderRadius: 10, borderColor: "#e9e5df", fontFamily: "Tajawal" }} />
+                    <Bar dataKey="plays" name="مرات التشغيل" fill="#c5a46d" radius={[0, 5, 5, 0]} barSize={16} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
         </section>
       </div>
     </>
