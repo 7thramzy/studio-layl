@@ -65,6 +65,7 @@ import AdminUsersPanel from "@/components/AdminUsersPanel";
 import ShowcaseAdmin from "@/components/ShowcaseAdmin";
 import AdminHelpAssistant from "@/components/AdminHelpAssistant";
 import { AdminEmptyState, AdminSkeleton, KpiCard, OrderDetailDrawer, StatusBadge } from "@/components/admin/AdminPrimitives";
+import { AdminDataTable } from "@/components/admin/AdminDataTable";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
@@ -1301,7 +1302,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
       </div>
 
       <div className="admin-panel-card admin-orders-panel">
-        <div className="admin-orders-table" role="region" aria-label="قائمة الطلبات" tabIndex={0}>
+        <AdminDataTable label="قائمة الطلبات">
           <div className="admin-orders-head" role="row">
             <span>العميل والطلب</span><span>تاريخ المناسبة</span><span>الحالة</span><span>الإجراءات</span>
           </div>
@@ -1379,7 +1380,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
               </div>
             </div>
           )}
-        </div>
+        </AdminDataTable>
       </div>
 
       <OrderDetailDrawer order={selectedOrder} open={Boolean(selectedOrder)}
