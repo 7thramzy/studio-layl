@@ -37,7 +37,7 @@ function studioImagePath(url: string) {
 }
 async function cleanupImageIfUnused(db: Awaited<ReturnType<typeof requireAdmin>>,url: string|null|undefined) {
   if(!url)return; const path=studioImagePath(url); if(!path)return;
-  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
   if(checks.some((r)=>r.error)||(checks.some((r)=>(r.count??0)>0)))return;
   await db.storage.from("studio-images").remove([path]);
 }
@@ -64,7 +64,7 @@ export const adminListImageAssets = createServerFn({method:"GET"}).handler(async
 });
 export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValidator(z.object({path:z.string().min(10).max(220).refine((v)=>v.startsWith("admin/")&&v.endsWith(".webp")&&!v.includes("..")&&!v.includes("\\"))})).handler(async({data})=>{
  const db=await requireAdmin(["admin","editor"]); const url=db.storage.from("studio-images").getPublicUrl(data.path).data.publicUrl;
- const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+ const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
  if(checks.some((r)=>r.error))throw new Error("تعذر التحقق من ارتباط الصورة"); if(checks.some((r)=>(r.count??0)>0))throw new Error("لا يمكن حذف الصورة لأنها مستخدمة في الموقع");
  const {error}=await db.storage.from("studio-images").remove([data.path]); if(error)throw new Error("تعذر حذف الصورة"); return {ok:true};
 });
@@ -81,7 +81,11 @@ const trackInput = z.object({
   discountPriceSAR: z.number().min(0).max(1000000).nullable().default(null),
   coverImageUrl: z.string().trim().max(1000).default(""),
   publicationStatus: z.enum(["draft", "published", "archived"]).default("published"),
-  duration: z.string().trim().max(24).default("03:30"),
+  duration: z.string().trim().max(24).default("03:30").refine((value) => {
+    if (value === "—") return true;
+    const match = value.match(/^(\d{1,2}):([0-5]\d)$/);
+    return Boolean(match && Number(match[1]) * 60 + Number(match[2]) <= 15 * 60);
+  }, "الحد الأقصى لمدة العمل الصوتي هو 15:00 دقيقة."),
   versions: z.array(z.enum(["full", "daf", "fx", "pure"])).min(1).default(["full", "daf", "fx"]),
 });
 const validateTrackPricing = (
@@ -485,24 +489,35 @@ const showcaseInput = z.object({
   description: z.string().trim().max(500).default(""),
   imageUrl: z.string().trim().max(1000).default(""),
   searchTerm: z.string().trim().max(120).default(""),
+  trackId: z.string().uuid().nullable().default(null),
   sortOrder: z.number().int().min(0).max(9999).default(0),
   isActive: z.boolean().default(true),
 });
 export const adminListShowcaseItems = createServerFn({method:"GET"}).inputValidator(z.object({kind:z.enum(["artist","occasion"])})).handler(async({data})=>{
   const db=await requireAdmin(["admin","editor","viewer"]);
-  const {data:rows,error}=await db.from("showcase_items").select("id,kind,name,slug,description,image_url,search_term,sort_order,is_active,created_at").eq("kind",data.kind).order("sort_order").order("name");
+  const {data:rows,error}=await db.from("showcase_items").select("id,kind,name,slug,description,image_url,search_term,track_id,sort_order,is_active,created_at").eq("kind",data.kind).order("sort_order").order("name");
   if(error)throw new Error("تعذر تحميل عناصر القسم");
   return rows??[];
 });
 export const adminAddShowcaseItem = createServerFn({method:"POST"}).inputValidator(showcaseInput).handler(async({data})=>{
   const db=await requireAdmin(["admin","editor"]);
-  const {data:row,error}=await db.from("showcase_items").insert({kind:data.kind,name:data.name,slug:data.slug,description:data.description,image_url:data.imageUrl,search_term:data.searchTerm,sort_order:data.sortOrder,is_active:data.isActive}).select("id").single();
+  if (data.trackId) {
+    if (data.kind !== "occasion") throw new Error("يمكن ربط الأعمال بالزفات والمناسبات فقط");
+    const {data:work,error:workError}=await db.from("tracks").select("id,publication_status").eq("id",data.trackId).maybeSingle();
+    if (workError || !work || work.publication_status !== "published") throw new Error("اختر عملًا منشورًا من المكتبة");
+  }
+  const {data:row,error}=await db.from("showcase_items").insert({kind:data.kind,name:data.name,slug:data.slug,description:data.description,image_url:data.imageUrl,search_term:data.searchTerm,track_id:data.kind==="occasion"?(data.trackId||null):null,sort_order:data.sortOrder,is_active:data.isActive}).select("id").single();
   if(error||!row)throw new Error(error?.code==="23505"?"الرابط مستخدم بالفعل في هذا القسم":"تعذرت إضافة العنصر");
   return {ok:true,id:row.id};
 });
 export const adminUpdateShowcaseItem = createServerFn({method:"POST"}).inputValidator(showcaseInput.extend({id:z.string().uuid()})).handler(async({data})=>{
   const db=await requireAdmin(["admin","editor"]);
-  const {data:row,error}=await db.from("showcase_items").update({name:data.name,slug:data.slug,description:data.description,image_url:data.imageUrl,search_term:data.searchTerm,sort_order:data.sortOrder,is_active:data.isActive,updated_at:new Date().toISOString()}).eq("id",data.id).eq("kind",data.kind).select("id").maybeSingle();
+  if (data.trackId) {
+    if (data.kind !== "occasion") throw new Error("يمكن ربط الأعمال بالزفات والمناسبات فقط");
+    const {data:work,error:workError}=await db.from("tracks").select("id,publication_status").eq("id",data.trackId).maybeSingle();
+    if (workError || !work || work.publication_status !== "published") throw new Error("اختر عملًا منشورًا من المكتبة");
+  }
+  const {data:row,error}=await db.from("showcase_items").update({name:data.name,slug:data.slug,description:data.description,image_url:data.imageUrl,search_term:data.searchTerm,track_id:data.kind==="occasion"?(data.trackId||null):null,sort_order:data.sortOrder,is_active:data.isActive,updated_at:new Date().toISOString()}).eq("id",data.id).eq("kind",data.kind).select("id").maybeSingle();
   if(error||!row)throw new Error(error?.code==="23505"?"الرابط مستخدم بالفعل في هذا القسم":"تعذر تحديث العنصر");
   return {ok:true};
 });
