@@ -4452,7 +4452,7 @@ button:disabled, select:disabled {
 }
 .admin-order-view-button { padding-inline: 10px; }
 .admin-order-view-button:hover, .admin-order-menu-trigger:hover, .admin-copy-button:hover { border-color: var(--gold, #c5a46d); color: var(--gold-deep, #9a7949); }
-.admin-order-dropdown { min-width: 180px; border-color: var(--line); background: var(--panel); color: var(--text); font-family: Tajawal, sans-serif; }
+.admin-order-dropdown { direction: rtl; min-width: 180px; border-color: var(--line); background: var(--panel); color: var(--text); font-family: Tajawal, sans-serif; }
 .admin-copy-button { min-width: 30px; min-height: 30px; width: 30px; height: 30px; padding: 0; }
 .admin-pagination { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 20px; border-top: 1px solid var(--line); color: #8d8374; font-size: 10px; }
 .admin-pagination > div { display: flex; align-items: center; gap: 9px; }
