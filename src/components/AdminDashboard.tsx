@@ -1,2669 +1,1333 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio } from "@/lib/studio.functions";
-import type { PublicTrack, PublicCategory, PublicHeroSlide } from "@/lib/studio.server";
-import { getActiveTrackPrice, getTrackDiscountPercent } from "@/lib/pricing";
-import { listCategories } from "@/lib/studio.functions";
 import {
-  AudioLines,
-  Search,
-  Sun,
-  Moon,
-  Heart,
-  Play,
-  Pause,
-  Sparkles,
-  Menu,
-  X,
   ArrowUpLeft,
-  Music2,
-  MessageCircle,
-  Clock3,
+  BarChart3,
   CheckCircle2,
-  SkipBack,
-  SkipForward,
-  Share2,
-  ChevronDown,
   ChevronUp,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Instagram,
-  Mail,
-  Phone,
-  Youtube,
-  ShoppingCart,
+  ChevronDown,
+  Download,
+  FileAudio,
+  LayoutDashboard,
+  LogOut,
+  MessageCircle,
   Plus,
-  Minus,
+  Pencil,
+  PanelsTopLeft,
+  Settings2,
+  ShieldCheck,
   Trash2,
-  Star,
-  ArrowUp,
-  SlidersHorizontal,
-  Check,
+  Users,
 } from "lucide-react";
+import type { AdminSession } from "@/lib/admin-auth.server";
+import { adminLogin, adminLogout, adminSession } from "@/lib/admin-auth.functions";
+import {
+  adminListCategories,
+  adminListTracks,
+  adminListHeroSlides,
+  adminAddHeroSlide,
+  adminUpdateHeroSlide,
+  adminDeleteHeroSlide,
+  adminAddCategory,
+  adminUpdateCategory,
+  adminDeleteCategory,
+  adminAddReview,
+  adminAddTrack,
+  adminUpdateTrack,
+  adminCreateTrackUpload,
+  adminAttachTrackAudio,
+  adminDeleteOrder,
+  adminArchiveOrder,
+  adminListOrderHistory,
+  adminDeleteReview,
+  adminDeleteTrack,
+  adminListOrders,
+  adminListReviews,
+  adminUpdateReviewStatus,
+  adminUpdateOrder,
+  adminUpdateOrderNotes,
+  adminUploadImage,
+  adminListImageAssets,
+  adminDeleteImageAsset,
+  adminMoveTrack,
+  adminMoveCategory,
+  adminMoveHeroSlide,
+} from "@/lib/admin.functions";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import type { PublicTrack } from "@/lib/studio.server";
+import { getTrackDiscountPercent } from "@/lib/pricing";
+import AdminUsersPanel from "@/components/AdminUsersPanel";
+import ShowcaseAdmin from "@/components/ShowcaseAdmin";
+
 type Track = PublicTrack;
-type CartLine = { trackId: string; quantity: number };
-type CurrencyCode = "SAR" | "AED" | "KWD" | "QAR" | "OMR" | "BHD";
+type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
+type Tab = "overview" | "tracks" | "categories" | "artists" | "occasions" | "hero" | "orders" | "reviews" | "users";
 
-const CURRENCIES: Record<CurrencyCode, { label: string; symbol: string; rate: number; digits: number }> = {
-  SAR: { label: "SAR ر.س", symbol: "ر.س", rate: 1, digits: 0 },
-  AED: { label: "AED د.إ", symbol: "د.إ", rate: 0.98, digits: 0 },
-  KWD: { label: "KWD د.ك", symbol: "د.ك", rate: 0.082, digits: 2 },
-  QAR: { label: "QAR ر.ق", symbol: "ر.ق", rate: 0.97, digits: 0 },
-  OMR: { label: "OMR ر.ع", symbol: "ر.ع", rate: 0.102, digits: 2 },
-  BHD: { label: "BHD د.ب", symbol: "د.ب", rate: 0.1, digits: 2 },
+type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
+const STATUS: Record<OrderStatus, string> = {
+  new: "جديد",
+  contacted: "تم التواصل",
+  in_progress: "قيد التنفيذ",
+  awaiting_review: "بانتظار المراجعة",
+  revision_requested: "مطلوب تعديل",
+  ready: "جاهز للتسليم",
+  delivered: "تم التسليم",
+  cancelled: "ملغي",
 };
 
-type LaylSelectOption = { value: string; label: string };
+const statusLabel = (status: string) => STATUS[status as OrderStatus] ?? status;
 
-function LaylSelect({
-  id,
-  value,
-  onChange,
-  options,
-  placeholder = "تحديد...",
-  ariaLabel,
-  variant = "default",
-}: {
-  id?: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: LaylSelectOption[];
-  placeholder?: string;
-  ariaLabel?: string;
-  variant?: "currency" | "default";
-}) {
-  const [open, setOpen] = useState(false);
-  const [dropUp, setDropUp] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
+const orderCodeOf = (details: string) =>
+  details.match(/رقم الطلب:\s*(LAYL-[A-Z0-9-]+)/)?.[1] ?? "—";
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [open]);
+const waNum = (phone: string) => {
+  const digits = phone.replace(/\D/g, "");
+  return digits.startsWith("0") ? "966" + digits.slice(1) : digits;
+};
 
-  const selected = options.find((opt) => opt.value === value);
-
-  const toggleOpen = () => {
-    if (!open && wrapRef.current) {
-      const rect = wrapRef.current.getBoundingClientRect();
-      setDropUp(window.innerHeight - rect.bottom < 220 && rect.top > 220);
-    }
-    setOpen((prev) => !prev);
-  };
-
-  return (
-    <div
-      ref={wrapRef}
-      className={`layl-select ${variant === "currency" ? "is-currency" : ""} ${open ? "open" : ""} ${dropUp ? "drop-up" : ""}`}
-    >
-      <button
-        id={id}
-        type="button"
-        className="layl-select-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={ariaLabel}
-        onClick={toggleOpen}
-      >
-        <span>{selected?.label ?? placeholder}</span>
-        <ChevronDown size={14} className="layl-select-chevron" />
-      </button>
-      {open && (
-        <div className="layl-select-menu" role="listbox" aria-label={ariaLabel}>
-          {options.map((opt) => {
-            const isSelected = opt.value === value;
-            return (
-              <button
-                key={`${opt.value}-${opt.label}`}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                className={isSelected ? "layl-select-opt active" : "layl-select-opt"}
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-              >
-                <span>{opt.label}</span>
-                {isSelected && <Check size={14} />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+const exportCsv = (rows: OrderRow[]) => {
+  const q = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  const head = [
+    "رقم الطلب",
+    "التاريخ",
+    "الاسم",
+    "العروس",
+    "المعرس",
+    "الدولة",
+    "طريقة التنفيذ",
+    "الجوال",
+    "النوع",
+    "النسخة",
+    "الإضافات",
+    "المرجع",
+    "تاريخ المناسبة",
+    "التفاصيل",
+    "الأعمال المختارة",
+    "الإجمالي (ر.س)",
+    "الحالة",
+  ];
+  const body = rows.map((order) =>
+    [
+      (order.order_number || (order.order_number || orderCodeOf(order.details))),
+      order.created_at.slice(0, 10),
+      order.name,
+      order.bride_name,
+      order.groom_name,
+      order.country,
+      order.execution_mode,
+      order.phone,
+      order.work_type,
+      order.version,
+      order.addons.join("، "),
+      order.reference,
+      order.event_date ?? "",
+      order.details,
+      Array.isArray(order.items) ? order.items.map((raw) => {
+        const item = raw as { title?: string; quantity?: number; unitPrice?: number };
+        return String(item.title ?? "") + " × " + String(item.quantity ?? 0) + " @ " + String(item.unitPrice ?? 0);
+      }).join("؛ ") : "",
+      String(order.total_amount ?? 0),
+      statusLabel(order.status),
+    ]
+      .map(q)
+      .join(","),
   );
-}
-
-function formatMoney(amountSAR: number, currency: CurrencyCode): string {
-  const cfg = CURRENCIES[currency] ?? CURRENCIES.SAR;
-  const converted = amountSAR * cfg.rate;
-  const formatted = cfg.digits === 0
-    ? Math.round(converted).toLocaleString("ar-SA")
-    : converted.toLocaleString("ar-SA", { minimumFractionDigits: cfg.digits, maximumFractionDigits: cfg.digits });
-  return `${formatted} ${cfg.symbol}`;
-}
-
-function TrackPrice({
-  track,
-  currency = "SAR",
-  compact = false,
-}: {
-  track: Pick<Track, "priceSAR" | "discountPriceSAR">;
-  currency?: CurrencyCode;
-  compact?: boolean;
-}) {
-  const activePrice = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR);
-  const discountPercent = getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR);
-  return (
-    <div className={compact ? "track-price-line compact" : "track-price-line"}>
-      {activePrice === null ? (
-        <strong className="track-price-current">متاحة للاستفسار</strong>
-      ) : (
-        <>
-          <strong className="track-price-current">{formatMoney(activePrice, currency)}</strong>
-          {discountPercent > 0 && track.priceSAR !== null && (
-            <>
-              <s className="track-price-old">{formatMoney(track.priceSAR, currency)}</s>
-              <span className="discount-pill">خصم {discountPercent}%</span>
-            </>
-          )}
-          {currency !== "SAR" && (
-            <small className="currency-hint">تقريبي ({activePrice.toLocaleString("ar-SA")} ر.س)</small>
-          )}
-        </>
-      )}
-    </div>
+  const url = URL.createObjectURL(
+    new Blob(["\ufeff" + [head.map(q).join(","), ...body].join("\n")], {
+      type: "text/csv;charset=utf-8",
+    }),
   );
-}
-
-const HERO_BANNERS = [
-  "/banners/hero-luxury-studio.webp",
-  "/banners/hero-celebration-hall.webp",
-  "/banners/hero-floral-aisle.webp",
-  "/banners/hero-sheilat-gold.webp",
-  "/banners/hero-poetry-quill.webp",
-  "/banners/hero-gift-mic.webp",
-];
-
-const FALLBACK_COVERS = [
-  "/covers/khadhak-ya-hath-qalbah.webp",
-  "/covers/aldar-althameen.webp",
-  "/covers/badr-altamam.webp",
-  "/covers/aqbalat-bilhoun.webp",
-  "/covers/ya-hathi-maak.webp",
-  "/covers/mzoon-alteeb.webp",
-  "/covers/mahrouz-bilrahman.webp",
-];
-
-function getFallbackTrackCover(track: Pick<Track, "title" | "artist" | "category">, index = 0): string {
-  const haystack = `${track.title} ${track.artist}`;
-  if (/خذاك|حظ قلب/.test(haystack)) return FALLBACK_COVERS[0]!;
-  if (/الدر الثمين|الجسمي/.test(haystack)) return FALLBACK_COVERS[1]!;
-  if (/بدر التمام|ديانا/.test(haystack)) return FALLBACK_COVERS[2]!;
-  if (/أقبلت|بالهون/.test(haystack)) return FALLBACK_COVERS[3]!;
-  if (/يا حظي|معاك/.test(haystack)) return FALLBACK_COVERS[4]!;
-  if (/مزون/.test(haystack)) return FALLBACK_COVERS[5]!;
-  if (/محروز/.test(haystack)) return FALLBACK_COVERS[6]!;
-  return FALLBACK_COVERS[index % FALLBACK_COVERS.length]!;
-}
-
-type WorkTypeOption = "زفة" | "زفة كورال" | "زفة موسيقية" | "زفة بدون موسيقى" | "معزوفة ناي وعود" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة";
-
-const FEATURED_ARTISTS: { name: string; image?: string }[] = [
-  { name: "عبدالمجيد عبدالله", image: "/covers/khadhak-ya-hath-qalbah.webp" },
-  { name: "حسين الجسمي", image: "/covers/aldar-althameen.webp" },
-  { name: "ديانا كرزون", image: "/covers/badr-altamam.webp" },
-  { name: "محمد عبده" },
-  { name: "راشد الماجد" },
-  { name: "ماجد المهندس" },
-  { name: "إسماعيل مبارك" },
-  { name: "غناء المجموعة", image: "/covers/mzoon-alteeb.webp" },
-];
-
-const SUB_OCCASIONS: { title: string; searchTerm: string; image: string }[] = [
-  { title: "زفات طلة", searchTerm: "طلة", image: "/covers/aqbalat-bilhoun.webp" },
-  { title: "زفات مسار", searchTerm: "مسار", image: "/covers/khadhak-ya-hath-qalbah.webp" },
-  { title: "زفات كوشة", searchTerm: "كوشة", image: "/covers/ya-hathi-maak.webp" },
-  { title: "زفات عريس", searchTerm: "عريس", image: "/covers/aldar-althameen.webp" },
-  { title: "زفات وداعية", searchTerm: "وداع", image: "/covers/badr-altamam.webp" },
-  { title: "زفات ملكة", searchTerm: "ملكة", image: "/covers/mzoon-alteeb.webp" },
-  { title: "زفات بدون موسيقى", searchTerm: "بدون موسيقى", image: "/covers/mahrouz-bilrahman.webp" },
-  { title: "شيلات أفراح", searchTerm: "شيلة", image: "/banners/hero-sheilat-gold.webp" },
-  { title: "معزوفات خاصة", searchTerm: "معزوف", image: "/banners/hero-poetry-quill.webp" },
-];
-
-const DEMO_CATEGORIES: PublicCategory[] = [
-  { id: "demo-cat-1", name: "زفات عرايس", slug: "bridal-zaffat", subtitle: "طلة • مسار • كوشة", coverImageUrl: "/covers/aqbalat-bilhoun.webp", sortOrder: 10 },
-  { id: "demo-cat-2", name: "زفات ملكة", slug: "engagement-zaffat", subtitle: "إطلالات ملكية فاخرة", coverImageUrl: "/covers/mzoon-alteeb.webp", sortOrder: 20 },
-  { id: "demo-cat-3", name: "شيلات", slug: "sheilat", subtitle: "زواج • تخرج • مناسبات", coverImageUrl: "/banners/hero-sheilat-gold.webp", sortOrder: 30 },
-  { id: "demo-cat-4", name: "زفات تخرج", slug: "graduation", subtitle: "أفراح التخرج والإنجاز", coverImageUrl: "/covers/aldar-althameen.webp", sortOrder: 40 },
-  { id: "demo-cat-5", name: "معزوفات", slug: "instrumentals", subtitle: "ناي • عود • موسيقى", coverImageUrl: "/banners/hero-poetry-quill.webp", sortOrder: 50 },
-];
-
-const DEMO_TRACKS: Track[] = [
-  {
-    id: "demo-track-1",
-    title: "زفة خذاك يا حظ قلبه",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "04:15",
-    description: "أداء: عبدالمجيد عبدالله · طلة - مسار",
-    featured: true,
-    sortOrder: 10,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "عبدالمجيد عبدالله",
-    versions: ["full", "daf", "fx"],
-    youtubeUrl: "https://www.youtube.com/@studio-layl",
-    lyrics: "",
-    plays: 1420,
-    priceSAR: 1490,
-    discountPriceSAR: 990,
-    coverImageUrl: "/covers/khadhak-ya-hath-qalbah.webp",
-  },
-  {
-    id: "demo-track-2",
-    title: "زفة الدر الثمين",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "03:50",
-    description: "أداء: حسين الجسمي · فخامة ملكية",
-    featured: true,
-    sortOrder: 20,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "حسين الجسمي",
-    versions: ["full", "daf", "pure"],
-    youtubeUrl: "https://www.youtube.com/@studio-layl",
-    lyrics: "",
-    plays: 980,
-    priceSAR: 1650,
-    discountPriceSAR: 1150,
-    coverImageUrl: "/covers/aldar-althameen.webp",
-  },
-  {
-    id: "demo-track-3",
-    title: "زفة بدر التمام",
-    category: "زفات ملكة",
-    categoryId: "demo-cat-2",
-    publicationStatus: "published",
-    duration: "04:05",
-    description: "أداء: ديانا كرزون · دخلة هادئة",
-    featured: true,
-    sortOrder: 30,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "ديانا كرزون",
-    versions: ["full", "fx"],
-    youtubeUrl: "https://www.youtube.com/@studio-layl",
-    lyrics: "",
-    plays: 860,
-    priceSAR: 1290,
-    discountPriceSAR: null,
-    coverImageUrl: "/covers/badr-altamam.webp",
-  },
-  {
-    id: "demo-track-4",
-    title: "زفة أقبلت بالهون تمشي",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "04:30",
-    description: "أداء: عبدالمجيد عبدالله · مسار وكوشة",
-    featured: true,
-    sortOrder: 40,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "عبدالمجيد عبدالله",
-    versions: ["full", "daf", "fx"],
-    youtubeUrl: "https://www.youtube.com/@studio-layl",
-    lyrics: "",
-    plays: 1120,
-    priceSAR: 1550,
-    discountPriceSAR: 1090,
-    coverImageUrl: "/covers/aqbalat-bilhoun.webp",
-  },
-  {
-    id: "demo-track-5",
-    title: "زفة يا حظي معاك",
-    category: "زفات ملكة",
-    categoryId: "demo-cat-2",
-    publicationStatus: "published",
-    duration: "03:45",
-    description: "أداء: عبدالمجيد عبدالله · كوشة",
-    featured: false,
-    sortOrder: 50,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "عبدالمجيد عبدالله",
-    versions: ["full", "daf"],
-    youtubeUrl: null,
-    lyrics: "",
-    plays: 640,
-    priceSAR: 1190,
-    discountPriceSAR: 890,
-    coverImageUrl: "/covers/ya-hathi-maak.webp",
-  },
-  {
-    id: "demo-track-6",
-    title: "زفة مزون الطيب (بدون موسيقى)",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "04:10",
-    description: "أداء: غناء المجموعة · دف ومؤثرات",
-    featured: true,
-    sortOrder: 60,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "غناء المجموعة",
-    versions: ["daf", "fx", "pure"],
-    youtubeUrl: null,
-    lyrics: "",
-    plays: 910,
-    priceSAR: 1350,
-    discountPriceSAR: 950,
-    coverImageUrl: "/covers/mzoon-alteeb.webp",
-  },
-  {
-    id: "demo-track-7",
-    title: "زفة محروز بالرحمن (بدون موسيقى)",
-    category: "زفات عرايس",
-    categoryId: "demo-cat-1",
-    publicationStatus: "published",
-    duration: "03:55",
-    description: "أداء: غناء المجموعة · صافي بدون موسيقى",
-    featured: false,
-    sortOrder: 70,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "غناء المجموعة",
-    versions: ["fx", "pure"],
-    youtubeUrl: null,
-    lyrics: "",
-    plays: 730,
-    priceSAR: 1100,
-    discountPriceSAR: null,
-    coverImageUrl: "/covers/mahrouz-bilrahman.webp",
-  },
-  {
-    id: "demo-track-8",
-    title: "شيلة فخر الأمسيات (تنفيذ بالأسماء)",
-    category: "شيلات",
-    categoryId: "demo-cat-3",
-    publicationStatus: "published",
-    duration: "03:35",
-    description: "شيلة حماسية للزواج والتخرج",
-    featured: true,
-    sortOrder: 80,
-    audioUrl: null,
-    hasAudioPreview: false,
-    artist: "إسماعيل مبارك",
-    versions: ["full", "daf", "fx"],
-    youtubeUrl: null,
-    lyrics: "",
-    plays: 540,
-    priceSAR: 950,
-    discountPriceSAR: 690,
-    coverImageUrl: "/banners/hero-sheilat-gold.webp",
-  },
-];
-
-const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: string }[] = [
-  { label: "زفة باسم العروسين", workType: "زفة" },
-  { label: "شيلة خاصة بالأسماء", workType: "شيلة" },
-  { label: "كتابة قصيدة خاصة", workType: "زفة", addon: "كتابة قصيدة خاصة" },
-  { label: "إلقاء شعري في المقدمة", workType: "زفة", addon: "إلقاء شعري في المقدمة" },
-  { label: "إهداء صوتي لمناسبة", workType: "إهداء صوتي" },
-  { label: "مونتاج فيديو 4K", workType: "زفة", addon: "مونتاج فيديو 4K" },
-  { label: "معزوفة ناي وعود خاصة", workType: "معزوفة ناي وعود" },
-];
-const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const waNum = (p: string) => {
-  const d = p.replace(/\D/g, "");
-  return d.startsWith("0") ? "966" + d.slice(1) : d;
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "studio-layl-orders.csv";
+  anchor.click();
+  URL.revokeObjectURL(url);
 };
 
-const VL: Record<string, string> = {
-  fx: "بدون موسيقى",
-  daf: "إيقاع ودف",
-  full: "موسيقى كاملة",
-  pure: "صافي",
-};
-const ADDS = ["كتابة قصيدة خاصة", "إلقاء شعري في المقدمة", "مونتاج فيديو 4K", "تسليم مستعجل VIP"];
-const MOODS = ["الكل", "هادئ", "حماسي", "فخم", "ترحيبي", "عاطفي"];
-const CONTACTS: [string, string, string][] = [
-  ["واتساب خارج المملكة", "+966505174857", "https://wa.me/966505174857"],
-  ["يوتيوب", "@studio-layl", "https://www.youtube.com/@studio-layl"],
-  ["إنستغرام", "@zafat05", "https://www.instagram.com/zafat05"],
-  ["تيك توك", "@lm.2500", "https://www.tiktok.com/@lm.2500"],
-];
-const contactIcon = (href: string) => {
-  if (href.startsWith("tel:")) return <Phone size={17} />;
-  if (href.startsWith("mailto:")) return <Mail size={17} />;
-  if (href.includes("youtube")) return <Youtube size={17} />;
-  if (href.includes("instagram")) return <Instagram size={17} />;
-  if (href.includes("tiktok")) return <Music2 size={17} />;
-  return <MessageCircle size={17} />;
-};
-const WHATSAPP_NUMBER = "966505174857";
-const moodOf = (t: Track) => {
-  const text = `${t.title} ${t.description} ${t.category}`;
-  if (/هادئ|هادئة|تحرس|رقيق|رقيقة|ناعم|ناعمة|بالهون|دافئة/i.test(text)) return "هادئ";
-  if (/ترحيب|عرضة|فخر|حماس|شيلة/i.test(text)) return "حماسي";
-  if (/فخم|فخمة|مهابة|ملكة|كوشة/i.test(text)) return "فخم";
-  if (/عاطف|ذكرى|إهداء|حب/i.test(text)) return "عاطفي";
-  return "ترحيبي";
-};
-const greeting = () => {
-  const h = new Date().getHours();
-  return h < 12
-    ? "صباح يحمل لكم بداية جميلة"
-    : h < 17
-      ? "مساء يليق بتفاصيلكم"
-      : "ليلتكم أجمل مع استوديو ليل الأمسيات";
-};
-type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
-
-const HERO_FALLBACK: HeroSlideView[] = [
-  {
-    id: "fallback-luxury",
-    kicker: "زفات ليل الأمسيات",
-    title: "متجرك الأول للزفات الخاصة.",
-    body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
-    ctaLabel: "اكتشف الزفات",
-    ctaAction: "category",
-    targetCategoryId: null,
-    targetCategoryName: "زفات عرايس",
-    imageUrl: HERO_BANNERS[0]!,
-    previewTrackId: null,
-    sortOrder: 10,
-  },
-  {
-    id: "fallback-celebration",
-    kicker: "تنظيم متكامل",
-    title: "مناسبتك بإدارة احترافية كاملة.",
-    body: "تنظيم متكامل من الفكرة حتى التنفيذ لأرقى ليالي الزفاف والملكات.",
-    ctaLabel: "احجز زفتك الآن",
-    ctaAction: "request",
-    targetCategoryId: null,
-    imageUrl: HERO_BANNERS[1]!,
-    previewTrackId: null,
-    sortOrder: 20,
-  },
-  {
-    id: "fallback-floral",
-    kicker: "زفاتكم بدون توتر",
-    title: "حنا ننفذ زفتك بكل التفاصيل.",
-    body: "دخلة العروس والكوشة والمسار بتنسيق صوتي متقن يليق بأجمل لحظاتكم.",
-    ctaLabel: "اطلب زفّتك الخاصة",
-    ctaAction: "request",
-    targetCategoryId: null,
-    imageUrl: HERO_BANNERS[2]!,
-    previewTrackId: null,
-    sortOrder: 30,
-  },
-  {
-    id: "fallback-sheilat",
-    kicker: "شيلات ليل الأمسيات",
-    title: "صمّم شيلتك بأجمل الأصوات.",
-    body: "شيلات زواج، تخرج، مواليد، ترقية، وتقاعد تُنفّذ بالأسماء وبأعلى جودة.",
-    ctaLabel: "استكشف الشيلات",
-    ctaAction: "category",
-    targetCategoryId: null,
-    targetCategoryName: "شيلات",
-    imageUrl: HERO_BANNERS[3]!,
-    previewTrackId: null,
-    sortOrder: 40,
-  },
-  {
-    id: "fallback-poetry",
-    kicker: "سحر القصيد",
-    title: "نكتب لك أجمل الأشعار وبأحلى القوافي.",
-    body: "قصائد خاصة تُصاغ لأسماء العروس والعريس وتُلقى بصوت فخم في مقدمة الزفة.",
-    ctaLabel: "اطلب قصيدة خاصة",
-    ctaAction: "request",
-    targetCategoryId: null,
-    imageUrl: HERO_BANNERS[4]!,
-    previewTrackId: null,
-    sortOrder: 50,
-  },
-  {
-    id: "fallback-gifts",
-    kicker: "إهداءات صوتية",
-    title: "أهدِ لأحبابك لحظة ما توصف.",
-    body: "وخلّي هديتك توصل بإحساس يليق فيهم في كل مناسباتهم السعيدة.",
-    ctaLabel: "ابدأ إهداءك الآن",
-    ctaAction: "request",
-    targetCategoryId: null,
-    imageUrl: HERO_BANNERS[5]!,
-    previewTrackId: null,
-    sortOrder: 60,
-  },
-];
-export default function App({ initialCategory }: { initialCategory?: string } = {}) {
-  const [theme, setTheme] = useState<"dark" | "light">("light");
-  const themeLoaded = useRef(false);
-  const fetchTracks = useServerFn(listTracks);
-  const recordTrackPlay = useServerFn(incrementTrackPlay);
-  const refreshAudio = useServerFn(refreshTrackAudio);
+export default function AdminDashboard() {
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
   const queryClient = useQueryClient();
-  const { data: fetchedTracks = [], isLoading: loadingTracks } = useQuery({
-    queryKey: ["tracks"],
-    queryFn: () => fetchTracks(),
-  });
-  const { data: fetchedCategories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
-  const isDemoCatalog = !loadingTracks && fetchedTracks.length === 0;
-  const tracks = useMemo(
-    () => (fetchedTracks.length ? fetchedTracks : loadingTracks ? [] : DEMO_TRACKS),
-    [fetchedTracks, loadingTracks],
-  );
-  const categories = useMemo(
-    () => (fetchedCategories.length ? fetchedCategories : isDemoCatalog ? DEMO_CATEGORIES : []),
-    [fetchedCategories, isDemoCatalog],
-  );
-  const { data: fetchedHeroSlides = [] } = useQuery<PublicHeroSlide[]>({
-    queryKey: ["hero-slides"],
-    queryFn: () => listHeroSlides(),
-    staleTime: 5 * 60 * 1000,
-  });
-  const heroSlides: HeroSlideView[] = fetchedHeroSlides.length ? fetchedHeroSlides : HERO_FALLBACK;
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const favoritesLoaded = useRef(false);
-  const [category, setCategory] = useState(initialCategory ?? "الكل"),
-    [search, setSearch] = useState(""),
-    [artistFilter, setArtistFilter] = useState("الكل"),
-    [moodFilter, setMoodFilter] = useState("الكل"),
-    [sortBy, setSortBy] = useState("featured"),
-    [playing, setPlaying] = useState<string | null>(null),
-    [onlyFav, setOnlyFav] = useState(false),
-    [onlyDiscounts, setOnlyDiscounts] = useState(false),
-    [request, setRequest] = useState(false),
-    [menu, setMenu] = useState(false),
-    [toast, setToast] = useState(""),
-    [dock, setDock] = useState<string | null>(null),
-    [dockExpanded, setDockExpanded] = useState(true),
-    [mode, setMode] = useState("fx"),
-    [ver, setVer] = useState("all"),
-    [preset, setPreset] = useState(""),
-    [time, setTime] = useState(0),
-    [dur, setDur] = useState(0),
-    [detailsFor, setDetailsFor] = useState<Track | null>(null);
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const cartLoaded = useRef(false);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
-  const [quickQuery, setQuickQuery] = useState("");
-  const [openDropdown, setOpenDropdown] = useState<"categories" | "request" | "artists" | null>(null);
-  const [showScrollTop, setShowScrollTop] = useState(false);
-  const [requestWorkType, setRequestWorkType] = useState<WorkTypeOption>("زفة");
-  const [requestAddon, setRequestAddon] = useState<string | undefined>(undefined);
-  const [currency, setCurrency] = useState<CurrencyCode>("SAR");
-  const currencyLoaded = useRef(false);
-  const [heroSlide, setHeroSlide] = useState(0);
-  const [heroPaused, setHeroPaused] = useState(false);
-  const audio = useRef<HTMLAudioElement>(null),
-    cartTriggerRef = useRef<HTMLButtonElement>(null),
-    bestSellerTrackRef = useRef<HTMLDivElement>(null),
-    artistsTrackRef = useRef<HTMLDivElement>(null),
-    quickSearchInputRef = useRef<HTMLInputElement>(null),
-    deep = useRef(false),
-    countedPlays = useRef(new Set<string>());
-  const closeCartDrawer = () => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-    setCartOpen(false);
-    window.requestAnimationFrame(() => cartTriggerRef.current?.focus());
-  };
-  useEffect(() => {
-    if (!themeLoaded.current) {
-      themeLoaded.current = true;
-      const saved = localStorage.getItem("layl-theme-v2");
-      if (saved === "dark" || saved === "light") {
-        document.documentElement.dataset["theme"] = saved;
-        if (saved !== theme) {
-          setTheme(saved);
-          return;
-        }
-      }
-    }
-    document.documentElement.dataset["theme"] = theme;
-    localStorage.setItem("layl-theme-v2", theme);
-  }, [theme]);
-  useEffect(() => {
-    if (!currencyLoaded.current) {
-      currencyLoaded.current = true;
-      const saved = localStorage.getItem("layl-currency") as CurrencyCode | null;
-      if (saved && saved in CURRENCIES && saved !== currency) {
-        setCurrency(saved);
-        return;
-      }
-    }
-    localStorage.setItem("layl-currency", currency);
-  }, [currency]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (quickSearchOpen) setQuickSearchOpen(false);
-      else if (detailsFor) setDetailsFor(null);
-      else if (request) setRequest(false);
-      else if (cartOpen) closeCartDrawer();
-      else if (openDropdown) setOpenDropdown(null);
-      else if (menu) setMenu(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [quickSearchOpen, detailsFor, request, cartOpen, openDropdown, menu]);
-  useEffect(() => {
-    if (quickSearchOpen) {
-      window.requestAnimationFrame(() => quickSearchInputRef.current?.focus());
-    }
-  }, [quickSearchOpen]);
-  useEffect(() => {
-    const onScrollVisibility = () => setShowScrollTop(window.scrollY > 420);
-    onScrollVisibility();
-    window.addEventListener("scroll", onScrollVisibility, { passive: true });
-    return () => window.removeEventListener("scroll", onScrollVisibility);
-  }, []);
-  useEffect(() => {
-    if (!favoritesLoaded.current) {
-      favoritesLoaded.current = true;
-      try {
-        const saved = JSON.parse(localStorage.getItem("layl-favorites") || "[]");
-        if (Array.isArray(saved) && saved.length) {
-          setFavorites(saved);
-          return;
-        }
-      } catch {
-        /* ignore malformed localStorage */
-      }
-    }
-    localStorage.setItem("layl-favorites", JSON.stringify(favorites));
-  }, [favorites]);
-  useEffect(() => {
-    if (!cartLoaded.current) {
-      cartLoaded.current = true;
-      try {
-        const saved = JSON.parse(localStorage.getItem("layl-cart") || "[]");
-        const valid = Array.isArray(saved)
-          ? saved.filter((item) => typeof item.trackId === "string" && Number.isInteger(item.quantity) && item.quantity > 0)
-          : [];
-        if (valid.length) {
-          setCart(valid);
-          return;
-        }
-      } catch {
-        /* ignore malformed localStorage */
-      }
-    }
-    localStorage.setItem("layl-cart", JSON.stringify(cart));
-  }, [cart]);
-  useEffect(() => {
-    if (heroPaused || heroSlides.length < 2) return;
-    const timer = window.setInterval(
-      () => setHeroSlide((current) => (current + 1) % heroSlides.length),
-      6500,
-    );
-    return () => window.clearInterval(timer);
-  }, [heroPaused, heroSlides.length]);
-  useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const revealItems = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
-    const parallaxItems = Array.from(document.querySelectorAll<HTMLElement>("[data-parallax]"));
-    document.documentElement.classList.add("motion-ready");
-    if (!("IntersectionObserver" in window))
-      revealItems.forEach((item) => item.classList.add("is-visible"));
-    const observer =
-      "IntersectionObserver" in window
-        ? new IntersectionObserver(
-            (entries) => {
-              entries.forEach((entry) => {
-                if (entry.isIntersecting) entry.target.classList.add("is-visible");
-              });
-            },
-            { rootMargin: "0px 0px -10% 0px", threshold: 0.08 },
-          )
-        : null;
-    revealItems.forEach((item) => observer?.observe(item));
-    let frame = 0;
-    const updateParallax = () => {
-      frame = 0;
-      if (reduceMotion) return;
-      const midpoint = window.innerHeight / 2;
-      parallaxItems.forEach((item) => {
-        const rect = item.getBoundingClientRect();
-        const distance = midpoint - (rect.top + rect.height / 2);
-        const intensity = Number(item.dataset["parallax"] || 0.08);
-        const offset = Math.max(-24, Math.min(24, distance * intensity));
-        item.style.setProperty("--parallax-y", `${offset.toFixed(1)}px`);
-      });
-    };
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateParallax);
-    };
-    updateParallax();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      observer?.disconnect();
-      document.documentElement.classList.remove("motion-ready");
-      window.removeEventListener("scroll", onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-  const artists = useMemo(() => ["الكل", ...new Set(tracks.map((t) => t.artist))], [tracks]);
-  const discountedTracks = useMemo(
-    () => tracks.filter((track) => getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR) > 0),
-    [tracks],
-  );
-  const visible = useMemo(() => {
-    const filtered = tracks.filter(
-      (t) =>
-        (category === "الكل" ||
-          (category === "زفات عرايس" ? t.category === "زفات عرايس" || t.category === "زفات" : t.category === category)) &&
-        (ver === "all" || t.versions.includes(ver)) &&
-        (artistFilter === "الكل" || t.artist === artistFilter) &&
-        (moodFilter === "الكل" || moodOf(t) === moodFilter) &&
-        (!onlyFav || favorites.includes(t.id)) &&
-        (!onlyDiscounts || getTrackDiscountPercent(t.priceSAR, t.discountPriceSAR) > 0) &&
-        `${t.title} ${t.artist} ${t.description}`.toLowerCase().includes(search.toLowerCase()),
-    );
-    return [...filtered].sort((a, b) => {
-      if (sortBy === "plays") return b.plays - a.plays;
-      if (sortBy === "title") return a.title.localeCompare(b.title, "ar");
-      if (sortBy === "newest") return b.id.localeCompare(a.id);
-      return Number(b.featured) - Number(a.featured);
-    });
-  }, [tracks, category, onlyFav, onlyDiscounts, favorites, search, ver, artistFilter, moodFilter, sortBy]);
-  const notify = (s: string) => {
-    setToast(s);
-    window.setTimeout(() => setToast(""), 2800);
-  };
-  const copy = async (v: string) => {
+
+  const handleLogout = async (confirm = true) => {
+    if (loggingOut) return;
+    if (confirm && !window.confirm("هل تريد تسجيل الخروج من لوحة الإدارة؟")) return;
+    setLoggingOut(true);
     try {
-      await navigator.clipboard.writeText(v);
-      notify("تم النسخ: " + v);
+      await adminLogout();
     } catch {
-      notify("تعذّر النسخ، انسخه يدوياً");
+      window.alert("تعذر تأكيد إبطال الجلسة على الخادم. سيتم إنهاء الجلسة في هذه الصفحة؛ أعد تسجيل الدخول للتحقق.");
+    } finally {
+      queryClient.clear();
+      setSession(null);
+      setLoggingOut(false);
     }
   };
-  const addToCart = (track: Track) => {
-    if (getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null) {
-      notify("لم يحدد الاستوديو سعر هذا العمل بعد.");
-      return;
-    }
-    setCart((current) => {
-      const existing = current.find((item) => item.trackId === track.id);
-      if (existing) return current.map((item) => item.trackId === track.id ? { ...item, quantity: Math.min(20, item.quantity + 1) } : item);
-      return [...current, { trackId: track.id, quantity: 1 }];
-    });
-    notify("تمت إضافة العمل إلى السلة.");
-  };
-  const changeCartQuantity = (trackId: string, delta: number) => {
-    setCart((current) => current
-      .map((item) => item.trackId === trackId ? { ...item, quantity: Math.max(0, Math.min(20, item.quantity + delta)) } : item)
-      .filter((item) => item.quantity > 0));
-  };
-  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
-  const cartTracks = cart.map((item) => ({ ...item, track: tracks.find((track) => track.id === item.trackId) })).filter((item): item is CartLine & { track: Track } => !!item.track);
-  const cartTotal = cartTracks.reduce((total, item) => total + (getActiveTrackPrice(item.track.priceSAR, item.track.discountPriceSAR) ?? 0) * item.quantity, 0);
-  const stop = () => {
-    audio.current?.pause();
-    setPlaying(null);
-  };
-  const start = async (t: Track) => {
-    stop();
-    setTime(0);
-    setDur(0);
-    if (!t.hasAudioPreview || !audio.current) {
-      setDock(null);
-      if (!t.hasAudioPreview && t.youtubeUrl) {
-        window.open(t.youtubeUrl, "_blank", "noopener,noreferrer");
-        notify("فتحنا معاينة العمل على يوتيوب.");
-        return;
-      }
-      notify("المعاينة الصوتية غير متاحة لهذا العمل حاليًا.");
-      return;
-    }
-    setDock(t.id);
-    try {
-      const refreshed = await refreshAudio({ data: { trackId: t.id } });
-      queryClient.setQueryData<Track[]>(["tracks"], (current) =>
-        current?.map((item) => item.id === t.id ? { ...item, audioUrl: refreshed.audioUrl } : item),
-      );
-      if (!audio.current) throw new Error("Audio player unavailable");
-      audio.current.src = refreshed.audioUrl;
-      const savedPosition = Number(localStorage.getItem(`layl-position-${t.id}`) || 0);
-      if (savedPosition > 0) audio.current.currentTime = savedPosition;
-      await audio.current.play();
-      setPlaying(t.id);
-    } catch {
-      setPlaying(null);
-      notify("تعذر تشغيل المعاينة الآن. حاول مرة أخرى لاحقًا.");
-    }
-  };
-  const pick = (t: Track) => {
-    const m = t.versions.includes(mode) ? mode : t.versions[0] || "fx";
-    setMode(m);
-    start(t);
-  };
-  const play = (t: Track) => (playing === t.id ? stop() : pick(t));
-  const step = (d: number) => {
-    if (!visible.length) return;
-    const k = visible.findIndex((x) => x.id === dock);
-    const n = visible[(k + d + visible.length) % visible.length];
-    if (n) pick(n);
-  };
-  const cur = tracks.find((t) => t.id === dock);
-  const seek = (v: number) => {
-    setTime(v);
-    if (cur?.audioUrl && audio.current) audio.current.currentTime = v;
-  };
-  const share = (t: Track) =>
-    copy(`${window.location.origin}${window.location.pathname}?work=${t.id}`);
+
   useEffect(() => {
-    const w = new URLSearchParams(window.location.search).get("work");
-    if (!w || deep.current || !tracks.some((t) => t.id === w)) return;
-    deep.current = true;
-    setDock(w);
-    window.setTimeout(() => {
-      const work = document.getElementById("w-" + w);
-      if (work) window.scrollTo({ top: work.offsetTop - 80, behavior: "smooth" });
-    }, 300);
-  }, [tracks]);
-  const order = (t?: Track, workTypeOverride: WorkTypeOption = "زفة", addonOverride?: string) => {
-    setPreset(t ? t.title : "");
-    setRequestWorkType(workTypeOverride);
-    setRequestAddon(addonOverride);
-    setRequest(true);
-  };
-  const scrollToLibraryWithFilter = (opts: {
-    cat?: string;
-    artist?: string;
-    version?: string;
-    query?: string;
-  }) => {
-    if (opts.cat !== undefined) setCategory(opts.cat);
-    if (opts.artist !== undefined) setArtistFilter(opts.artist);
-    if (opts.version !== undefined) setVer(opts.version);
-    if (opts.query !== undefined) setSearch(opts.query);
-    setOnlyFav(false);
-    setOnlyDiscounts(false);
-    setOpenDropdown(null);
-    setMenu(false);
-    window.requestAnimationFrame(() => {
-      document.getElementById("library")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  };
-  const scrollCarousel = (ref: React.RefObject<HTMLDivElement | null>, delta: number) => {
-    ref.current?.scrollBy({ left: delta, behavior: "smooth" });
-  };
-  const artistShowcase = useMemo(() => {
-    const byName = new Map<string, string | undefined>();
-    FEATURED_ARTISTS.forEach((a) => byName.set(a.name, a.image));
-    tracks.forEach((t, idx) => {
-      if (!t.artist) return;
-      if (!byName.has(t.artist) || !byName.get(t.artist)) {
-        byName.set(t.artist, t.coverImageUrl || getFallbackTrackCover(t, idx));
-      }
-    });
-    return Array.from(byName.entries()).map(([name, image]) => ({ name, image }));
-  }, [tracks]);
-  const quickSearchMatches = useMemo(() => {
-    const q = quickQuery.trim().toLowerCase();
-    const list = q
-      ? tracks.filter((t) => `${t.title} ${t.artist} ${t.category} ${t.description}`.toLowerCase().includes(q))
-      : [...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays);
-    return list.slice(0, 6);
-  }, [tracks, quickQuery]);
-  const activeHeroIndex = Math.min(heroSlide, heroSlides.length - 1);
-  const activeHeroSlide = heroSlides[activeHeroIndex] ?? HERO_FALLBACK[0]!;
-  const activeHeroCategory =
-    categories.find((item) => item.id === activeHeroSlide.targetCategoryId) ??
-    categories.find((item) => item.name === activeHeroSlide.targetCategoryName);
-  const activeHeroTrack =
-    tracks.find((item) => item.id === activeHeroSlide.previewTrackId) ??
-    (activeHeroCategory ? tracks.find((item) => item.category === activeHeroCategory.name) : undefined) ??
-    tracks.find((item) => item.featured);
-  const spotlightTrack =
-    tracks.find((item) => item.hasAudioPreview && item.featured) ??
-    tracks.find((item) => item.hasAudioPreview) ??
-    activeHeroTrack ??
-    tracks[0];
-  const heroImage =
-    activeHeroSlide.imageUrl ||
-    HERO_BANNERS[activeHeroIndex % HERO_BANNERS.length] ||
-    "/banner-hero.webp";
-  const handleHeroAction = () => {
-    if (activeHeroSlide.ctaAction === "request") {
-      order();
-      return;
-    }
-    if (activeHeroCategory) {
-      setCategory(activeHeroCategory.name);
-      const library = document.querySelector<HTMLElement>("#library");
-      if (library) window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
-      return;
-    }
-    const library = document.querySelector<HTMLElement>("#library");
-    if (library) window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
-  };
+    adminSession()
+      .then(setSession)
+      .catch(() => setSession(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return <AdminLoading />;
+  }
+  if (!session) {
+    return (
+      <AdminShell>
+        <AdminLogin onSuccess={setSession} />
+      </AdminShell>
+    );
+  }
+  if (!["admin", "editor", "viewer"].includes(session.role)) {
+    return (
+      <AdminShell>
+        <div className="admin-access-denied">
+          <ShieldCheck size={34} />
+          <h1>لا تملك صلاحية الإدارة</h1>
+          <p>هذه المساحة متاحة فقط للمستخدم صاحب دور admin.</p>
+          <button
+            className="admin-primary"
+            onClick={() => void handleLogout()}
+          >
+            <LogOut size={16} /> تسجيل الخروج
+          </button>
+        </div>
+      </AdminShell>
+    );
+  }
   return (
-    <div className="shell">
-      <audio
-        ref={audio}
-        preload="none"
-        onPlay={() => {
-          if (cur?.id && !countedPlays.current.has(cur.id)) {
-            countedPlays.current.add(cur.id);
-            void recordTrackPlay({ data: { trackId: cur.id } }).catch((error) => {
-              console.warn("[Studio] Could not record play count", error);
-            });
-          }
-        }}
-        onEnded={() => setPlaying(null)}
-        onTimeUpdate={(e) => {
-          setTime(e.currentTarget.currentTime);
-          setDur(e.currentTarget.duration || 0);
-          if (cur?.id && e.currentTarget.currentTime > 0)
-            localStorage.setItem(`layl-position-${cur.id}`, String(e.currentTarget.currentTime));
-        }}
-      />
-      <div className="newdesign-announcement">
-        <span>زفات وشيلات خاصة لأرقى مناسبات الخليج • الطلب عبر الموقع أو</span>
-        <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer" dir="ltr">
-          +966505174857 <MessageCircle size={13} />
-        </a>
-      </div>
-      <header className="top">
-        <button
-          type="button"
-          className="icon-btn mobile-menu-start"
-          onClick={() => setMenu(!menu)}
-          aria-label="القائمة"
-        >
-          {menu ? <X size={18} /> : <Menu size={18} />}
-        </button>
-        <a className="brand" href={initialCategory ? "/" : "#home"}>
-          <img
-            className="brand-logo"
-            src="/logo.webp"
-            alt="شعار استوديو ليل الأمسيات"
-            width={52}
-            height={52}
-          />
-          <span>
-            <b>استوديو ليل الأمسيات</b>
-            <small>STUDIO LAYL</small>
-          </span>
-        </a>
-        <nav className={menu ? "nav open" : "nav"}>
-          <div className="mobile-nav-settings">
-            <LaylSelect
-              id="mobile-currency-select"
-              variant="currency"
-              ariaLabel="تحديد العملة"
-              value={currency}
-              onChange={(val) => setCurrency(val as CurrencyCode)}
-              options={(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => ({
-                value: code,
-                label: CURRENCIES[code].label,
-              }))}
-            />
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-label="تبديل المظهر"
-            >
-              {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
-          </div>
-          <a href={initialCategory ? "/" : "#home"} onClick={() => setMenu(false)}>
-            الرئيسية
-          </a>
-          <div className={openDropdown === "categories" ? "nav-item-drop open" : "nav-item-drop"}>
-            <button
-              type="button"
-              className="nav-drop-trigger"
-              aria-expanded={openDropdown === "categories"}
-              onClick={() => setOpenDropdown((curr) => (curr === "categories" ? null : "categories"))}
-            >
-              الأقسام <ChevronDown size={14} />
-            </button>
-            <div className="nav-drop-panel">
-              <button type="button" onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all", query: "" })}>
-                جميع الأعمال <span>{tracks.length}</span>
-              </button>
-              {categories.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  onClick={() => scrollToLibraryWithFilter({ cat: item.name, artist: "الكل", version: "all", query: "" })}
-                >
-                  {item.name}
-                </button>
-              ))}
-              {SUB_OCCASIONS.slice(0, 4).map((sub) => (
-                <button
-                  type="button"
-                  key={sub.title}
-                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
-                >
-                  {sub.title}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className={openDropdown === "request" ? "nav-item-drop open" : "nav-item-drop"}>
-            <button
-              type="button"
-              className="nav-drop-trigger"
-              aria-expanded={openDropdown === "request"}
-              onClick={() => setOpenDropdown((curr) => (curr === "request" ? null : "request"))}
-            >
-              طلب جديد <ChevronDown size={14} />
-            </button>
-            <div className="nav-drop-panel">
-              {CUSTOM_SERVICE_LINKS.map((svc) => (
-                <button
-                  type="button"
-                  key={svc.label}
-                  onClick={() => {
-                    setOpenDropdown(null);
-                    setMenu(false);
-                    order(undefined, svc.workType, svc.addon);
-                  }}
-                >
-                  {svc.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className={openDropdown === "artists" ? "nav-item-drop open" : "nav-item-drop"}>
-            <button
-              type="button"
-              className="nav-drop-trigger"
-              aria-expanded={openDropdown === "artists"}
-              onClick={() => setOpenDropdown((curr) => (curr === "artists" ? null : "artists"))}
-            >
-              كبار الفنانين <ChevronDown size={14} />
-            </button>
-            <div className="nav-drop-panel">
-              {artistShowcase.slice(0, 8).map((art) => (
-                <button
-                  type="button"
-                  key={art.name}
-                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: art.name })}
-                >
-                  {art.name}
-                </button>
-              ))}
-            </div>
-          </div>
-          <a href={initialCategory ? "/#browse-versions" : "#browse-versions"} onClick={() => setMenu(false)}>
-            تصفح النسخ
-          </a>
-          <a href={initialCategory ? "/#about" : "#about"} onClick={() => setMenu(false)}>
-            عن الاستوديو
-          </a>
-          <button
-            className="nav-cta"
-            onClick={() => {
-              order();
-              setMenu(false);
-            }}
-          >
-            اطلب زفتك <ArrowUpLeft size={15} />
-          </button>
-        </nav>
-        <div className="top-actions">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => setQuickSearchOpen(true)}
-            aria-label="بحث سريع"
-            title="بحث سريع"
-          >
-            <Search size={17} />
-          </button>
-          <LaylSelect
-            id="currency-select"
-            variant="currency"
-            ariaLabel="تحديد العملة"
-            value={currency}
-            onChange={(val) => setCurrency(val as CurrencyCode)}
-            options={(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => ({
-              value: code,
-              label: CURRENCIES[code].label,
-            }))}
-          />
-          <button
-            ref={cartTriggerRef}
-            className="icon-btn cart-trigger"
-            onClick={() => setCartOpen(true)}
-            aria-label={`سلة الطلبات، ${cartCount} قطعة`}
-          >
-            <ShoppingCart size={18} />
-            {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
-          </button>
-          <button
-            className="icon-btn theme-toggle-btn"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            aria-label="تبديل المظهر"
-          >
-            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
-        </div>
-      </header>
-      <main>
-        {!initialCategory && <>
-        <section
-          className="hero hero-carousel hero-cinematic"
-          id="home"
-          onMouseEnter={() => setHeroPaused(true)}
-          onMouseLeave={() => setHeroPaused(false)}
-          aria-label="واجهة استوديو ليل الأمسيات"
-        >
-          <div className="hero-cinematic-backdrop" aria-hidden="true">
-            <img
-              key={activeHeroSlide.id}
-              src={heroImage}
-              alt={activeHeroSlide.title}
-              fetchPriority={activeHeroIndex === 0 ? "high" : "auto"}
-              decoding="async"
-            />
-          </div>
-          {theme === "light" && (
-            <>
-              <button
-                type="button"
-                className="hero-slide-link"
-                onClick={handleHeroAction}
-                aria-label={`${activeHeroSlide.title} — ${activeHeroSlide.ctaLabel}`}
-              />
-              <div className="hero-note-pill">تتغير البنرات تلقائيًا</div>
-            </>
-          )}
-          <div className="hero-cinematic-content">
-            <div className="hero-cinematic-copy">
-              <div className="hero-cinematic-kicker">
-                <i /> {activeHeroSlide.kicker}
-              </div>
-              <p className="greeting">{greeting()}</p>
-              <div className="hero-slide-copy" key={activeHeroSlide.id}>
-                <h1 id="hero-slide-title">{activeHeroSlide.title}</h1>
-                <p className="lead">{activeHeroSlide.body}</p>
-              </div>
-              <div className="hero-actions hero-cinematic-actions">
-                <button
-                  className="gold-btn"
-                  onClick={() => {
-                    if (activeHeroSlide.ctaAction === "request") {
-                      order();
-                      return;
-                    }
-                    if (!activeHeroCategory) {
-                      order();
-                      return;
-                    }
-                    setCategory(activeHeroCategory.name);
-                    const library = document.querySelector<HTMLElement>("#library");
-                    if (library) window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
-                  }}
-                >
-                  {activeHeroSlide.ctaLabel} <ArrowUpLeft size={17} />
-                </button>
-                <button
-                  type="button"
-                  className="hero-listen-cta"
-                  onClick={() => {
-                    if (activeHeroTrack) play(activeHeroTrack);
-                    else {
-                      const library = document.querySelector<HTMLElement>("#library");
-                      if (library) window.scrollTo({ top: library.offsetTop - 24, behavior: "smooth" });
-                    }
-                  }}
-                >
-                  <span><Play size={13} fill="currentColor" /></span>
-                  {activeHeroTrack ? "استمع إلى عينة" : "تصفح أعمالنا"}
-                </button>
-              </div>
-              <div className="hero-meta hero-cinematic-meta">
-                <span><Sparkles /> أعمال تُصنع حول مناسبتكم</span>
-                <i />
-                <span><MessageCircle /> طلبكم مباشرة عبر واتساب</span>
-              </div>
-            </div>
+    <AdminWorkspace
+      session={session}
+      onLogout={handleLogout}
+    />
+  );
+}
 
-            <div className="hero-cinematic-side">
-              <div className="hero-cinematic-brand">
-                <img src="/logo.webp" alt="استوديو ليل الأمسيات" width={62} height={62} />
-                <span>STUDIO LAYL</span>
-                <small>YOUR MOMENT · OUR SOUND</small>
-              </div>
-              {activeHeroTrack ? (
-                <div className="hero-audio-card">
-                  <div className="hero-audio-art">
-                    <img src={activeHeroTrack.coverImageUrl || heroImage} alt="" />
-                    <button
-                      type="button"
-                      onClick={() => play(activeHeroTrack)}
-                      aria-label={playing === activeHeroTrack.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}
-                    >
-                      {playing === activeHeroTrack.id ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
-                    </button>
-                  </div>
-                  <div className="hero-audio-copy">
-                    <span>مقطع مقترح من مكتبة ليل</span>
-                    <strong>{activeHeroTrack.title}</strong>
-                    <small>{activeHeroTrack.artist} · {activeHeroTrack.duration}</small>
-                  </div>
-                  <AudioLines className="hero-audio-wave" size={22} />
-                </div>
-              ) : (
-                <a className="hero-audio-card hero-audio-empty" href="#library">
-                  <AudioLines size={23} />
-                  <span><strong>اكتشف مكتبة ليل</strong><small>استمع إلى نماذج من أعمالنا</small></span>
-                  <ArrowUpLeft size={17} />
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div className="hero-controls hero-cinematic-controls">
-            <span className="hero-counter">
-              {String(activeHeroIndex + 1).padStart(2, "0")} / {String(heroSlides.length).padStart(2, "0")}
-            </span>
-            <div className="hero-dots" role="tablist" aria-label="شرائح الواجهة">
-              {heroSlides.map((slide, index) => (
-                <button
-                  key={slide.id}
-                  type="button"
-                  className={activeHeroIndex === index ? "hero-dot active" : "hero-dot"}
-                  onClick={() => setHeroSlide(index)}
-                  aria-label={`عرض شريحة ${index + 1}: ${slide.kicker}`}
-                  aria-selected={activeHeroIndex === index}
-                  role="tab"
-                />
-              ))}
-            </div>
-            <button
-              className="hero-arrow"
-              type="button"
-              onClick={() => setHeroSlide((current) => (current - 1 + heroSlides.length) % heroSlides.length)}
-              aria-label="الشريحة السابقة"
-            >
-              <ChevronRight size={18} />
-            </button>
-            <button
-              className="hero-arrow"
-              type="button"
-              onClick={() => setHeroSlide((current) => (current + 1) % heroSlides.length)}
-              aria-label="الشريحة التالية"
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              className="hero-autoplay-toggle"
-              type="button"
-              onClick={() => setHeroPaused((current) => !current)}
-              aria-label={heroPaused ? "تشغيل التبديل التلقائي" : "إيقاف التبديل التلقائي"}
-              title={heroPaused ? "تشغيل التبديل التلقائي" : "إيقاف التبديل التلقائي"}
-            >
-              {heroPaused ? <Play size={13} fill="currentColor" /> : <Pause size={13} />}
-            </button>
-          </div>
-        </section>
-        <section className="newdesign-intro" aria-label="عن استوديو ليل الأمسيات">
-          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل الأمسيات</div>
-          <h1>ليلتك تستحق زفّة استثنائية</h1>
-          <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
-          <div className="newdesign-intro-actions">
-            <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشف الزفات</button>
-            <button type="button" className="secondary" onClick={() => order()}>اطلب زفّتك الخاصة</button>
-          </div>
-        </section>
-        <section className="section category-showcase motion-reveal" aria-label="المناسبات الرئيسية" data-reveal>
-          <div className="section-head">
-            <div><div className="eyebrow"><i /> تصفّح حسب القسم</div><h2>تصفح <em>المناسبات</em></h2></div>
-            <div className="section-head-actions">
-              <button
-                type="button"
-                className="pill-link-btn"
-                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all", query: "" })}
-              >
-                عرض الكل
-              </button>
-            </div>
-          </div>
-          <div className="occasions-2col">
-            {categories.slice(0, 5).map((item, index) => {
-              const cover =
-                item.coverImageUrl ||
-                tracks.find((track) => track.category === item.name && track.coverImageUrl)?.coverImageUrl ||
-                FALLBACK_COVERS[index % FALLBACK_COVERS.length];
-              return (
-                <button
-                  type="button"
-                  className="occasion-tile"
-                  key={item.id}
-                  onClick={() => {
-                    if (isDemoCatalog) scrollToLibraryWithFilter({ cat: item.name, artist: "الكل", version: "all", query: "" });
-                    else window.location.assign(`/category/${encodeURIComponent(item.slug)}`);
-                  }}
-                >
-                  {cover && <img src={cover} alt="" loading="lazy" />}
-                  <span className="occasion-tile-label">
-                    <b>{item.name}</b>
-                    <small>{item.subtitle || "استكشف الأعمال المتاحة في هذا القسم"}</small>
-                  </span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              className="occasion-tile"
-              onClick={() => order(undefined, "زفة")}
-            >
-              <img src="/banners/hero-luxury-studio.webp" alt="" loading="lazy" />
-              <span className="occasion-tile-label">
-                <b>أنشئ طلبك الخاص</b>
-                <small>زفة أو شيلة تُنفّذ بالأسماء حسب ذوقك</small>
-              </span>
-            </button>
-          </div>
-        </section>
-
-        <section className="promo-banner-wrap motion-reveal" aria-label="بطاقة إهداء صوتي" data-reveal>
-          <button
-            type="button"
-            className="promo-banner-btn"
-            onClick={() => order(undefined, "إهداء صوتي")}
-            aria-label="أهدِ لأحبابك لحظة ما توصف — اطلب إهداءً صوتياً"
-          >
-            <img src="/banners/hero-gift-mic.webp" alt="أهدِ لأحبابك لحظة ما توصف" loading="lazy" />
-          </button>
-        </section>
-
-        <section className="section motion-reveal" aria-label="كبار الفنانين" data-reveal>
-          <div className="section-head">
-            <div><div className="eyebrow"><i /> أصوات الخليج</div><h2>كبار <em>الفنانين</em></h2></div>
-            <div className="section-head-actions">
-              <button
-                type="button"
-                className="carousel-arrow-btn"
-                onClick={() => scrollCarousel(artistsTrackRef, 320)}
-                aria-label="الفنانون السابقون"
-              >
-                <ChevronRight size={16} />
-              </button>
-              <button
-                type="button"
-                className="carousel-arrow-btn"
-                onClick={() => scrollCarousel(artistsTrackRef, -320)}
-                aria-label="الفنانون التالون"
-              >
-                <ChevronLeft size={16} />
-              </button>
-            </div>
-          </div>
-          <div className="artists-track" ref={artistsTrackRef}>
-            {artistShowcase.map((artist) => (
-              <button
-                type="button"
-                className="artist-avatar-btn"
-                key={artist.name}
-                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: artist.name })}
-              >
-                <span className="artist-avatar-ring">
-                  {artist.image ? (
-                    <img src={artist.image} alt={artist.name} loading="lazy" />
-                  ) : (
-                    <span className="artist-avatar-fallback">{artist.name.slice(0, 1)}</span>
-                  )}
-                </span>
-                <b>{artist.name}</b>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {tracks.length > 0 && (
-          <section className="section best-sellers motion-reveal" aria-label="الأكثر تميزاً ومبيعاً" data-reveal>
-            <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
-              <div className="section-head-actions">
-                <button
-                  type="button"
-                  className="pill-link-btn"
-                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all" })}
-                >
-                  عرض الكل
-                </button>
-                <button
-                  type="button"
-                  className="carousel-arrow-btn"
-                  onClick={() => scrollCarousel(bestSellerTrackRef, 320)}
-                  aria-label="الأعمال السابقة"
-                >
-                  <ChevronRight size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="carousel-arrow-btn"
-                  onClick={() => scrollCarousel(bestSellerTrackRef, -320)}
-                  aria-label="الأعمال التالية"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-              </div>
-            </div>
-            <div className="best-seller-track" ref={bestSellerTrackRef}>
-              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track, index) => {
-                const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
-                return (
-                <article className="best-seller-card" key={track.id}>
-                  <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
-                    <img src={artUrl} alt={track.title} loading="lazy" />
-                    <span><Play size={14} fill="currentColor" /></span>
-                  </button>
-                  <b>{track.title}</b>
-                  <small>{track.artist} · {track.category}</small>
-                  <TrackPrice track={track} currency={currency} compact />
-                  <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
-                </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        <section className="promo-banner-wrap motion-reveal" aria-label="زفاتكم بدون توتر" data-reveal>
-          <button
-            type="button"
-            className="promo-banner-btn"
-            onClick={() => order(undefined, "زفة")}
-            aria-label="زفاتكم بدون توتر — احجز زفتك الآن"
-          >
-            <img src="/banners/hero-floral-aisle.webp" alt="زفاتكم بدون توتر — حنا ننفذ زفتك بكل التفاصيل" loading="lazy" />
-          </button>
-        </section>
-
-        <section className="section motion-reveal" aria-label="تصفح المناسبات الفرعية" data-reveal>
-          <div className="section-head">
-            <div><div className="eyebrow"><i /> تصنيفات دقيقة</div><h2>زفات ومناسبات <em>متخصصة</em></h2></div>
-            <p>تصنيفات متخصصة تناسب دخول العروس والعريس والتخرج والشيلات.</p>
-          </div>
-          <div className="sub-occasions-grid">
-            {SUB_OCCASIONS.map((sub) => (
-              <button
-                type="button"
-                className="sub-occasion-tile"
-                key={sub.title}
-                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
-              >
-                <img src={sub.image} alt="" loading="lazy" />
-                <span>{sub.title}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-        </>}
-        <section className="section motion-reveal" id="library" data-reveal>
-          <div className="section-head parallax-target" data-parallax="0.035">
-            <div>
-              <div className="eyebrow">
-                <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
-              </div>
-              <h2>
-                {initialCategory ? <> {initialCategory} <em>استوديو ليل الأمسيات</em></> : <>أعمال تلامس <em>الإحساس</em></>}
-              </h2>
-            </div>
-            <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
-          </div>
-          {discountedTracks.length > 0 && (
-            <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
-              <div className="discount-announcement-icon"><Sparkles size={21} /></div>
-              <div className="discount-announcement-copy">
-                <strong>عروض وخصومات استوديو ليل الأمسيات</strong>
-                <span>خصومات فعلية على {discountedTracks.length.toLocaleString("ar-SA")} من الأعمال المختارة. اطّلع على السعر قبل وبعد التخفيض.</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setCategory("الكل");
-                  setOnlyFav(false);
-                  setOnlyDiscounts(true);
-                  setSearch("");
-                  setVer("all");
-                  setArtistFilter("الكل");
-                  setMoodFilter("الكل");
-                  document.getElementById("library")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-              >
-                شاهد الخصومات <ArrowUpLeft size={16} />
-              </button>
-            </aside>
-          )}
-          <div className="tools">
-            {!initialCategory && <div className="tabs">
-              {["الكل", ...categories.map((item) => item.name), "مخصص"].map((c) => (
-                <button
-                  key={c}
-                  className={category === c ? "tab active" : "tab"}
-                  onClick={() => {
-                    setCategory(c);
-                    setOnlyFav(false);
-                    setOnlyDiscounts(false);
-                  }}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>}
-            <div className="tool-right">
-              {discountedTracks.length > 0 && (
-                <button
-                  className={onlyDiscounts ? "fav selected" : "fav"}
-                  onClick={() => setOnlyDiscounts((current) => !current)}
-                  aria-pressed={onlyDiscounts}
-                >
-                  <Sparkles size={15} /> {onlyDiscounts ? "عرض كل الأعمال" : `الخصومات (${discountedTracks.length})`}
-                </button>
-              )}
-              <button
-                className={onlyFav ? "fav selected" : "fav"}
-                onClick={() => setOnlyFav(!onlyFav)}
-              >
-                <Heart size={15} /> المفضلة
-              </button>
-              <label className="search" htmlFor="library-search">
-                <Search size={16} />
-                <input
-                  id="library-search"
-                  name="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="ابحث عن عمل..."
-                />
-              </label>
-            </div>
-          </div>
-          <div className="vfilter">
-            {([["all", "كل النسخ"], ...Object.entries(VL)] as [string, string][]).map(([k, l]) => (
-              <button
-                key={k}
-                className={ver === k ? "tab active" : "tab"}
-                onClick={() => setVer(k)}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-          <div className="smart-filters" aria-label="مرشحات إضافية">
-            <div className="smart-filter-item">
-              <span>الإحساس</span>
-              <LaylSelect
-                ariaLabel="تصفية حسب الإحساس"
-                value={moodFilter}
-                onChange={setMoodFilter}
-                options={MOODS.map((mood) => ({ value: mood, label: mood }))}
-              />
-            </div>
-            <div className="smart-filter-item">
-              <span>الفنان</span>
-              <LaylSelect
-                ariaLabel="تصفية حسب الفنان"
-                value={artistFilter}
-                onChange={setArtistFilter}
-                options={artists.map((artist) => ({ value: artist, label: artist }))}
-              />
-            </div>
-            <div className="smart-filter-item">
-              <span>ترتيب</span>
-              <LaylSelect
-                ariaLabel="ترتيب الأعمال"
-                value={sortBy}
-                onChange={setSortBy}
-                options={[
-                  { value: "featured", label: "اختيار الاستوديو" },
-                  { value: "newest", label: "الأحدث" },
-                  { value: "plays", label: "الأكثر استماعًا" },
-                  { value: "title", label: "أبجديًا" },
-                ]}
-              />
-            </div>
-          </div>
-          {isDemoCatalog && (
-            <div className="demo-catalog-notice">
-              <span><b>معاينة كتالوج تجريبية:</b> هذه الأعمال معروضة بأسعار وبيانات تجريبية لاستعراض شكل البطاقات والبحث والسلة؛ تظهر أعمالكم الحقيقية تلقائياً عند الربط بقاعدة البيانات.</span>
-            </div>
-          )}
-          <div className="cards motion-stagger">
-            {visible.map((t, i) => {
-              const coverSrc = t.coverImageUrl || getFallbackTrackCover(t, i);
-              const primaryVersion = t.versions[0] ? VL[t.versions[0]] : null;
-              const isLiked = favorites.includes(t.id);
-              return (
-              <article className="track motion-item" id={"w-" + t.id} key={t.id}>
-                <div className="cover">
-                  <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" />
-                  <span className="num">{String(i + 1).padStart(2, "0")}</span>
-                  <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
-                    {playing === t.id ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
-                  </button>
-                  <button
-                    className={isLiked ? "heart liked" : "heart"}
-                    onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
-                    aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}
-                  >
-                    <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
-                  </button>
-                  {t.featured && <span className="featured">جديد</span>}
-                  {primaryVersion && <span className="track-version-pill">نسخة {primaryVersion}</span>}
-                </div>
-                <div className="track-info">
-                  <div className="track-meta">
-                    <span>{t.category}</span>
-                    <span><Clock3 size={12} /> {t.duration}</span>
-                  </div>
-                  <h3>{t.title}</h3>
-                  <p className="track-description">{t.description || `أداء: ${t.artist}`}</p>
-                  {(t.featured || t.plays > 0) && (
-                    <div className="track-rating-row" aria-label="تقييم 5 من 5">
-                      <Star size={12} fill="currentColor" /> <span>5</span>
-                    </div>
-                  )}
-                  <div className="track-chord-bottom">
-                    <div className="track-chord-actions">
-                      <div className="track-actions">
-                        <button type="button" className="details-pill" onClick={() => setDetailsFor(t)}>
-                          عرض التفاصيل
-                        </button>
-                      </div>
-                      <div className="track-chord-icon-row">
-                        <button
-                          type="button"
-                          className="icon-square-btn cart-add"
-                          onClick={() => addToCart(t)}
-                          disabled={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null}
-                          aria-label="إضافة إلى السلة"
-                          title={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null ? "متاحة للاستفسار" : "إضافة إلى السلة"}
-                        >
-                          <ShoppingCart size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className={isLiked ? "icon-square-btn liked" : "icon-square-btn"}
-                          onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
-                          aria-label={isLiked ? "إزالة من المفضلة" : "إضافة للمفضلة"}
-                        >
-                          <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="track-chord-price">
-                      <TrackPrice track={t} currency={currency} compact />
-                    </div>
-                  </div>
-                </div>
-              </article>
-              );
-            })}
-            {loadingTracks && (
-              <div className="empty">
-                <Music2 />
-                <b>جارٍ تحميل الأعمال...</b>
-              </div>
-            )}
-            {!loadingTracks && visible.length === 0 && (
-              <div className="empty">
-                <Music2 />
-                <b>لا توجد أعمال مطابقة</b>
-                <span>جرّب تغيير البحث أو التصنيف.</span>
-              </div>
-            )}
-          </div>
-          <div className="library-foot">
-            <span>نعمل على إضافة المزيد من الحكايات الصوتية</span>
-            <span>{visible.length} أعمال معروضة</span>
-          </div>
-        </section>
-        {!initialCategory && <>
-        <section className="promo-banner-wrap motion-reveal" aria-label="كتابة الأشعار والقصائد الخاصة" data-reveal>
-          <button
-            type="button"
-            className="promo-banner-btn"
-            onClick={() => order(undefined, "زفة", "كتابة قصيدة خاصة")}
-            aria-label="مين ما يحب القصيد — اطلب قصيدة خاصة"
-          >
-            <img src="/banners/hero-poetry-quill.webp" alt="سحر القصيد — نكتب لك أجمل الأشعار" loading="lazy" />
-          </button>
-        </section>
-        <section className="section motion-reveal" id="browse-versions" data-reveal>
-          <div className="section-head">
-            <div>
-              <div className="eyebrow"><i /> تصفّح حسب النسخة</div>
-              <h2>تصفح حسب <em>النسخة الصوتية</em></h2>
-            </div>
-            <p>موسيقى كاملة، إيقاع ودف، مؤثرات بدون موسيقى، أو صوت صافي.</p>
-          </div>
-          <div className="version-browse-top">
-            <button
-              type="button"
-              className="version-card"
-              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", version: "full" })}
-            >
-              <span className="version-badge-gold">توزيع موسيقي كامل</span>
-              <strong>موسيقى كاملة</strong>
-              <span>أوركسترا وتوزيع استوديو احترافي</span>
-            </button>
-            <button
-              type="button"
-              className="version-card"
-              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", version: "daf" })}
-            >
-              <span className="version-badge-nomusic">بدون موسيقى</span>
-              <strong>إيقاع ودف</strong>
-              <span>إيقاعات خليجية ودفوف إسلامية نقية</span>
-            </button>
-          </div>
-          <div className="version-browse-bottom">
-            <button
-              type="button"
-              className="version-card"
-              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", version: "fx" })}
-            >
-              <span className="version-badge-nomusic">بدون موسيقى</span>
-              <strong>مؤثرات صوتية</strong>
-              <span>زفات ومقدمات بمؤثرات سينمائية</span>
-            </button>
-            <button
-              type="button"
-              className="version-card"
-              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", version: "pure" })}
-            >
-              <span className="version-badge-nomusic">بدون موسيقى</span>
-              <strong>نسخة صافية</strong>
-              <span>صوت نقي بدون إيقاع أو موسيقى</span>
-            </button>
-            <button
-              type="button"
-              className="version-card"
-              onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: "معزوف" })}
-            >
-              <span className="version-badge-gold">ناي وعود</span>
-              <strong>معزوفات خاصة</strong>
-              <span>مقطوعات ناي وعود هادئة للاستقبال والكوشة</span>
-            </button>
-          </div>
-        </section>
-        <section className="section motion-reveal" id="music-spotlight" data-reveal>
-          <div className="section-head">
-            <div>
-              <div className="eyebrow"><i /> المعاينات الموسيقية</div>
-              <h2>استمع لأجواء <em>ليل الأمسيات</em></h2>
-            </div>
-            <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
-          </div>
-          <div className="music-spotlight">
-            <div className="music-spotlight-copy">
-              <h3>{spotlightTrack ? `معاينة: ${spotlightTrack.title}` : "استمع لأجواء ليل الأمسيات"}</h3>
-              <p>
-                {spotlightTrack
-                  ? `${spotlightTrack.artist} · ${spotlightTrack.category} — اضغط للتشغيل الفوري عبر مشغل الاستوديو.`
-                  : "تُربط المعاينات الصوتية بالأعمال فور رفعها من لوحة الإدارة."}
-              </p>
-            </div>
-            <div className="music-spotlight-controls">
-              {spotlightTrack && (
-                <>
-                  <button
-                    type="button"
-                    className="music-spotlight-play"
-                    onClick={() => play(spotlightTrack)}
-                  >
-                    {playing === spotlightTrack.id ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
-                    {playing === spotlightTrack.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}
-                  </button>
-                  <span className="music-spotlight-meta">♫ {spotlightTrack.duration}</span>
-                </>
-              )}
-            </div>
-          </div>
-        </section>
-        <section className="section motion-reveal" id="special" data-reveal>
-          <div className="custom">
-            <div className="custom-icon parallax-target" data-parallax="0.04">
-              <AudioLines />
-            </div>
-            <div>
-              <div className="eyebrow">
-                <i /> زفّتك الخاصة
-              </div>
-              <h2>زفّتك الخاصة تبدأ من هنا</h2>
-              <p>تحديد العمل المناسب، وتدوين اسم العروس واسم المعرس، مع ترك تفاصيل التنفيذ والتجهيز علينا.</p>
-            </div>
-            <button className="gold-btn" onClick={() => order()}>
-              اطلب زفّتك الخاصة <ArrowUpLeft />
-            </button>
-          </div>
-        </section>
-        <section className="section motion-reveal" aria-label="خطوات طلب الزفة" data-reveal>
-          <div className="section-head">
-            <div>
-              <div className="eyebrow"><i /> خطوات واضحة</div>
-              <h2>كيف تطلب <em>زفّتك؟</em></h2>
-            </div>
-            <p>رحلة سلسة من اختيار العمل حتى استلام النسخة النهائية.</p>
-          </div>
-          <div className="steps-grid">
-            <div className="step-card">
-              <strong>01 — تحديد العمل</strong>
-              <span>تصفح التصنيفات والاستماع إلى المعاينة الصوتية المناسبة.</span>
-            </div>
-            <div className="step-card">
-              <strong>02 — كتابة الأسماء</strong>
-              <span>تدوين اسم العروس واسم المعرس بدقة وتحديد النسخة الصوتية.</span>
-            </div>
-            <div className="step-card">
-              <strong>03 — إرسال الطلب</strong>
-              <span>إضافة الاختيارات إلى السلة أو تقديم طلب مخصص في ثوانٍ.</span>
-            </div>
-            <div className="step-card">
-              <strong>04 — استلم عبر واتساب</strong>
-              <span>نؤكد معك التفاصيل ونجهز الملف النهائي بأعلى جودة.</span>
-            </div>
-          </div>
-        </section>
-        <section className="quote motion-reveal" id="about" data-reveal>
-          <div>“</div>
-          <p className="parallax-target" data-parallax="0.055">
-            ليست مجرد زفة؛ إنها نغمة تبقى
-            <br />
-            كلما عادت الذاكرة إلى تلك الليلة.
-          </p>
-          <small>استوديو ليل الأمسيات — نصنع صوت لحظتكم</small>
-        </section>
-        <Reviews />
-        </>}
-      </main>
-      <footer className="footer" id="contact">
-        <div className="footer-main">
-          <a className="brand" href="#home">
-            <img
-              className="brand-logo"
-              src="/logo.webp"
-              alt="شعار استوديو ليل الأمسيات"
-              width={48}
-              height={48}
-            />
-            <span>
-              <b>استوديو ليل الأمسيات</b>
-              <small>STUDIO LAYL</small>
-            </span>
-          </a>
-          <div className="footer-intro">
-            <b>زفات خاصة، كورال، شيلات ومعزوفات</b>
-            <span>بكل حب لأجمل لياليكم • تواصلوا معنا مباشرة عبر القناة الأنسب لكم.</span>
-          </div>
-          <div className="footer-links">
-            <a href="#library">الأعمال</a>
-            <a href="#special">الزفات الخاصة</a>
-            <a href="#about">عن الاستوديو</a>
-            <a href="/admin">إدارة الاستوديو</a>
-          </div>
-        </div>
-        <div className="footer-contacts" aria-label="بيانات التواصل والحسابات">
-          {CONTACTS.map(([label, value, href]) => {
-            const external = href.startsWith("http");
-            return (
-              <a
-                className="footer-contact"
-                dir="rtl"
-                href={href}
-                key={`${label}-${value}`}
-                target={external ? "_blank" : undefined}
-                rel={external ? "noopener noreferrer" : undefined}
-                aria-label={`${label}: ${value}`}
-              >
-                <span className="footer-contact-icon">{contactIcon(href)}</span>
-                <span className="footer-contact-copy">
-                  <small>{label}</small>
-                  <b dir="ltr">{value}</b>
-                </span>
-                <ExternalLink className="footer-contact-arrow" size={14} />
-              </a>
-            );
-          })}
-        </div>
-        <div className="footer-trust-bar">
-          <div className="footer-pay-badges" aria-label="وسائل الدفع والتوثيق">
-            <span className="pay-badge">مدى Mada</span>
-            <span className="pay-badge">Visa / Mastercard</span>
-            <span className="pay-badge">Apple Pay</span>
-            <span className="pay-badge">تحويل بنكي</span>
-            <span className="pay-badge">تسليم وتوثيق عبر واتساب</span>
-          </div>
-        </div>
-        <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} استوديو ليل الأمسيات — جميع الحقوق محفوظة.</span>
-          <span>الأسعار بالريال السعودي الأساس • العملات الأخرى للعرض التقريبي.</span>
-        </div>
-      </footer>
-      <a
-        href={`https://wa.me/${WHATSAPP_NUMBER}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cur ? "floating-wa dock-raised" : "floating-wa"}
-        aria-label="تواصل معنا عبر واتساب"
-      >
-        <MessageCircle size={20} />
-        <span>اتصل بنا</span>
-      </a>
-      {showScrollTop && (
-        <button
-          type="button"
-          className={cur ? "scroll-top-btn dock-raised" : "scroll-top-btn"}
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          aria-label="العودة إلى الأعلى"
-        >
-          <ArrowUp size={18} />
-        </button>
-      )}
-      {cur && (
-        <div className={dockExpanded ? "dock expanded" : "dock compact"}>
-          <span className="dock-meta">
-            <b>{cur.title}</b>
-            <small>{cur.artist}</small>
-          </span>
-          <button
-            className="dock-dismiss"
-            onClick={() => {
-              stop();
-              setDock(null);
-            }}
-            aria-label="إغلاق المشغل"
-          >
-            <X size={16} />
-          </button>
-          <button
-            className="dock-toggle"
-            onClick={() => setDockExpanded((expanded) => !expanded)}
-            aria-label={dockExpanded ? "تصغير المشغل" : "توسيع المشغل"}
-          >
-            {dockExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-          </button>
-          <button className="icon-btn" onClick={() => step(-1)} aria-label="السابق">
-            <SkipForward />
-          </button>
-          <button className="gold-btn" onClick={() => play(cur)} aria-label="تشغيل أو إيقاف">
-            {playing === cur.id ? <Pause size={16} /> : <Play size={16} />}
-          </button>
-          <button className="icon-btn" onClick={() => step(1)} aria-label="التالي">
-            <SkipBack />
-          </button>
-          <span className="dock-seek" dir="ltr">
-            <small>{fmt(time)}</small>
-            <input
-              type="range"
-              min={0}
-              max={dur || 1}
-              step={0.1}
-              value={time}
-              onChange={(e) => seek(+e.target.value)}
-              aria-label="التقدم"
-            />
-            <small>{fmt(dur)}</small>
-          </span>
-          <span className="dock-vers">
-            {cur.versions.map((v) => (
-              <button
-                key={v}
-                className={mode === v ? "tab active" : "tab"}
-                onClick={() => {
-                  setMode(v);
-                }}
-              >
-                {VL[v]}
-              </button>
-            ))}
-          </span>
-          <button className="gold-btn" onClick={() => order(cur)}>
-            اطلب هذه باسمك
-          </button>
-        </div>
-      )}
-      {quickSearchOpen && (
-        <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setQuickSearchOpen(false)}>
-          <div className="modal quick-search-modal" role="dialog" aria-modal="true" aria-label="البحث السريع">
-            <button className="close" onClick={() => setQuickSearchOpen(false)} aria-label="إغلاق البحث">
-              <X size={18} />
-            </button>
-            <div className="eyebrow"><i /> البحث السريع</div>
-            <h2>ابحث عن زفّتك أو فنانك</h2>
-            <div className="quick-search-input-row">
-              <Search size={17} />
-              <input
-                ref={quickSearchInputRef}
-                id="quick-search-input"
-                name="quickSearch"
-                value={quickQuery}
-                onChange={(e) => setQuickQuery(e.target.value)}
-                placeholder="اكتب اسم الزفة، الفنان، أو المناسبة..."
-              />
-            </div>
-            <div className="quick-search-group">
-              <h4>التصنيفات الأكثر بحثاً</h4>
-              <div className="quick-search-chips">
-                {["زفات طلة", "زفات ملكة", "شيلات", "بدون موسيقى", "عبدالمجيد عبدالله", "معزوفات"].map((chip) => (
-                  <button
-                    type="button"
-                    key={chip}
-                    className="quick-search-chip"
-                    onClick={() => {
-                      setQuickSearchOpen(false);
-                      scrollToLibraryWithFilter({ cat: "الكل", query: chip === "شيلات" ? "شيلة" : chip });
-                    }}
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {quickSearchMatches.length > 0 && (
-              <div className="quick-search-group">
-                <h4>{quickQuery.trim() ? "نتائج البحث" : "الأعمال الأكثر بحثاً"}</h4>
-                <div className="quick-search-results">
-                  {quickSearchMatches.map((item, idx) => (
-                    <button
-                      type="button"
-                      key={item.id}
-                      className="quick-search-item"
-                      onClick={() => {
-                        setQuickSearchOpen(false);
-                        setDetailsFor(item);
-                      }}
-                    >
-                      <img src={item.coverImageUrl || getFallbackTrackCover(item, idx)} alt="" />
-                      <span>
-                        <b>{item.title}</b>
-                        <small>{item.artist} · {item.category}</small>
-                      </span>
-                      <ArrowUpLeft size={16} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-      {detailsFor && (
-        <TrackDetailsModal
-          track={detailsFor}
-          currency={currency}
-          playing={playing === detailsFor.id}
-          play={() => play(detailsFor)}
-          addToCart={() => addToCart(detailsFor)}
-          order={() => order(detailsFor)}
-          share={() => void share(detailsFor)}
-          close={() => setDetailsFor(null)}
-        />
-      )}
-      {request && (
-        <RequestModal
-          preset={preset}
-          initialWorkType={requestWorkType}
-          initialAddon={requestAddon}
-          close={() => setRequest(false)}
-          cartItems={cart}
-          tracks={tracks}
-          clearCart={() => setCart([])}
-        />
-      )}
-      <div
-        className={cartOpen ? "drawer-backdrop open" : "drawer-backdrop"}
-        onClick={closeCartDrawer}
-        aria-hidden={!cartOpen}
-      />
-      <aside
-        className={cartOpen ? "cart-drawer open" : "cart-drawer"}
-        aria-label="سلة الطلبات"
-        aria-hidden={!cartOpen}
-      >
-        <div className="drawer-head">
-          <h2>سلة طلباتك</h2>
-          <button className="icon-btn" onClick={closeCartDrawer} aria-label="إغلاق السلة">
-            <X size={18} />
-          </button>
-        </div>
-        <p className="drawer-note">
-          يمكن إضافة الزفات والأعمال المطلوبة، ثم إرسال الطلب عبر واتساب لتأكيد التفاصيل والتسليم.
-        </p>
-        <div className="drawer-body">
-          {cartTracks.length === 0 ? (
-            <p className="intro">السلة فارغة حاليًا. يمكن تصفح المكتبة وإضافة الأعمال المطلوبة.</p>
-          ) : (
-            <div className="cart-lines">
-              {cartTracks.map(({ track, quantity }) => {
-                const unitSAR = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
-                return (
-                  <div className="cart-line" key={track.id}>
-                    <div className="cart-line-copy">
-                      <b>{track.title}</b>
-                      <small>{track.category} · {formatMoney(unitSAR, currency)}</small>
-                    </div>
-                    <div className="cart-quantity">
-                      <button onClick={() => changeCartQuantity(track.id, -1)} aria-label="تقليل الكمية"><Minus size={14} /></button>
-                      <b>{quantity}</b>
-                      <button onClick={() => changeCartQuantity(track.id, 1)} aria-label="زيادة الكمية"><Plus size={14} /></button>
-                    </div>
-                    <strong>{formatMoney(unitSAR * quantity, currency)}</strong>
-                    <button
-                      className="cart-remove"
-                      onClick={() => setCart((current) => current.filter((item) => item.trackId !== track.id))}
-                      aria-label="حذف من السلة"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-        {cartTracks.length > 0 && (
-          <div className="drawer-footer">
-            <div className="cart-total">
-              <span>الإجمالي</span>
-              <b>{formatMoney(cartTotal, currency)}</b>
-            </div>
-            {currency !== "SAR" && (
-              <small>الإجمالي المعتمد بالريال السعودي: {cartTotal.toLocaleString("ar-SA")} ر.س</small>
-            )}
-            <button
-              className="gold-btn submit"
-              onClick={() => {
-                setCartOpen(false);
-                setPreset("");
-                setRequest(true);
-              }}
-            >
-              متابعة الطلب عبر واتساب <MessageCircle size={16} />
-            </button>
-            <small>يُحفظ الطلب في الاستوديو أولاً ثم يفتح واتساب برسالة جاهزة للمراجعة.</small>
-          </div>
-        )}
-      </aside>
-      {toast && (
-        <div className="toast">
-          <CheckCircle2 size={17} />
-          {toast}
-        </div>
-      )}
+function AdminLoading() {
+  return (
+    <div className="admin-loading">
+      <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
+      <span>جارٍ تجهيز مساحة الإدارة</span>
     </div>
   );
 }
-function TrackDetailsModal({
-  track,
-  currency,
-  playing,
-  play,
-  addToCart,
-  order,
-  share,
-  close,
-}: {
-  track: Track;
-  currency: CurrencyCode;
-  playing: boolean;
-  play: () => void;
-  addToCart: () => void;
-  order: () => void;
-  share: () => void;
-  close: () => void;
-}) {
-  const detailCover = track.coverImageUrl || getFallbackTrackCover(track, 0);
+
+function AdminShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal track-details-modal">
-        <button className="close" onClick={close} aria-label="إغلاق">
-          <X />
-        </button>
-        <div className="eyebrow">
-          <i /> تفاصيل العمل
+    <div className="admin-portal">
+      <header className="admin-mobile-head">
+        <a href="/" className="admin-brand">
+          <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
+          <span>
+            STUDIO LAYL <small>ADMIN</small>
+          </span>
+        </a>
+        <a href="/" className="admin-back-link">
+          العودة للموقع <ArrowUpLeft size={15} />
+        </a>
+      </header>
+      <aside className="admin-sidebar">
+        <a href="/" className="admin-brand">
+          <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
+          <span>
+            STUDIO LAYL <small>ADMIN CONSOLE</small>
+          </span>
+        </a>
+        <div className="admin-sidebar-rule" />
+        <div className="admin-side-caption">مساحة العمل</div>
+        <div className="admin-side-static">
+          <LayoutDashboard size={16} /> لوحة الإدارة
         </div>
-        <img
-          src={detailCover}
-          alt={track.title}
-          style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, marginTop: 10 }}
-        />
-        <h2>{track.title}</h2>
-        <p className="detail-artist">{track.artist}</p>
-        <div className="detail-meta">
-          <span>{track.category}</span>
-          <span>{moodOf(track)}</span>
-          <span>{track.duration}</span>
-          <span>{track.plays} تشغيل</span>
+        <div className="admin-sidebar-bottom">
+          <a href="/" className="admin-back-link">
+            <ArrowUpLeft size={15} /> العودة للموقع
+          </a>
+          <span className="admin-secure-note">
+            <ShieldCheck size={14} /> اتصال محمي
+          </span>
         </div>
-        <p className="intro">{track.description}</p>
-        <TrackPrice track={track} currency={currency} />
-        <div className="detail-versions">
-          {track.versions.map((version) => (
-            <span key={version}>{VL[version]}</span>
+      </aside>
+      <main className="admin-auth-main">{children}</main>
+    </div>
+  );
+}
+
+function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      onSuccess(await adminLogin({ data: { username, password } }));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "";
+      setMessage(
+        reason === "ADMIN_CONFIGURATION_MISSING"
+          ? "إعدادات الخادم ناقصة."
+          : reason === "ADMIN_DATABASE_UNAVAILABLE"
+            ? "تعذر الاتصال بقاعدة البيانات."
+            : reason === "ADMIN_RATE_LIMITED"
+              ? "محاولات الدخول كثيرة. انتظر 15 دقيقة ثم حاول مجددًا."
+              : "اسم المستخدم أو كلمة المرور غير صحيحة.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="admin-login-card">
+      <div className="admin-login-mark">
+        <ShieldCheck size={22} />
+      </div>
+      <div className="admin-kicker">مساحة خاصة · STUDIO LAYL</div>
+      <h1>مرحبًا بك في لوحة الإدارة</h1>
+      <p>أدر مكتبة الاستوديو والطلبات وآراء العملاء من مساحة واحدة هادئة وواضحة.</p>
+      <div className="admin-login-form">
+        <label>
+          اسم المستخدم
+          <input
+            dir="ltr"
+            autoComplete="username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+        </label>
+        <label>
+          كلمة المرور
+          <input
+            type="password"
+            dir="ltr"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void submit();
+            }}
+          />
+        </label>
+      </div>
+      <button
+        className="admin-primary admin-login-submit"
+        disabled={busy || username.length < 3 || password.length < 8}
+        onClick={() => void submit()}
+      >
+        {busy ? "جارٍ التحقق..." : "دخول آمن"} <ArrowUpLeft size={17} />
+      </button>
+      {message && (
+        <div className="admin-inline-error" role="alert">
+          {message}
+        </div>
+      )}
+      <small className="admin-login-foot">
+        <ShieldCheck size={13} /> بيانات الدخول مشفرة ومحمية
+      </small>
+    </div>
+  );
+}
+
+function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout: (confirm?: boolean) => void }) {
+  const [tab, setTab] = useState<Tab>("overview");
+
+  useEffect(() => {
+    let idleTimer: number;
+    const resetIdleTimer = () => {
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => onLogout(false), 30 * 60 * 1000);
+    };
+    const activityEvents: (keyof WindowEventMap)[] = ["pointerdown", "keydown", "touchstart", "scroll"];
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, resetIdleTimer, { passive: true }));
+    resetIdleTimer();
+    return () => {
+      window.clearTimeout(idleTimer);
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, resetIdleTimer));
+    };
+  }, [onLogout]);
+  const { data: tracks = [], isLoading: tracksLoading } = useQuery({
+    queryKey: ["tracks"],
+    queryFn: () => adminListTracks(),
+  });
+  const { data: categories = [], isLoading: categoriesLoading } = useQuery({queryKey:["categories"],queryFn:()=>adminListCategories()});
+  const { data: heroSlides = [], isLoading: heroSlidesLoading } = useQuery({ queryKey: ["hero-slides-admin"], queryFn: () => adminListHeroSlides() });
+  const { data: orders = [] } = useQuery({
+    queryKey: ["orders"],
+    queryFn: () => adminListOrders(),
+  });
+  const { data: reviews = [] } = useQuery({
+    queryKey: ["testimonials"],
+    queryFn: () => adminListReviews(),
+  });
+  const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
+    { id: "overview", label: "نظرة عامة", icon: LayoutDashboard },
+    { id: "tracks", label: "الأعمال الصوتية", icon: FileAudio, count: tracks.length },
+    { id: "categories", label: "التصنيفات", icon: Settings2, count: categories.length },
+    { id: "artists", label: "كبار الفنانين", icon: Users },
+    { id: "occasions", label: "الزفات والمناسبات المتخصصة", icon: PanelsTopLeft },
+    { id: "hero", label: "واجهة الموقع", icon: PanelsTopLeft, count: heroSlides.length },
+    { id: "orders", label: "الطلبات", icon: MessageCircle, count: orders.length },
+    { id: "reviews", label: "آراء العملاء", icon: Users, count: reviews.length },
+    ...(session.role === "admin" ? [{ id: "users" as const, label: "حسابات الإدارة", icon: ShieldCheck }] : []),
+  ];
+  const totalPlays = tracks.reduce((total, track) => total + track.plays, 0);
+  const newestOrder = orders[0];
+  return (
+    <div className="admin-workspace">
+      <aside className="admin-workspace-nav">
+        <div className="admin-workspace-nav-top">
+          <div className="admin-side-caption">التنقل</div>
+          {tabs.map(({ id, label, icon: Icon, count }) => (
+            <button
+              key={id}
+              className={tab === id ? "admin-nav-item active" : "admin-nav-item"}
+              onClick={() => setTab(id)}
+            >
+              <Icon size={17} />
+              <span>{label}</span>
+              {count !== undefined && <b>{count}</b>}
+            </button>
           ))}
         </div>
-        <div className="detail-actions">
-          <button className="gold-btn" onClick={play}>
-            {playing ? <Pause size={15} /> : <Play size={15} />}
-            {playing ? "إيقاف المعاينة" : "استمع إلى المعاينة"}
-          </button>
-          <button
-            className="gold-btn"
-            onClick={() => {
-              addToCart();
-              close();
-            }}
-            disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}
-          >
-            <ShoppingCart size={15} /> إضافة للسلة
-          </button>
-          <button className="listen" onClick={order}>
-            <MessageCircle size={14} /> اطلبها باسمك
-          </button>
-          <button className="listen" onClick={share}>
-            <Share2 size={14} /> مشاركة
-          </button>
-          {track.youtubeUrl && (
-            <a className="listen" href={track.youtubeUrl} target="_blank" rel="noopener noreferrer">
-              <Youtube size={14} /> يوتيوب
-            </a>
-          )}
-        </div>
-        {track.lyrics && (
-          <div className="detail-lyrics">
-            <b>لمحة من الكلمات</b>
-            <pre>{track.lyrics}</pre>
+        <div className="admin-workspace-user">
+          <div className="admin-avatar">{session.username.slice(0, 1).toUpperCase()}</div>
+          <div>
+            <strong>{session.username}</strong>
+            <small>{session.role === "admin" ? "مدير النظام" : session.role === "editor" ? "محرر المحتوى" : "مشاهدة فقط"}</small>
           </div>
-        )}
-        <small className="note">الأسعار المعروضة بالريال السعودي، ويُحفظ سعر كل عمل وقت إنشاء الطلب.</small>
-      </div>
+          <button className="admin-secondary admin-logout-button" onClick={() => onLogout()} aria-label="تسجيل الخروج" title="تسجيل الخروج">
+            <LogOut size={15} />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+      <section className="admin-content">
+        <header className="admin-topbar">
+          <div>
+            <span className="admin-kicker">STUDIO LAYL / ADMIN</span>
+            <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
+          </div>
+          <div className="admin-topbar-actions">
+            <span className="admin-live">
+              <i /> النظام متصل
+            </span>
+            <a href="/" aria-label="فتح الموقع">
+              <ArrowUpLeft size={17} />
+            </a>
+          </div>
+        </header>
+        <div className="admin-content-inner">
+          {tab === "overview" && (
+            <Overview
+              tracks={tracks}
+              orders={orders}
+              reviews={reviews}
+              totalPlays={totalPlays}
+              newestOrder={newestOrder}
+              onOpen={setTab}
+            />
+          )}
+          {tab === "tracks" && <TracksAdmin tracks={tracks} categories={categories} loading={tracksLoading} readOnly={session.role === "viewer"} />}
+          {tab === "categories" && <CategoriesAdmin categories={categories} tracks={tracks} loading={categoriesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
+          {tab === "artists" && <ShowcaseAdmin kind="artist" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
+          {tab === "occasions" && <ShowcaseAdmin kind="occasion" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
+          {tab === "hero" && <HeroSlidesAdmin slides={heroSlides} categories={categories} tracks={tracks} loading={heroSlidesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
+          {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
+          {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
+          {tab === "users" && session.role === "admin" && <AdminUsersPanel session={session} onLogout={onLogout} />}
+        </div>
+      </section>
     </div>
   );
 }
-function RequestModal({
-  close,
-  preset,
-  initialWorkType = "زفة",
-  initialAddon,
-  cartItems = [],
-  tracks = [],
-  clearCart,
+
+function Overview({
+  tracks,
+  orders,
+  reviews,
+  totalPlays,
+  newestOrder,
+  onOpen,
 }: {
-  close: () => void;
-  preset: string;
-  initialWorkType?: WorkTypeOption;
-  initialAddon?: string | undefined;
-  cartItems?: CartLine[];
-  tracks?: Track[];
-  clearCart?: () => void;
+  tracks: Track[];
+  orders: OrderRow[];
+  reviews: { id: string; name: string; body: string; city: string | null; status: string }[];
+  totalPlays: number;
+  newestOrder: OrderRow | undefined;
+  onOpen: (tab: Tab) => void;
 }) {
-  const saveOrder = useServerFn(submitOrder);
-  const [name, setName] = useState(""),
-    [brideName, setBrideName] = useState(""),
-    [groomName, setGroomName] = useState(""),
-    [country, setCountry] = useState(""),
-    [executionMode, setExecutionMode] = useState<"تنفيذ حسب الطلب" | "جاهز مع تخصيص" | "استشارة قبل التنفيذ">("تنفيذ حسب الطلب"),
-    [type, setType] = useState<WorkTypeOption>(initialWorkType),
-    [occasion, setOccasion] = useState(""),
-    [date, setDate] = useState(""),
-    [details, setDetails] = useState(preset ? "مرجع: " + preset : ""),
-    [phone, setPhone] = useState(""),
-    [website, setWebsite] = useState(""),
-    [ver, setVer] = useState(VL["daf"] ?? "إيقاع ودف"),
-    [adds, setAdds] = useState<string[]>(initialAddon ? [initialAddon] : []),
-    [showAdvanced, setShowAdvanced] = useState(Boolean(initialAddon));
-  const isRushDelivery = adds.includes("تسليم مستعجل VIP");
-  const selectedCart = cartItems.map((item) => ({ ...item, track: tracks.find((track) => track.id === item.trackId) })).filter((item): item is CartLine & { track: Track } => !!item.track);
-  const selectedTotal = selectedCart.reduce((sum, item) => sum + (getActiveTrackPrice(item.track.priceSAR, item.track.discountPriceSAR) ?? 0) * item.quantity, 0);
-  const [saving, setSaving] = useState(false),
-    [error, setError] = useState(""),
-    [savedCode, setSavedCode] = useState("");
-  const send = async () => {
-    if (!name.trim() || !brideName.trim() || !groomName.trim() || !country || saving) return;
-    setSaving(true);
-    setError("");
-    const whatsappWindow = window.open("about:blank", "_blank");
-    if (whatsappWindow) whatsappWindow.opener = null;
-    let orderCode = "";
-    let savedItems: { title: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
-    let savedTotal = 0;
-    const realCartItems = cartItems.filter((item) => !item.trackId.startsWith("demo-"));
-    const demoCartDetails = selectedCart
-      .filter(({ track }) => track.id.startsWith("demo-"))
-      .map(({ track, quantity }) => {
-        const unit = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
-        return `• ${track.title} — ${quantity} × ${unit.toLocaleString("ar-SA")} ر.س`;
-      })
-      .join("\n");
-    const combinedDetails = [details, demoCartDetails ? `أعمال مختارة (معاينة):\n${demoCartDetails}` : ""]
-      .filter(Boolean)
-      .join("\n");
+  const topTrack = [...tracks].sort((a, b) => b.plays - a.plays)[0];
+  return (
+    <>
+      <div className="admin-welcome">
+        <div>
+          <span className="admin-kicker">مساء الخير، مدير الاستوديو</span>
+          <h2>كل تفاصيل ليلك، في مكان واحد.</h2>
+          <p>تابع ما يُعرض، ما يُطلب، وما يقوله العملاء عن أعمالكم.</p>
+        </div>
+        <div className="admin-date">
+          {new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date())}
+        </div>
+      </div>
+      <div className="admin-stat-grid">
+        <StatCard
+          icon={FileAudio}
+          label="الأعمال في المكتبة"
+          value={tracks.length.toString()}
+          note="عمل منشور"
+        />
+        <StatCard
+          icon={BarChart3}
+          label="إجمالي التشغيل"
+          value={totalPlays.toLocaleString("ar-SA")}
+          note={topTrack ? `الأكثر: ${topTrack.title}` : "لا توجد بيانات بعد"}
+        />
+        <StatCard
+          icon={MessageCircle}
+          label="الطلبات الواردة"
+          value={orders.length.toString()}
+          note={
+            orders.filter((order) => order.status === "new").length
+              ? `${orders.filter((order) => order.status === "new").length} جديد`
+              : "كل الطلبات محدثة"
+          }
+        />
+        <StatCard
+          icon={Users}
+          label="آراء العملاء"
+          value={reviews.length.toString()}
+          note="رأي محفوظ"
+        />
+      </div>
+      <div className="admin-overview-grid">
+        <section className="admin-panel-card admin-focus-card">
+          <div className="admin-card-heading">
+            <div>
+              <span className="admin-kicker">أحدث حركة</span>
+              <h3>آخر طلب وصل</h3>
+            </div>
+            <button onClick={() => onOpen("orders")}>
+              عرض الكل <ArrowUpLeft size={14} />
+            </button>
+          </div>
+          {newestOrder ? (
+            <div className="admin-latest-order">
+              <div className="admin-order-avatar">{newestOrder.name.slice(0, 1)}</div>
+              <div>
+                <strong>{newestOrder.name}</strong>
+                <span>
+                  {newestOrder.work_type} · {(newestOrder.order_number || orderCodeOf(newestOrder.details))}
+                </span>
+              </div>
+              <em>{statusLabel(newestOrder.status)}</em>
+            </div>
+          ) : (
+            <div className="admin-empty">لا توجد طلبات بعد.</div>
+          )}
+        </section>
+        <section className="admin-panel-card">
+          <div className="admin-card-heading">
+            <div>
+              <span className="admin-kicker">مختارات المكتبة</span>
+              <h3>الأعمال الأكثر استماعًا</h3>
+            </div>
+            <button onClick={() => onOpen("tracks")}>
+              إدارة الأعمال <ArrowUpLeft size={14} />
+            </button>
+          </div>
+          <div className="admin-top-tracks">
+            {[...tracks]
+              .sort((a, b) => b.plays - a.plays)
+              .slice(0, 3)
+              .map((track, index) => (
+                <div key={track.id}>
+                  <b>0{index + 1}</b>
+                  <span>
+                    {track.title}
+                    <small>{track.category}</small>
+                  </span>
+                  <strong>{track.plays.toLocaleString("ar-SA")}</strong>
+                </div>
+              ))}
+            {!tracks.length && <div className="admin-empty">أضف أول عمل صوتي ليظهر هنا.</div>}
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  note,
+}: {
+  icon: typeof FileAudio;
+  label: string;
+  value: string;
+  note: string;
+}) {
+  return (
+    <div className="admin-stat-card">
+      <div className="admin-stat-icon">
+        <Icon size={18} />
+      </div>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{note}</small>
+    </div>
+  );
+}
+
+const TRACK_VERSION_OPTIONS = [
+  { id: "full", label: "بموسيقى (كاملة)" },
+  { id: "daf", label: "دفوف فقط" },
+  { id: "fx", label: "بدون موسيقى (مؤثرات)" },
+  { id: "pure", label: "صوت صافي" },
+] as const;
+
+type TrackVersionCode = (typeof TRACK_VERSION_OPTIONS)[number]["id"];
+
+function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]; categories:{id:string;name:string}[]; loading:boolean; readOnly:boolean }) {
+  const qc = useQueryClient();
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("زفات عرايس");
+  const [description, setDescription] = useState("");
+  const [artist, setArtist] = useState("استوديو ليل الأمسيات");
+  const [duration, setDuration] = useState("03:30");
+  const [versions, setVersions] = useState<TrackVersionCode[]>(["full", "daf", "fx"]);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [featured, setFeatured] = useState(false);
+  const [sortOrder, setSortOrder] = useState(0);
+  const [priceSAR, setPriceSAR] = useState("");
+  const [discountPriceSAR, setDiscountPriceSAR] = useState("");
+  const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [publicationStatus, setPublicationStatus] = useState<"draft" | "published" | "archived">("published");
+  const [yt, setYt] = useState("");
+  const [lyrics, setLyrics] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const resetForm = () => {
+    setTitle("");
+    setCategory(categories[0]?.name ?? "");
+    setDescription("");
+    setArtist("استوديو ليل الأمسيات");
+    setDuration("03:30");
+    setVersions(["full", "daf", "fx"]);
+    setAudioFile(null);
+    setYt("");
+    setLyrics("");
+    setFeatured(false);
+    setSortOrder(0);
+    setPriceSAR("");
+    setDiscountPriceSAR("");
+    setCoverImageUrl("");
+    setPublicationStatus("published");
+    setEditingId(null);
+  };
+  const editTrack = (track: Track) => {
+    setEditingId(track.id);
+    setTitle(track.title);
+    setCategory(track.category);
+    setPriceSAR(track.priceSAR === null ? "" : String(track.priceSAR));
+    setDiscountPriceSAR(track.discountPriceSAR === null ? "" : String(track.discountPriceSAR));
+    setCoverImageUrl(track.coverImageUrl);
+    setPublicationStatus(track.publicationStatus);
+    setDescription(track.description);
+    setArtist(track.artist);
+    setDuration(track.duration || "03:30");
+    const validVersions = track.versions.filter((v): v is TrackVersionCode =>
+      TRACK_VERSION_OPTIONS.some((opt) => opt.id === v),
+    );
+    setVersions(validVersions.length ? validVersions : ["full", "daf", "fx"]);
+    setYt(track.youtubeUrl ?? "");
+    setLyrics(track.lyrics);
+    setFeatured(track.featured);
+    setSortOrder(track.sortOrder);
+    setAudioFile(null);
+    setMessage("");
+  };
+  const toggleVersion = (code: TrackVersionCode) => {
+    setVersions((prev) => {
+      if (prev.includes(code)) {
+        return prev.length > 1 ? prev.filter((item) => item !== code) : prev;
+      }
+      return [...prev, code];
+    });
+  };
+  const save = async () => {
+    if (audioFile && audioFile.size > 50 * 1024 * 1024) {
+      setMessage("حجم الملف يتجاوز الحد المسموح (50MB).");
+      return;
+    }
+    const extension = audioFile?.name.split(".").pop()?.toLowerCase();
+    const audioTypes: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac" };
+    const contentType = extension ? audioTypes[extension] : undefined;
+    if (audioFile && (!extension || !contentType)) {
+      setMessage("صيغة الملف غير مدعومة. استخدم MP3 أو M4A أو AAC أو WAV أو OGG أو FLAC.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    let createdTrackId: string | undefined;
+    let targetTrackId = editingId;
     try {
-      const savedOrder = await saveOrder({
-        data: {
-          name: name.trim(),
-          brideName: brideName.trim(),
-          groomName: groomName.trim(),
-          country,
-          executionMode,
-          workType: type,
-          occasion,
-          eventDate: date || null,
-          details: combinedDetails,
-          version: ver,
-          addons: adds,
-          reference: preset,
-          phone: phone.trim(),
-          website,
-          items: realCartItems,
-        },
-      });
-      orderCode = savedOrder.orderNumber;
-      savedItems = savedOrder.items;
-      savedTotal = savedOrder.totalAmount;
-    } catch {
-      if (selectedCart.some(({ track }) => track.id.startsWith("demo-"))) {
-        orderCode = "DEMO-PREVIEW";
-        savedItems = selectedCart.map(({ track, quantity }) => {
-          const unitPrice = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
-          return { title: track.title, quantity, unitPrice, lineTotal: unitPrice * quantity };
-        });
-        savedTotal = selectedTotal;
-      } else {
-        whatsappWindow?.close();
-        setSaving(false);
-        setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
+      const parsedPrice = priceSAR.trim() === "" ? null : Number(priceSAR);
+      const parsedDiscountPrice = discountPriceSAR.trim() === "" ? null : Number(discountPriceSAR);
+      if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0 || parsedPrice > 1000000)) {
+        setMessage("أدخل سعراً صحيحاً بالريال السعودي.");
+        setBusy(false);
         return;
       }
+      if (parsedDiscountPrice !== null && (!Number.isFinite(parsedDiscountPrice) || parsedDiscountPrice < 0 || parsedDiscountPrice > 1000000)) {
+        setMessage("أدخل سعر خصم صحيحاً بالريال السعودي.");
+        setBusy(false);
+        return;
+      }
+      if (parsedDiscountPrice !== null && (parsedPrice === null || parsedDiscountPrice >= parsedPrice)) {
+        setMessage("سعر الخصم يجب أن يكون أقل من السعر الأصلي. أدخل السعر الأصلي أولاً.");
+        setBusy(false);
+        return;
+      }
+      const trackData = {
+        title: title.trim(),
+        category,
+        description: description.trim(),
+        artist: artist.trim() || "استوديو ليل الأمسيات",
+        duration: duration.trim() || "03:30",
+        versions,
+        youtubeUrl: yt.trim(),
+        lyrics: lyrics.trim(),
+        featured,
+        sortOrder,
+        priceSAR: parsedPrice,
+        discountPriceSAR: parsedDiscountPrice,
+        coverImageUrl: coverImageUrl.trim(),
+        publicationStatus,
+      };
+      if (editingId) {
+        await adminUpdateTrack({ data: { ...trackData, id: editingId } });
+      } else {
+        const created = await adminAddTrack({ data: trackData });
+        createdTrackId = created.id;
+        targetTrackId = created.id;
+      }
+      if (audioFile && extension && contentType && targetTrackId) {
+        const signed = await adminCreateTrackUpload({
+          data: {
+            trackId: targetTrackId,
+            extension: extension as "mp3" | "m4a" | "aac" | "wav" | "ogg" | "flac",
+            contentType: contentType as "audio/mpeg" | "audio/mp4" | "audio/aac" | "audio/wav" | "audio/x-wav" | "audio/ogg" | "audio/flac",
+          },
+        });
+        const { error: uploadError } = await supabase.storage.from("track-audio").uploadToSignedUrl(signed.path, signed.token, audioFile, { contentType, upsert: false });
+        if (uploadError) throw uploadError;
+        await adminAttachTrackAudio({ data: { trackId: targetTrackId, path: signed.path } });
+      }
+      resetForm();
+      setMessage(editingId ? "تم تحديث بيانات العمل." : "تمت إضافة العمل إلى المكتبة.");
+      await qc.invalidateQueries({ queryKey: ["tracks"] });
+    } catch {
+      if (createdTrackId) await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
+      setMessage("تعذر حفظ بيانات العمل أو رفع الملف الصوتي.");
+    } finally {
+      setBusy(false);
     }
-    const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("ar-SA")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("ar-SA")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليل الأمسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("ar-SA")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
-    const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
-    if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
-    else window.location.assign(whatsappUrl);
-    setSavedCode(orderCode);
-    if (cartItems.length) clearCart?.();
-    setSaving(false);
   };
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal">
-        <button className="close" onClick={close}>
-          <X />
-        </button>
-        <div className="eyebrow">
-          <i /> طلب مخصص
+    <div className="admin-section-stack">
+      {!readOnly && (
+      <div className="admin-panel-card admin-form-card">
+        <div className="admin-card-heading">
+          <div>
+            <span className="admin-kicker">{editingId ? "تحديث المكتبة" : "إضافة إلى المكتبة"}</span>
+            <h3>{editingId ? "تعديل بيانات العمل" : "عمل صوتي جديد"}</h3>
+          </div>
+          <FileAudio size={20} />
         </div>
-        <h2>لنبدأ حكايتكم.</h2>
-        <p className="intro">كلما كانت التفاصيل أوضح، اقتربنا أكثر من العمل الذي تتخيلونه.</p>
-        {selectedCart.length > 0 && (
-          <div className="checkout-summary">
-            <b>الأعمال في طلبكم</b>
-            {selectedCart.map(({ track, quantity }) => <div key={track.id}><span>{track.title} × {quantity}</span><strong>{((getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0) * quantity).toLocaleString("ar-SA")} ر.س</strong></div>)}
-            <div className="checkout-total"><span>الإجمالي</span><strong>{selectedTotal.toLocaleString("ar-SA")} ر.س</strong></div>
-          </div>
-        )}
-        <div className="form">
-          <label className="website-field" aria-hidden="true">
-            Website
+        <div className="admin-form-grid">
+          <label className="wide">
+            عنوان العمل
             <input
-              tabIndex={-1}
-              autoComplete="off"
-              value={website}
-              onChange={(e) => setWebsite(e.target.value)}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="اسم العمل"
             />
           </label>
           <label>
-            الاسم
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="اسمك الكريم"
-            />
+            التصنيف
+            <select value={category} onChange={(event) => setCategory(event.target.value)} required>
+              {categories.map(item=><option key={item.id} value={item.name}>{item.name}</option>)}
+            </select>
           </label>
           <label>
-            اسم العروس
-            <input value={brideName} onChange={(e) => setBrideName(e.target.value)} placeholder="اسم العروس" />
+            الفنان / المؤدي
+            <input value={artist} onChange={(event) => setArtist(event.target.value)} />
           </label>
           <label>
-            اسم المعرس
-            <input value={groomName} onChange={(e) => setGroomName(e.target.value)} placeholder="اسم المعرس" />
-          </label>
-          <div className="form-select-field">
-            <span>الدولة</span>
-            <LaylSelect
-              ariaLabel="الدولة"
-              value={country}
-              placeholder="تحديد الدولة"
-              onChange={setCountry}
-              options={[
-                { value: "السعودية", label: "السعودية" },
-                { value: "الإمارات", label: "الإمارات" },
-                { value: "الكويت", label: "الكويت" },
-                { value: "قطر", label: "قطر" },
-                { value: "عُمان", label: "عُمان" },
-                { value: "البحرين", label: "البحرين" },
-              ]}
-            />
-          </div>
-          <div className="form-select-field">
-            <span>طريقة التنفيذ</span>
-            <LaylSelect
-              ariaLabel="طريقة التنفيذ"
-              value={executionMode}
-              onChange={(val) => setExecutionMode(val as typeof executionMode)}
-              options={[
-                { value: "تنفيذ حسب الطلب", label: "تنفيذ حسب الطلب" },
-                { value: "جاهز مع تخصيص", label: "جاهز مع تخصيص" },
-                { value: "استشارة قبل التنفيذ", label: "استشارة قبل التنفيذ" },
-              ]}
-            />
-          </div>
-          <div className="form-select-field">
-            <span>نوع العمل</span>
-            <LaylSelect
-              ariaLabel="نوع العمل"
-              value={type}
-              onChange={(val) => setType(val as typeof type)}
-              options={[
-                { value: "زفة", label: "زفة" },
-                { value: "زفة كورال", label: "زفة كورال" },
-                { value: "زفة موسيقية", label: "زفة موسيقية" },
-                { value: "زفة بدون موسيقى", label: "زفة بدون موسيقى" },
-                { value: "معزوفة ناي وعود", label: "معزوفة ناي وعود" },
-                { value: "شيلة", label: "شيلة" },
-                { value: "إهداء صوتي", label: "إهداء صوتي" },
-                { value: "موسيقى خاصة", label: "موسيقى خاصة" },
-              ]}
-            />
-          </div>
-          <label>
-            المناسبة
-            <input
-              value={occasion}
-              onChange={(e) => setOccasion(e.target.value)}
-              placeholder="مثلاً: زفاف"
-            />
+            المدة التقريبية
+            <input dir="ltr" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="03:30" maxLength={24} />
           </label>
           <label>
-            تاريخ المناسبة
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            حالة النشر
+            <select value={publicationStatus} onChange={(event) => setPublicationStatus(event.target.value as "draft" | "published" | "archived")}>
+              <option value="published">منشور للعامة</option>
+              <option value="draft">مسودة</option>
+              <option value="archived">مؤرشف</option>
+            </select>
           </label>
-          <label>
-            رقم الجوال (اختياري)
-            <input
-              dir="ltr"
-              inputMode="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="05xxxxxxxx"
-            />
-          </label>
-          <div className="form-select-field">
-            <span>النسخة الصوتية</span>
-            <LaylSelect
-              ariaLabel="النسخة الصوتية"
-              value={ver}
-              onChange={setVer}
-              options={[
-                ...Object.values(VL).map((l) => ({ value: l, label: l })),
-                { value: "نسختان معاً", label: "نسختان معاً" },
-              ]}
-            />
-          </div>
-          <div className="wide">
-            <span style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 7 }}>
-              موعد التسليم المرغوب
-            </span>
-            <div className="delivery-options">
-              <button
-                type="button"
-                className={!isRushDelivery ? "delivery-opt-btn active" : "delivery-opt-btn"}
-                onClick={() => setAdds((old) => old.filter((x) => x !== "تسليم مستعجل VIP"))}
-              >
-                تسليم قياسي (خلال 15 يوم)
-              </button>
-              <button
-                type="button"
-                className={isRushDelivery ? "delivery-opt-btn active" : "delivery-opt-btn"}
-                onClick={() =>
-                  setAdds((old) => (old.includes("تسليم مستعجل VIP") ? old : [...old, "تسليم مستعجل VIP"]))
-                }
-              >
-                تسليم مستعجل VIP (خلال 3 أيام)
-              </button>
+          <div className="wide admin-versions-block">
+            <span className="admin-image-label">النسخ المتوفرة للعمل</span>
+            <div className="admin-versions-picker">
+              {TRACK_VERSION_OPTIONS.map((opt) => {
+                const active = versions.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={active ? "admin-version-chip active" : "admin-version-chip"}
+                    onClick={() => toggleVersion(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
+          <label>
+            السعر الأصلي (ريال سعودي)
+            <input type="number" min="0" step="0.01" value={priceSAR} onChange={(event) => setPriceSAR(event.target.value)} placeholder="مثلاً 350" />
+          </label>
+          <label>
+            السعر بعد الخصم <small>(اختياري)</small>
+            <input type="number" min="0" step="0.01" value={discountPriceSAR} onChange={(event) => setDiscountPriceSAR(event.target.value)} placeholder="مثلاً 280" />
+            {priceSAR.trim() !== "" && discountPriceSAR.trim() !== "" && Number(priceSAR) > 0 && Number(discountPriceSAR) >= 0 && Number(discountPriceSAR) < Number(priceSAR) && (
+              <small className="admin-discount-preview">خصم {getTrackDiscountPercent(Number(priceSAR), Number(discountPriceSAR))}% · السعر الظاهر للزائر {Number(discountPriceSAR).toLocaleString("ar-SA")} ر.س</small>
+            )}
+          </label>
+          <div className="wide"><ImageUploadField label="صورة غلاف العمل" value={coverImageUrl} onChange={setCoverImageUrl} /></div>
+          <label className="wide">
+            وصف العمل
+            <input
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="وصف قصير للعمل"
+            />
+          </label>
+          <label className="wide">
+            الملف الصوتي <small>(اختياري · حتى 50MB)</small>
+            <input
+              type="file"
+              accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/x-wav,audio/ogg,audio/flac,.mp3,.m4a,.aac,.wav,.ogg,.flac"
+              onChange={(event) => setAudioFile(event.target.files?.[0] ?? null)}
+            />
+            {audioFile && <small>{audioFile.name}</small>}
+          </label>
+          <label className="wide">
+            رابط يوتيوب
+            <input
+              dir="ltr"
+              value={yt}
+              onChange={(event) => setYt(event.target.value)}
+              placeholder="https://www.youtube.com/watch?v=..."
+            />
+          </label>
+          <label className="wide">
+            كلمات العمل <small>(اختياري)</small>
+            <textarea value={lyrics} onChange={(event) => setLyrics(event.target.value)} />
+          </label>
+          <label>
+            <input type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />
+            اختيار الاستوديو
+          </label>
+          <label>
+            ترتيب الظهور
+            <input type="number" min={0} max={9999} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value))} />
+          </label>
+        </div>
+        <div className="admin-form-actions">
           <button
-            type="button"
-            className="advanced-toggle-btn"
-            aria-expanded={showAdvanced}
-            onClick={() => setShowAdvanced((v) => !v)}
+            className="admin-primary"
+            disabled={!title.trim() || !category || busy}
+            onClick={() => void save()}
           >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-              <SlidersHorizontal size={15} /> خيارات متقدمة وإضافات (قصيدة، مونتاج، تفاصيل إضافية)
-            </span>
-            {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            <Plus size={16} /> {busy ? "جارٍ الحفظ..." : editingId ? "حفظ التعديلات" : "إضافة العمل"}
           </button>
-          {showAdvanced && (
-            <>
-              <div className="wide adds">
-                {ADDS.map((a) => (
-                  <button
-                    type="button"
-                    key={a}
-                    className={adds.includes(a) ? "tab active" : "tab"}
-                    onClick={() =>
-                      setAdds((o) => (o.includes(a) ? o.filter((x) => x !== a) : [...o, a]))
-                    }
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-              <label className="wide">
-                التفاصيل
-                <textarea
-                  value={details}
-                  onChange={(e) => setDetails(e.target.value)}
-                  placeholder="الأسماء، الأسلوب، المدة المطلوبة، الإيقاع، وأي تفاصيل تحب إضافتها..."
-                />
-              </label>
-            </>
+          {message && (
+            <span className="admin-success">
+              <CheckCircle2 size={15} /> {message}
+            </span>
+          )}
+          {editingId && (
+            <button className="admin-secondary" onClick={resetForm} disabled={busy}>
+              إلغاء التعديل
+            </button>
           )}
         </div>
-        <button
-          className="gold-btn submit"
-          disabled={!name.trim() || !brideName.trim() || !groomName.trim() || !country || saving || !!savedCode}
-          onClick={() => void send()}
-        >
-          {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"}{" "}
-          <MessageCircle />
-        </button>
-        {savedCode && (
-          <div className="order-confirmation" role="status">
-            <CheckCircle2 size={18} />
-            <span>
-              تم حفظ طلبكم برقم <bdi dir="ltr">{savedCode}</bdi>، وتم تجهيز رسالة واتساب.
-            </span>
+      </div>
+      )}
+      <div className="admin-panel-card">
+        <div className="admin-card-heading">
+          <div>
+            <span className="admin-kicker">المحتوى المنشور</span>
+            <h3>
+              مكتبة الأعمال <small>({tracks.length})</small>
+            </h3>
+          </div>
+        </div>
+        {loading ? (
+          <div className="admin-empty">جارٍ تحميل المكتبة...</div>
+        ) : (
+          <div className="admin-table">
+            {tracks.map((track, index) => (
+              <div className="admin-table-row" key={track.id}>
+                {track.coverImageUrl ? (
+                  <img className="admin-track-thumb" src={track.coverImageUrl} alt="" />
+                ) : (
+                  <div className="admin-track-index">
+                    <FileAudio size={15} />
+                  </div>
+                )}
+                <div className="admin-table-main">
+                  <strong>{track.title}</strong>
+                  <span>
+                    {track.artist} · {track.category} · {track.duration} · {track.publicationStatus === "published" ? "منشور" : track.publicationStatus === "draft" ? "مسودة" : "مؤرشف"} · {track.priceSAR === null ? "السعر غير محدد" : track.discountPriceSAR !== null ? `${track.discountPriceSAR.toLocaleString("ar-SA")} ر.س بدل ${track.priceSAR.toLocaleString("ar-SA")} ر.س · خصم ${getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR)}%` : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}
+                  </span>
+                </div>
+                <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
+                {!readOnly&&<div className="admin-sort-actions"><button disabled={index===0} aria-label="تحريك العمل للأعلى" onClick={async()=>{await adminMoveTrack({data:{id:track.id,direction:"up"}});await qc.invalidateQueries({queryKey:["tracks"]});}}><ChevronUp size={15}/></button><button disabled={index===tracks.length-1} aria-label="تحريك العمل للأسفل" onClick={async()=>{await adminMoveTrack({data:{id:track.id,direction:"down"}});await qc.invalidateQueries({queryKey:["tracks"]});}}><ChevronDown size={15}/></button></div>}
+                {!readOnly && (
+                  <button className="admin-icon-edit" onClick={() => editTrack(track)} aria-label="تعديل العمل">
+                    <Pencil size={15} />
+                  </button>
+                )}
+                {!readOnly && (
+                <button
+                  className="admin-icon-danger"
+                  onClick={async () => {
+                    await adminDeleteTrack({ data: { id: track.id } });
+                    await qc.invalidateQueries({ queryKey: ["tracks"] });
+                  }}
+                  aria-label="حذف العمل"
+                >
+                  <Trash2 size={16} />
+                </button>
+                )}
+              </div>
+            ))}
+            {!tracks.length && <div className="admin-empty">لا توجد أعمال منشورة بعد.</div>}
           </div>
         )}
-        {error && (
-          <small className="form-error" role="alert">
-            {error}
-          </small>
-        )}
-        <small className="note">
-          سيُحفظ الطلب أولًا مع تفاصيل الأعمال وأسعارها، ثم يفتح واتساب برسالة جاهزة لمراجعتها وإرسالها.
-        </small>
       </div>
     </div>
   );
 }
-function Reviews() {
-  const fetchReviews = useServerFn(listTestimonials);
-  const { data: reviews = [], isLoading } = useQuery({
-    queryKey: ["public-testimonials"],
-    queryFn: () => fetchReviews(),
-    staleTime: 5 * 60 * 1000,
-  });
-  if (isLoading || reviews.length === 0) return null;
+
+
+type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean};
+
+
+function ImageUploadField({label,value,onChange,disabled=false}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const qc=useQueryClient();
+ const {data:assets=[]}=useQuery({queryKey:["admin-image-assets"],queryFn:()=>adminListImageAssets(),staleTime:60_000});
+ const upload=async(file:File)=>{
+  setError("");
+  if(!file.type.startsWith("image/")){setError("اختر ملف صورة صالحاً.");return;}
+  if(file.size>20*1024*1024){setError("حجم الصورة الأصلي يجب ألا يتجاوز 20 ميجابايت.");return;}
+  setBusy(true);
+  try{
+   const bitmap=await createImageBitmap(file);
+   const scale=Math.min(1,2400/Math.max(bitmap.width,bitmap.height));
+   const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+   const context=canvas.getContext("2d");if(!context)throw new Error("تعذر تجهيز الصورة.");
+   context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+   const blob:Blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error("تعذر تحويل الصورة إلى WebP.")),"image/webp",0.84));
+   if(blob.size>10*1024*1024)throw new Error("الصورة بعد التحويل أكبر من 10 ميجابايت.");
+   const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("تعذر قراءة الصورة."));reader.onerror=()=>reject(new Error("تعذر قراءة الصورة."));reader.readAsDataURL(blob);});
+   const result=await adminUploadImage({data:{dataUrl,originalName:file.name}});onChange(result.url);
+  }catch(e){setError(e instanceof Error?e.message:"تعذر رفع الصورة.");}finally{setBusy(false);}
+ };
+ return <div className="admin-image-field"><span className="admin-image-label">{label}</span><div className="admin-image-control">
+  {value?<img className="admin-image-preview" src={value} alt={`معاينة ${label}`}/>:<div className="admin-image-placeholder"><PanelsTopLeft size={22}/><span>لا توجد صورة مضافة</span></div>}
+  <div className="admin-image-actions"><label className={`admin-image-pick ${disabled||busy?"disabled":""}`}><Plus size={15}/>{busy?"جارٍ التحويل والرفع...":value?"استبدال الصورة":"اختيار صورة"}<input type="file" accept="image/*" disabled={disabled||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value="";}}/></label>
+  {assets.length>0&&<select className="admin-image-library-select" value={value} disabled={disabled||busy} onChange={e=>onChange(e.target.value)}><option value="">اختر صورة من المكتبة ({assets.length})</option>{assets.map(asset=><option key={asset.path} value={asset.url}>{asset.path.split("/").pop()}</option>)}</select>}
+  {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة من هذا العنصر</button>}
+  {assets.some(asset=>asset.url===value)&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={async()=>{const asset=assets.find(item=>item.url===value);if(!asset)return;if(!window.confirm("حذف الصورة من مكتبة التخزين نهائياً؟"))return;try{await adminDeleteImageAsset({data:{path:asset.path}});onChange("");await qc.invalidateQueries({queryKey:["admin-image-assets"]});}catch(e){setError(e instanceof Error?e.message:"تعذر حذف الصورة.");}}}>حذف الصورة من المكتبة</button>}
+  <small>تحويل تلقائي إلى WebP وتحسين الأبعاد قبل الرفع.</small></div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
+}
+
+type HeroSlideRow = Database["public"]["Tables"]["hero_slides"]["Row"];
+type HeroSlideForm = {
+  kicker: string;
+  title: string;
+  body: string;
+  ctaLabel: string;
+  ctaAction: "category" | "request";
+  targetCategoryId: string;
+  imageUrl: string;
+  previewTrackId: string;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+function HeroSlidesAdmin({
+  slides,
+  categories,
+  tracks,
+  loading,
+  readOnly,
+  canDelete,
+}: {
+  slides: HeroSlideRow[];
+  categories: CategoryRow[];
+  tracks: Track[];
+  loading: boolean;
+  readOnly: boolean;
+  canDelete: boolean;
+}) {
+  const qc = useQueryClient();
+  const blank: HeroSlideForm = {
+    kicker: "",
+    title: "",
+    body: "",
+    ctaLabel: "اكتشف الأعمال",
+    ctaAction: "category",
+    targetCategoryId: categories[0]?.id ?? "",
+    imageUrl: "",
+    previewTrackId: "",
+    sortOrder: slides.length * 10 + 10,
+    isActive: true,
+  };
+  const [form, setForm] = useState<HeroSlideForm>(blank);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const reset = () => {
+    setForm({ ...blank, targetCategoryId: categories[0]?.id ?? "", sortOrder: (slides.length + 1) * 10 });
+    setEditingId(null);
+    setMessage("");
+  };
+  const edit = (slide: HeroSlideRow) => {
+    setEditingId(slide.id);
+    setForm({
+      kicker: slide.kicker,
+      title: slide.title,
+      body: slide.body,
+      ctaLabel: slide.cta_label,
+      ctaAction: slide.cta_action === "request" ? "request" : "category",
+      targetCategoryId: slide.target_category_id ?? "",
+      imageUrl: slide.image_url ?? "",
+      previewTrackId: slide.preview_track_id ?? "",
+      sortOrder: slide.sort_order,
+      isActive: slide.is_active,
+    });
+    setMessage("");
+  };
+  const save = async () => {
+    if (!form.kicker.trim() || !form.title.trim() || !form.ctaLabel.trim()) {
+      setMessage("أكمل العنوان والعبارة وزر الدعوة أولاً.");
+      return;
+    }
+    if (form.ctaAction === "category" && !form.targetCategoryId) {
+      setMessage("اختر التصنيف الذي سيفتحه الزر.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const payload = {
+        ...form,
+        targetCategoryId: form.ctaAction === "category" ? form.targetCategoryId || null : null,
+        previewTrackId: form.previewTrackId || null,
+      };
+      if (editingId) await adminUpdateHeroSlide({ data: { ...payload, id: editingId } });
+      else await adminAddHeroSlide({ data: payload });
+      await qc.invalidateQueries({ queryKey: ["hero-slides-admin"] });
+      await qc.invalidateQueries({ queryKey: ["hero-slides"] });
+      reset();
+      setMessage("تم حفظ الشريحة بنجاح.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تعذر حفظ الشريحة.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <section className="section testimonials motion-reveal" aria-labelledby="testimonials-title" data-reveal>
-      <div className="section-head">
-        <div>
-          <div className="eyebrow"><i /> تجارب العملاء</div>
-          <h2 id="testimonials-title">كلمات <em>تبقى</em></h2>
-        </div>
-        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليل الأمسيات.</p>
-      </div>
-      <div className="testimonial-grid">
-        {reviews.map((review) => (
-          <article className="testimonial-card" key={review.id}>
-            <span className="testimonial-quote" aria-hidden="true">“</span>
-            <p>{review.body}</p>
+    <div className="admin-section-stack">
+      {!readOnly && (
+        <div className="admin-panel-card admin-form-card admin-hero-form">
+          <div className="admin-card-heading">
             <div>
-              <strong>{review.name}</strong>
-              {review.city && <small>{review.city}</small>}
+              <span className="admin-kicker">{editingId ? "تحرير شريحة" : "محتوى الواجهة الأولى"}</span>
+              <h3>{editingId ? "تعديل الشريحة" : "إضافة شريحة رئيسية"}</h3>
             </div>
-          </article>
-        ))}
+            <PanelsTopLeft size={20} />
+          </div>
+          <p className="admin-hero-help">تحكم في شرائح البنرات الرئيسية وصورها (تُحوّل تلقائياً إلى WebP) والتصنيف أو الطلب المرتبط بها.</p>
+          <div className="admin-form-grid">
+            <label>العبارة الصغيرة<input value={form.kicker} maxLength={80} onChange={(e) => setForm((v) => ({ ...v, kicker: e.target.value }))} placeholder="زفات الزواج" /></label>
+            <label>عنوان الزر<input value={form.ctaLabel} maxLength={80} onChange={(e) => setForm((v) => ({ ...v, ctaLabel: e.target.value }))} placeholder="اكتشف الأعمال" /></label>
+            <label className="wide">العنوان الرئيسي<input value={form.title} maxLength={180} onChange={(e) => setForm((v) => ({ ...v, title: e.target.value }))} placeholder="لحظتكم تستحق صوتًا لا يُنسى." /></label>
+            <label className="wide">الوصف<textarea value={form.body} maxLength={600} rows={3} onChange={(e) => setForm((v) => ({ ...v, body: e.target.value }))} placeholder="اكتب وصفًا موجزًا للخدمة أو المناسبة..." /></label>
+            <div className="wide"><ImageUploadField label="صورة خلفية الشريحة" value={form.imageUrl} onChange={(imageUrl) => setForm((v) => ({ ...v, imageUrl }))} /></div>
+            <label>سلوك الزر الرئيسي
+              <select value={form.ctaAction} onChange={(e) => setForm((v) => ({ ...v, ctaAction: e.target.value as HeroSlideForm["ctaAction"] }))}>
+                <option value="category">فتح تصنيف</option>
+                <option value="request">فتح نموذج طلب مخصص</option>
+              </select>
+            </label>
+            <label>التصنيف المستهدف
+              <select value={form.targetCategoryId} disabled={form.ctaAction !== "category"} onChange={(e) => setForm((v) => ({ ...v, targetCategoryId: e.target.value }))}>
+                <option value="">اختر التصنيف</option>
+                {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select>
+            </label>
+            <label className="wide">عمل صوتي للمعاينة
+              <select value={form.previewTrackId} onChange={(e) => setForm((v) => ({ ...v, previewTrackId: e.target.value }))}>
+                <option value="">اختيار تلقائي من الأعمال المميزة</option>
+                {tracks.map((track) => <option key={track.id} value={track.id}>{track.title} · {track.category}</option>)}
+              </select>
+            </label>
+            <label>ترتيب الظهور<input type="number" min={0} max={9999} value={form.sortOrder} onChange={(e) => setForm((v) => ({ ...v, sortOrder: Number(e.target.value) }))} /></label>
+            <label className="admin-check-label"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm((v) => ({ ...v, isActive: e.target.checked }))} /> إظهار الشريحة للزوار</label>
+          </div>
+          <div className="admin-form-actions">
+            <button className="admin-primary" disabled={busy || !form.kicker.trim() || !form.title.trim() || (form.ctaAction === "category" && !form.targetCategoryId)} onClick={() => void save()}>
+              <Plus size={16} />{busy ? "جارٍ الحفظ..." : editingId ? "حفظ التعديلات" : "إضافة الشريحة"}
+            </button>
+            {editingId && <button className="admin-secondary" disabled={busy} onClick={reset}>إلغاء</button>}
+            {message && <span className="admin-success" role="status">{message}</span>}
+          </div>
+        </div>
+      )}
+
+      <div className="admin-panel-card">
+        <div className="admin-card-heading">
+          <div><span className="admin-kicker">ترتيب العرض</span><h3>شرائح الواجهة الرئيسية <small>({slides.length})</small></h3></div>
+        </div>
+        {loading ? <div className="admin-empty">جارٍ تحميل الشرائح...</div> : (
+          <div className="admin-table admin-hero-list">
+            {slides.map((slide, index) => (
+              <div className="admin-table-row admin-hero-row" key={slide.id}>
+                {slide.image_url ? <img className="admin-hero-thumb" src={slide.image_url} alt="" /> : <div className="admin-hero-thumb admin-hero-thumb-empty"><PanelsTopLeft size={18} /></div>}
+                <div className="admin-table-main">
+                  <strong>{slide.title}</strong>
+                  <span>{slide.kicker} · {slide.cta_action === "request" ? "طلب مخصص" : categories.find((c) => c.id === slide.target_category_id)?.name ?? "تصنيف غير محدد"}</span>
+                  <small>{slide.is_active ? "منشورة" : "مخفية"} · الترتيب {slide.sort_order}</small>
+                </div>
+                <span className="admin-table-meta">0{index + 1}</span>
+                {!readOnly&&<div className="admin-sort-actions"><button disabled={index===0} aria-label="تحريك الشريحة للأعلى" onClick={async()=>{await adminMoveHeroSlide({data:{id:slide.id,direction:"up"}});await Promise.all([qc.invalidateQueries({queryKey:["hero-slides-admin"]}),qc.invalidateQueries({queryKey:["hero-slides"]})]);}}><ChevronUp size={15}/></button><button disabled={index===slides.length-1} aria-label="تحريك الشريحة للأسفل" onClick={async()=>{await adminMoveHeroSlide({data:{id:slide.id,direction:"down"}});await Promise.all([qc.invalidateQueries({queryKey:["hero-slides-admin"]}),qc.invalidateQueries({queryKey:["hero-slides"]})]);}}><ChevronDown size={15}/></button></div>}
+                {!readOnly && <button className="admin-icon-edit" aria-label="تعديل الشريحة" onClick={() => edit(slide)}><Pencil size={15} /></button>}
+                {canDelete && <button className="admin-icon-danger" aria-label="حذف الشريحة" onClick={async () => {
+                  if (!window.confirm(`هل تريد حذف شريحة «${slide.kicker}»؟`)) return;
+                  try {
+                    await adminDeleteHeroSlide({ data: { id: slide.id } });
+                    await qc.invalidateQueries({ queryKey: ["hero-slides-admin"] });
+                    await qc.invalidateQueries({ queryKey: ["hero-slides"] });
+                    setMessage("تم حذف الشريحة.");
+                  } catch (error) {
+                    setMessage(error instanceof Error ? error.message : "تعذر حذف الشريحة.");
+                  }
+                }}><Trash2 size={16} /></button>}
+              </div>
+            ))}
+            {!slides.length && <div className="admin-empty">لا توجد شرائح بعد. أضف الشريحة الأولى للواجهة.</div>}
+          </div>
+        )}
+        {message && <p className="admin-inline-error" role="status">{message}</p>}
       </div>
-    </section>
+    </div>
   );
+}
+
+function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categories:CategoryRow[];tracks:Track[];loading:boolean;readOnly:boolean;canDelete:boolean}){
+ const qc=useQueryClient(),blank={name:"",slug:"",subtitle:"",coverImageUrl:"",sortOrder:0,isActive:true};
+ const [form,setForm]=useState(blank),[editingId,setEditingId]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const slugify=(v:string)=>v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+ const reset=()=>{setForm(blank);setEditingId(null);setMessage("");};
+ const save=async()=>{setBusy(true);setMessage("");try{const payload={...form,slug:form.slug||slugify(form.name)||`category-${Date.now()}`};if(editingId)await adminUpdateCategory({data:{...payload,id:editingId}});else await adminAddCategory({data:payload});reset();await Promise.all([qc.invalidateQueries({queryKey:["categories"]}),qc.invalidateQueries({queryKey:["tracks"]})]);setMessage("تم حفظ التصنيف بنجاح.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حفظ التصنيف.");}finally{setBusy(false);}};
+ return <div className="admin-section-stack">
+ {!readOnly&&<div className="admin-panel-card admin-form-card"><div className="admin-card-heading"><div><span className="admin-kicker">{editingId?"تعديل تصنيف":"إدارة الأقسام"}</span><h3>{editingId?"تحديث بيانات التصنيف":"إضافة تصنيف جديد"}</h3></div><Settings2 size={20}/></div>
+ <div className="admin-form-grid">
+ <label>اسم التصنيف<input value={form.name} maxLength={80} onChange={e=>setForm(v=>({...v,name:e.target.value,slug:v.slug||slugify(e.target.value)}))} placeholder="مثلاً: زفات تخرج"/></label>
+ <label>الرابط (بالإنجليزية)<input dir="ltr" value={form.slug} maxLength={100} onChange={e=>setForm(v=>({...v,slug:slugify(e.target.value)}))} placeholder="graduation-zafat"/></label>
+ <label className="wide">وصف مختصر<input value={form.subtitle} maxLength={180} onChange={e=>setForm(v=>({...v,subtitle:e.target.value}))}/></label>
+ <div className="wide"><ImageUploadField label="صورة غلاف التصنيف" value={form.coverImageUrl} onChange={coverImageUrl=>setForm(v=>({...v,coverImageUrl}))}/></div>
+ <label>ترتيب الظهور<input type="number" min={0} max={9999} value={form.sortOrder} onChange={e=>setForm(v=>({...v,sortOrder:Number(e.target.value)}))}/></label>
+ <label><input type="checkbox" checked={form.isActive} onChange={e=>setForm(v=>({...v,isActive:e.target.checked}))}/> إظهار التصنيف للزوار</label></div>
+ <div className="admin-form-actions"><button className="admin-primary" disabled={busy||!form.name.trim()} onClick={()=>void save()}><Plus size={16}/>{busy?"جارٍ الحفظ...":editingId?"حفظ التعديلات":"إضافة التصنيف"}</button>{editingId&&<button className="admin-secondary" onClick={reset} disabled={busy}>إلغاء</button>}{message&&<span className="admin-success">{message}</span>}</div></div>}
+ <div className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">التصنيفات المنشورة</span><h3>كل التصنيفات <small>({categories.length})</small></h3></div></div>
+ {loading?<div className="admin-empty">جارٍ تحميل التصنيفات...</div>:<div className="admin-table">{categories.map((c,index)=>{const used=tracks.filter(t=>t.category===c.name).length;return <div className="admin-table-row" key={c.id}><div className="admin-table-main"><strong>{c.name}</strong><span dir="ltr">/category/{c.slug} · {used} عمل · {c.is_active?"ظاهر للزوار":"مخفي"}</span>{c.subtitle&&<small>{c.subtitle}</small>}</div>
+ {!readOnly&&<div className="admin-sort-actions"><button disabled={index===0} aria-label="تحريك التصنيف للأعلى" onClick={async()=>{await adminMoveCategory({data:{id:c.id,direction:"up"}});await qc.invalidateQueries({queryKey:["categories"]});}}><ChevronUp size={15}/></button><button disabled={index===categories.length-1} aria-label="تحريك التصنيف للأسفل" onClick={async()=>{await adminMoveCategory({data:{id:c.id,direction:"down"}});await qc.invalidateQueries({queryKey:["categories"]});}}><ChevronDown size={15}/></button></div>}{!readOnly&&<button className="admin-icon-edit" aria-label="تعديل التصنيف" onClick={()=>{setEditingId(c.id);setForm({name:c.name,slug:c.slug,subtitle:c.subtitle,coverImageUrl:c.cover_image_url,sortOrder:c.sort_order,isActive:c.is_active});setMessage("");}}><Pencil size={15}/></button>}
+ {canDelete&&<button className="admin-icon-danger" aria-label="حذف التصنيف" onClick={async()=>{if(!window.confirm(`هل تريد حذف تصنيف «${c.name}»؟`))return;try{await adminDeleteCategory({data:{id:c.id}});await qc.invalidateQueries({queryKey:["categories"]});setMessage("تم حذف التصنيف.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حذف التصنيف.");}}}><Trash2 size={16}/></button>}</div>;})}{!categories.length&&<div className="admin-empty">لا توجد تصنيفات بعد.</div>}</div>}
+ {message&&<p className="admin-inline-error" role="status">{message}</p>}</div></div>;
+}
+function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; readOnly: boolean }) {
+  const qc = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [statusFilter,setStatusFilter]=useState("all");
+  const [showArchived,setShowArchived]=useState(false);
+  const [page,setPage]=useState(1);
+  const [historyOpen,setHistoryOpen]=useState<string|null>(null);
+  const [historyRows,setHistoryRows]=useState<Record<string,Array<{id:number;old_status:string|null;new_status:string;created_at:string}>>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const { data: orders = initialOrders } = useQuery({
+    queryKey: ["orders"],
+    queryFn: () => adminListOrders(),
+    initialData: initialOrders,
+  });
+  const filteredOrders = orders.filter((order) =>
+    (showArchived ? Boolean(order.archived_at) : !order.archived_at) &&
+    (statusFilter === "all" || order.status === statusFilter) &&
+    (order.order_number+" "+order.name+" "+order.phone+" "+order.work_type+" "+statusLabel(order.status)).toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar")),
+  );
+  const pageSize=20;
+  const pageCount=Math.max(1,Math.ceil(filteredOrders.length/pageSize));
+  const visibleOrders=filteredOrders.slice((page-1)*pageSize,page*pageSize);
+  return (
+    <div className="admin-section-stack">
+      <div className="admin-section-toolbar">
+        <div>
+          <span className="admin-kicker">رسائل العملاء</span>
+          <h2>
+            الطلبات الواردة <small>({filteredOrders.length})</small>
+          </h2>
+        </div>
+        <div className="admin-order-toolbar-actions">
+          <select value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1);}} aria-label="تصفية حسب حالة الطلب"><option value="all">كل الحالات</option>{Object.entries(STATUS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
+          <button className={showArchived?"admin-primary":"admin-secondary"} onClick={()=>{setShowArchived(v=>!v);setPage(1);}}>{showArchived?"عرض الطلبات النشطة":"عرض المؤرشفة"}</button>
+          <input
+            className="admin-order-search"
+            type="search"
+            value={search}
+            onChange={(event) => {setSearch(event.target.value);setPage(1);}}
+            placeholder="ابحث بالاسم أو الرقم أو الجوال..."
+            aria-label="البحث في الطلبات"
+          />
+          <button className="admin-secondary" onClick={() => exportCsv(orders)}>
+            <Download size={15} /> تصدير CSV
+          </button>
+        </div>
+      </div>
+      <div className="admin-panel-card">
+        <div className="admin-table admin-orders-table">
+          {visibleOrders.map((order) => (
+            <div className="admin-order-group" key={order.id}><div className="admin-table-row admin-order-row">
+              <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
+              <div className="admin-table-main">
+                <strong>
+                  {order.name} <small>{order.work_type}</small>
+                </strong>
+                <span>
+                  <bdi dir="ltr">{(order.order_number || orderCodeOf(order.details))}</bdi> ·{" "}
+                  {order.event_date || "التاريخ غير محدد"}
+                </span>
+                <small>
+                  العروس: {order.bride_name || "—"} · المعرس: {order.groom_name || "—"} · {order.country || "الدولة غير محددة"} · {order.execution_mode}
+                </small>
+                {order.phone && (
+                  <a
+                    href={`https://wa.me/${waNum(order.phone)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle size={13} /> {order.phone}
+                  </a>
+                )}
+                {Array.isArray(order.items) && order.items.length > 0 && (
+                  <div className="admin-order-items">
+                    <b>محتويات السلة</b>
+                    {(order.items as Array<{ title: string; category: string; quantity: number; unitPrice: number; lineTotal: number }>).map((item, index) => (
+                      <span key={index}>{item.title} × {item.quantity} — {item.lineTotal.toLocaleString("ar-SA")} ر.س</span>
+                    ))}
+                    <strong>الإجمالي: {Number(order.total_amount).toLocaleString("ar-SA")} ر.س</strong>
+                  </div>
+                )}
+                {!readOnly && (
+                  <div className="admin-order-notes">
+                    <textarea
+                      value={notes[order.id] ?? order.admin_notes}
+                      onChange={(event) =>
+                        setNotes((current) => ({ ...current, [order.id]: event.target.value }))
+                      }
+                      rows={2}
+                      maxLength={2000}
+                      placeholder="ملاحظة داخلية لا تظهر للعميل..."
+                      aria-label="ملاحظة داخلية للطلب"
+                    />
+                    <button
+                      className="admin-note-save"
+                      onClick={async () => {
+                        await adminUpdateOrderNotes({
+                          data: { id: order.id, notes: notes[order.id] ?? order.admin_notes },
+                        });
+                        await qc.invalidateQueries({ queryKey: ["orders"] });
+                      }}
+                    >
+                      حفظ الملاحظة
+                    </button>
+                  </div>
+                )}
+              </div>
+              <select
+                disabled={readOnly}
+                value={order.status}
+                aria-label="حالة الطلب"
+                onChange={async (event) => {
+                  await adminUpdateOrder({ data: { id: order.id, status: event.target.value as OrderStatus } });
+                  await qc.invalidateQueries({ queryKey: ["orders"] });
+                }}
+              >
+                {Object.entries(STATUS).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <button className="admin-secondary admin-history-button" onClick={async()=>{if(historyOpen===order.id){setHistoryOpen(null);return;}setHistoryOpen(order.id);try{const rows=await adminListOrderHistory({data:{id:order.id}});setHistoryRows(v=>({...v,[order.id]:rows}));}catch{setHistoryRows(v=>({...v,[order.id]:[]}));}}}>سجل الحالة</button>
+              {!readOnly && <button className="admin-secondary admin-archive-button" onClick={async()=>{await adminArchiveOrder({data:{id:order.id,archived:!order.archived_at}});await qc.invalidateQueries({queryKey:["orders"]});}}>{order.archived_at?"استعادة":"أرشفة"}</button>}
+              {!readOnly && <button className="admin-icon-danger" onClick={async()=>{if(!window.confirm("حذف الطلب نهائياً؟ لا يمكن التراجع عن الحذف."))return;await adminDeleteOrder({data:{id:order.id}});await qc.invalidateQueries({queryKey:["orders"]});}} aria-label="حذف الطلب"><Trash2 size={16}/></button>}
+            </div>
+            {historyOpen===order.id&&<div className="admin-order-history">{(historyRows[order.id]??[]).map(row=><span key={row.id}>{row.old_status?statusLabel(row.old_status):"إنشاء الطلب"} ← {statusLabel(row.new_status)} · {new Date(row.created_at).toLocaleString("ar-SA")}</span>)}{!(historyRows[order.id]??[]).length&&<small>لا يوجد سجل سابق لتغييرات الحالة.</small>}</div>}</div>
+          ))}
+          {!filteredOrders.length && <div className="admin-empty">{search ? "لا توجد نتائج مطابقة للبحث." : "لا توجد طلبات في هذا القسم."}</div>}
+          {filteredOrders.length>0&&<div className="admin-pagination"><span>عرض {((page-1)*pageSize)+1}–{Math.min(page*pageSize,filteredOrders.length)} من {filteredOrders.length}</span><div><button className="admin-secondary" disabled={page<=1} onClick={()=>setPage(v=>Math.max(1,v-1))}>السابق</button><b>{page} / {pageCount}</b><button className="admin-secondary" disabled={page>=pageCount} onClick={()=>setPage(v=>Math.min(pageCount,v+1))}>التالي</button></div></div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ReviewsAdmin({reviews:initialReviews,readOnly}:{reviews:{id:string;name:string;body:string;city:string|null;status:string}[];readOnly:boolean}) {
+ const qc=useQueryClient();
+ const {data:reviews=initialReviews}=useQuery({queryKey:["testimonials"],queryFn:()=>adminListReviews(),initialData:initialReviews});
+ const [name,setName]=useState(""); const [city,setCity]=useState(""); const [body,setBody]=useState("");
+ const add=async()=>{await adminAddReview({data:{name:name.trim(),city:city.trim(),body:body.trim()}});setName("");setCity("");setBody("");await qc.invalidateQueries({queryKey:["testimonials"]});};
+ return <div className="admin-section-stack">
+  {!readOnly && <div className="admin-panel-card admin-form-card"><div className="admin-card-heading"><div><span className="admin-kicker">صوت العملاء</span><h3>إضافة رأي جديد</h3></div><Users size={20}/></div>
+   <div className="admin-form-grid"><label>الاسم<input value={name} onChange={e=>setName(e.target.value)}/></label><label>المدينة<input value={city} onChange={e=>setCity(e.target.value)}/></label><label className="wide">نص الرأي <small>(من عميل حقيقي فقط)</small><textarea value={body} onChange={e=>setBody(e.target.value)}/></label></div>
+   <button className="admin-primary" disabled={!name.trim()||!body.trim()} onClick={()=>void add()}><Plus size={16}/> إضافة الرأي</button>
+  </div>}
+  <div className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">مراجعة ونشر الآراء</span><h3>آراء العملاء ({reviews.length})</h3></div></div>
+   <div className="admin-reviews-list">{reviews.map(review=><ReviewAdminRow key={review.id} review={review} readOnly={readOnly} onChange={()=>qc.invalidateQueries({queryKey:["testimonials"]})}/>)}</div>
+   {reviews.length===0&&<div className="admin-empty">لا توجد آراء منشورة بعد.</div>}
+  </div>
+ </div>;
+}
+function ReviewAdminRow({review,readOnly,onChange}:{review:{id:string;name:string;body:string;city:string|null;status:string};readOnly:boolean;onChange:()=>void}) {
+ const update=async(status:"approved"|"rejected")=>{await adminUpdateReviewStatus({data:{id:review.id,status}});onChange();};
+ const remove=async()=>{if(!window.confirm("حذف هذا الرأي؟"))return;await adminDeleteReview({data:{id:review.id}});onChange();};
+ return <div className="admin-review-row"><div className="admin-review-mark">“</div><div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city||"عميل استوديو ليل الأمسيات"} · {review.status==="approved"?"منشور":review.status==="rejected"?"مرفوض":"بانتظار الموافقة"}</span></div>
+  <div className="admin-review-actions"><button className="admin-secondary" disabled={readOnly||review.status==="rejected"} onClick={()=>void update("rejected")}>رفض النشر</button><button className="admin-primary" disabled={readOnly||review.status==="approved"} onClick={()=>void update("approved")}><CheckCircle2 size={15}/> موافقة</button><button className="admin-icon-danger" disabled={readOnly} onClick={()=>void remove()} aria-label="حذف الرأي"><Trash2 size={16}/></button></div>
+ </div>;
 }
