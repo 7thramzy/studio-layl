@@ -1384,7 +1384,7 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
 
       <OrderDetailDrawer order={selectedOrder} open={Boolean(selectedOrder)}
         onOpenChange={(open) => { if (!open) setSelectedOrder(null); }}
-        readOnly={readOnly} onStatusChange={(status) => void updateStatus(status)} />
+        readOnly={readOnly} onStatusChange={(status) => void updateStatus(status)} historyRows={selectedOrder ? historyRows[selectedOrder.id] ?? [] : []} historyLoading={historyLoading} />
 
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <AlertDialogContent dir="rtl" className="admin-confirm-dialog">
