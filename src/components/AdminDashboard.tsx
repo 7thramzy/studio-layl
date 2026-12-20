@@ -492,7 +492,7 @@ function Overview({
         <KpiCard
           icon={FileAudio}
           label="الأعمال في المكتبة"
-          value={tracks.length.toString()}
+          value={tracks.length.toLocaleString("ar-SA")}
           note="عمل منشور"
           tone="gold"
         />
@@ -506,7 +506,7 @@ function Overview({
         <KpiCard
           icon={MessageCircle}
           label="الطلبات الواردة"
-          value={orders.length.toString()}
+          value={orders.length.toLocaleString("ar-SA")}
           note={
             orders.filter((order) => order.status === "new").length
               ? `${orders.filter((order) => order.status === "new").length} جديد`
@@ -517,7 +517,7 @@ function Overview({
         <KpiCard
           icon={Users}
           label="آراء العملاء"
-          value={reviews.length.toString()}
+          value={reviews.length.toLocaleString("ar-SA")}
           note="رأي محفوظ"
           tone="rose"
         />
@@ -1327,13 +1327,13 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
       <div className="admin-panel-card admin-orders-panel">
         <AdminDataTable label="قائمة الطلبات">
           <div className="admin-orders-head" role="row">
-            <span>العميل والطلب</span><span>تاريخ المناسبة</span><span>الحالة</span><span>الإجراءات</span>
+            <span role="columnheader">العميل والطلب</span><span role="columnheader">تاريخ المناسبة</span><span role="columnheader">الحالة</span><span role="columnheader">الإجراءات</span>
           </div>
           {isLoading ? <AdminSkeleton rows={5} /> : isError ? (
             <AdminEmptyState title="تعذر تحميل الطلبات" description="تحقق من الاتصال ثم حاول مجددًا." action={<button className="admin-secondary" onClick={() => void refetch()}>إعادة المحاولة</button>} />
           ) : visibleOrders.map((order) => (
             <div className="admin-order-table-row" role="row" key={order.id}>
-              <div className="admin-order-customer">
+              <div className="admin-order-customer" role="cell">
                 <div className="admin-order-avatar">{order.name.slice(0, 1)}</div>
                 <div className="admin-table-main">
                   <strong>{order.name}<small>{order.work_type}</small></strong>
@@ -1348,14 +1348,14 @@ function OrdersBoard({ orders: initialOrders, readOnly }: { orders: OrderRow[]; 
                   )}
                 </div>
               </div>
-              <div className="admin-order-date">
+              <div className="admin-order-date" role="cell">
                 <strong>{order.event_date || "غير محدد"}</strong>
                 <small>{new Date(order.created_at).toLocaleDateString("ar-SA")}</small>
               </div>
-              <div className="admin-order-status-cell">
+              <div className="admin-order-status-cell" role="cell">
                 <StatusBadge status={order.status} />
               </div>
-              <div className="admin-order-actions-cell">
+              <div className="admin-order-actions-cell" role="cell">
                 <button type="button" className="admin-order-view-button" onClick={() => void openOrder(order)}>
                   <Eye size={15} aria-hidden="true" /> التفاصيل
                 </button>
