@@ -131,6 +131,7 @@ export function OrderDetailDrawer({
   onOpenChange,
   readOnly,
   onStatusChange,
+  onNotesSave,
   historyRows,
   historyLoading,
 }: {
@@ -139,6 +140,7 @@ export function OrderDetailDrawer({
   onOpenChange: (open: boolean) => void;
   readOnly: boolean;
   onStatusChange: (status: string) => void;
+  onNotesSave: (notes: string) => Promise<void>;
   historyRows: Array<{ id: number; old_status: string | null; new_status: string; created_at: string }>;
   historyLoading: boolean;
 }) {
