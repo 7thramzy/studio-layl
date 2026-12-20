@@ -143,6 +143,8 @@ export function OrderDetailDrawer({
   historyLoading: boolean;
 }) {
   if (!order) return null;
+  const phoneDigits = order.phone.replace(/\D/g, "");
+  const whatsappPhone = phoneDigits.startsWith("0") ? "966" + phoneDigits.slice(1) : phoneDigits;
   const items = Array.isArray(order.items)
     ? order.items as Array<{ title?: string; category?: string; quantity?: number; unitPrice?: number; lineTotal?: number }>
     : [];
