@@ -475,3 +475,40 @@ export const adminDeleteCategory = createServerFn({method:"POST"}).inputValidato
  await cleanupImageIfUnused(db,row.cover_image_url);
  return {ok:true};
 });
+
+
+export type ShowcaseKind = "artist" | "occasion";
+const showcaseInput = z.object({
+  kind: z.enum(["artist", "occasion"]),
+  name: z.string().trim().min(1).max(120),
+  slug: z.string().trim().min(1).max(140).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  description: z.string().trim().max(500).default(""),
+  imageUrl: z.string().trim().max(1000).default(""),
+  searchTerm: z.string().trim().max(120).default(""),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true),
+});
+export const adminListShowcaseItems = createServerFn({method:"GET"}).inputValidator(z.object({kind:z.enum(["artist","occasion"])})).handler(async({data})=>{
+  const db=await requireAdmin(["admin","editor","viewer"]);
+  const {data:rows,error}=await db.from("showcase_items").select("id,kind,name,slug,description,image_url,search_term,sort_order,is_active,created_at").eq("kind",data.kind).order("sort_order").order("name");
+  if(error)throw new Error("تعذر تحميل عناصر القسم");
+  return rows??[];
+});
+export const adminAddShowcaseItem = createServerFn({method:"POST"}).inputValidator(showcaseInput).handler(async({data})=>{
+  const db=await requireAdmin(["admin","editor"]);
+  const {data:row,error}=await db.from("showcase_items").insert({kind:data.kind,name:data.name,slug:data.slug,description:data.description,image_url:data.imageUrl,search_term:data.searchTerm,sort_order:data.sortOrder,is_active:data.isActive}).select("id").single();
+  if(error||!row)throw new Error(error?.code==="23505"?"الرابط مستخدم بالفعل في هذا القسم":"تعذرت إضافة العنصر");
+  return {ok:true,id:row.id};
+});
+export const adminUpdateShowcaseItem = createServerFn({method:"POST"}).inputValidator(showcaseInput.extend({id:z.string().uuid()})).handler(async({data})=>{
+  const db=await requireAdmin(["admin","editor"]);
+  const {data:row,error}=await db.from("showcase_items").update({name:data.name,slug:data.slug,description:data.description,image_url:data.imageUrl,search_term:data.searchTerm,sort_order:data.sortOrder,is_active:data.isActive,updated_at:new Date().toISOString()}).eq("id",data.id).eq("kind",data.kind).select("id").maybeSingle();
+  if(error||!row)throw new Error(error?.code==="23505"?"الرابط مستخدم بالفعل في هذا القسم":"تعذر تحديث العنصر");
+  return {ok:true};
+});
+export const adminDeleteShowcaseItem = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
+  const db=await requireAdmin(["admin"]);
+  const {data:row,error}=await db.from("showcase_items").delete().eq("id",data.id).select("id").maybeSingle();
+  if(error||!row)throw new Error("تعذر حذف العنصر");
+  return {ok:true};
+});
