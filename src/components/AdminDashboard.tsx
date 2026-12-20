@@ -986,17 +986,35 @@ function ImageUploadField({label,value,onChange,disabled=false}:{label:string;va
    if(blob.size>10*1024*1024)throw new Error("الصورة بعد التحويل أكبر من 10 ميجابايت.");
    const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("تعذر قراءة الصورة."));reader.onerror=()=>reject(new Error("تعذر قراءة الصورة."));reader.readAsDataURL(blob);});
    const result=await adminUploadImage({data:{dataUrl,originalName:file.name}});onChange(result.url);
+   await qc.invalidateQueries({queryKey:["admin-image-assets"]});
   }catch(e){setError(e instanceof Error?e.message:"تعذر رفع الصورة.");}finally{setBusy(false);}
  };
+ const importRemote=async()=>{
+  setError("");
+  try{
+   const url=new URL(value);if(url.protocol!=="https:")throw new Error("استخدم رابط صورة آمنًا يبدأ بـ HTTPS.");
+   setBusy(true);
+   const response=await fetch(url.href,{mode:"cors",credentials:"omit",referrerPolicy:"no-referrer"});
+   if(!response.ok)throw new Error("تعذر جلب الصورة من الرابط.");
+   const blob=await response.blob();
+   if(!blob.type.startsWith("image/"))throw new Error("الرابط لا يعيد ملف صورة.");
+   if(blob.size>20*1024*1024)throw new Error("حجم الصورة من الرابط يتجاوز 20 ميجابايت.");
+   setBusy(false);
+   await upload(new File([blob],"linked-image",{type:blob.type}));
+  }catch(e){setBusy(false);setError((e instanceof Error?e.message:"تعذر استيراد الصورة")+" يمكنك إبقاء الرابط كما هو أو رفع الصورة من جهازك.");}
+ };
  return <div className="admin-image-field"><span className="admin-image-label">{label}</span><div className="admin-image-control">
-  {value?<img className="admin-image-preview" src={value} alt={`معاينة ${label}`}/>:<div className="admin-image-placeholder"><PanelsTopLeft size={22}/><span>لا توجد صورة مضافة</span></div>}
-  <div className="admin-image-actions"><label className={`admin-image-pick ${disabled||busy?"disabled":""}`}><Plus size={15}/>{busy?"جارٍ التحويل والرفع...":value?"استبدال الصورة":"اختيار صورة"}<input type="file" accept="image/*" disabled={disabled||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value="";}}/></label>
-  {assets.length>0&&<select className="admin-image-library-select" value={value} disabled={disabled||busy} onChange={e=>onChange(e.target.value)}><option value="">اختر صورة من المكتبة ({assets.length})</option>{assets.map(asset=><option key={asset.path} value={asset.url}>{asset.path.split("/").pop()}</option>)}</select>}
-  {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة من هذا العنصر</button>}
-  {assets.some(asset=>asset.url===value)&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={async()=>{const asset=assets.find(item=>item.url===value);if(!asset)return;if(!window.confirm("حذف الصورة من مكتبة التخزين نهائياً؟"))return;try{await adminDeleteImageAsset({data:{path:asset.path}});onChange("");await qc.invalidateQueries({queryKey:["admin-image-assets"]});}catch(e){setError(e instanceof Error?e.message:"تعذر حذف الصورة.");}}}>حذف الصورة من المكتبة</button>}
-  <small>تحويل تلقائي إلى WebP وتحسين الأبعاد قبل الرفع.</small></div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
+  {value?<img className="admin-image-preview" src={value} alt={"معاينة "+label}/>:<div className="admin-image-placeholder"><PanelsTopLeft size={22}/><span>لا توجد صورة مضافة</span></div>}
+  <div className="admin-image-actions">
+   <label className={"admin-image-pick "+(disabled||busy?"disabled":"")}><Plus size={15}/>{busy?"جارٍ التحويل والرفع...":value?"استبدال الصورة":"اختيار صورة"}<input type="file" accept="image/*" disabled={disabled||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value="";}}/></label>
+   <label className="admin-image-url-input">أو رابط صورة خارجي<input type="url" dir="ltr" value={/^https?:\/\//i.test(value)?value:""} disabled={disabled||busy} onChange={e=>onChange(e.target.value)} placeholder="https://example.com/image.jpg"/></label>
+   {/https?:\/\//i.test(value) && <button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>void importRemote()}>استيراد الرابط وتحويله إلى WebP</button>}
+   {assets.length>0&&<select className="admin-image-library-select" value={assets.some(asset=>asset.url===value)?value:""} disabled={disabled||busy} onChange={e=>onChange(e.target.value)}><option value="">اختر صورة من المكتبة ({assets.length})</option>{assets.map(asset=><option key={asset.path} value={asset.url}>{asset.path.split("/").pop()}</option>)}</select>}
+   {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة من هذا العنصر</button>}
+   {assets.some(asset=>asset.url===value)&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={async()=>{const asset=assets.find(item=>item.url===value);if(!asset)return;if(!window.confirm("حذف الصورة من مكتبة التخزين نهائياً؟"))return;try{await adminDeleteImageAsset({data:{path:asset.path}});onChange("");await qc.invalidateQueries({queryKey:["admin-image-assets"]});}catch(e){setError(e instanceof Error?e.message:"تعذر حذف الصورة.");}}}>حذف الصورة من المكتبة</button>}
+   <small>رفع الملفات يحوّلها تلقائيًا إلى WebP. استيراد الرابط وتحويله يعتمد على سماح الموقع المصدر بالوصول إليه؛ ويمكن استخدام الرابط مباشرة.</small>
+  </div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
 }
-
 type HeroSlideRow = Database["public"]["Tables"]["hero_slides"]["Row"];
 type HeroSlideForm = {
   kicker: string;
