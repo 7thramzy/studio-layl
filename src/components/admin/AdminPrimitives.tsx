@@ -223,6 +223,20 @@ export function OrderDetailDrawer({
           </section>
 
           <section className="admin-order-detail-section">
+            <h3><History size={16} /> سجل حالة الطلب</h3>
+            {historyLoading ? <p className="admin-detail-muted">جارٍ تحميل سجل الحالة...</p> : historyRows.length ? (
+              <div className="admin-order-history-list">
+                {historyRows.map((row) => (
+                  <div key={row.id}>
+                    <strong>{row.old_status ? statusNames[row.old_status] ?? row.old_status : "إنشاء الطلب"} ← {statusNames[row.new_status] ?? row.new_status}</strong>
+                    <small>{new Date(row.created_at).toLocaleString("ar-SA")}</small>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="admin-detail-muted">لا يوجد سجل سابق لتغييرات الحالة.</p>}
+          </section>
+
+          <section className="admin-order-detail-section">
             <h3>ملاحظة داخلية</h3>
             <p className="admin-order-note-view">{order.admin_notes?.trim() || "لا توجد ملاحظات داخلية."}</p>
           </section>
