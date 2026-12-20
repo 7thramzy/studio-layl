@@ -131,12 +131,16 @@ export function OrderDetailDrawer({
   onOpenChange,
   readOnly,
   onStatusChange,
+  historyRows,
+  historyLoading,
 }: {
   order: OrderRow | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   readOnly: boolean;
   onStatusChange: (status: string) => void;
+  historyRows: Array<{ id: number; old_status: string | null; new_status: string; created_at: string }>;
+  historyLoading: boolean;
 }) {
   if (!order) return null;
   const items = Array.isArray(order.items)
@@ -168,7 +172,7 @@ export function OrderDetailDrawer({
                 <bdi dir="ltr">{order.phone || "غير محدد"}</bdi>
                 {order.phone && <CopyButton value={order.phone} label="رقم الهاتف" />}
                 {order.phone && (
-                  <a className="admin-copy-button" href={`https://wa.me/${(() => { const digits = order.phone.replace(/\\D/g, ""); return digits.startsWith("0") ? "966" + digits.slice(1) : digits; })()}`} target="_blank" rel="noopener noreferrer" aria-label="التواصل عبر واتساب">
+                  <a className="admin-copy-button" href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noopener noreferrer" aria-label="التواصل عبر واتساب">
                     <Phone size={14} />
                   </a>
                 )}
