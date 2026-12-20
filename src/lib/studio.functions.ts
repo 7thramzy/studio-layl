@@ -151,3 +151,5 @@ export const refreshTrackAudio = createServerFn({ method: "POST" })
     if (error || !signed?.signedUrl) throw new Error("AUDIO_NOT_AVAILABLE");
     return { audioUrl:signed.signedUrl, expiresIn:900 };
   });
+
+export const listShowcaseItems = createServerFn({method:"GET"}).inputValidator(z.object({kind:z.enum(["artist","occasion"])})).handler(async({data})=>loadShowcaseItems(data.kind));
