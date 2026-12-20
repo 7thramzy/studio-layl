@@ -444,12 +444,12 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 function getYouTubeEmbedUrl(rawUrl: string): string | null {
   try {
     const url = new URL(rawUrl);
-    const host = url.hostname.replace(/^www\\./, "").replace(/^m\\./, "");
+    const host = url.hostname.replace(/^www\./, "").replace(/^m\./, "");
     if (!["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) return null;
     let videoId = "";
     if (host === "youtu.be") videoId = url.pathname.split("/").filter(Boolean)[0] ?? "";
     else if (url.pathname === "/watch") videoId = url.searchParams.get("v") ?? "";
-    else videoId = url.pathname.match(/^\\/(?:embed|shorts|live)\\/([A-Za-z0-9_-]{11})(?:\\/|$)/)?.[1] ?? "";
+    else videoId = url.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1] ?? "";
     return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? "https://www.youtube-nocookie.com/embed/" + videoId + "?autoplay=1&rel=0" : null;
   } catch { return null; }
 }
