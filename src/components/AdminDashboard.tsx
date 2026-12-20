@@ -1204,7 +1204,7 @@ function HeroSlidesAdmin({
 function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categories:CategoryRow[];tracks:Track[];loading:boolean;readOnly:boolean;canDelete:boolean}){
  const qc=useQueryClient(),blank={name:"",slug:"",subtitle:"",coverImageUrl:"",sortOrder:0,isActive:true};
  const [form,setForm]=useState(blank),[editingId,setEditingId]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
- const slugify=(v:string)=>v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+ const slugify=(v:string)=>{const map:Record<string,string>={ا:"a",أ:"a",إ:"i",آ:"a",ب:"b",ت:"t",ث:"th",ج:"j",ح:"h",خ:"kh",د:"d",ذ:"dh",ر:"r",ز:"z",س:"s",ش:"sh",ص:"s",ض:"d",ط:"t",ظ:"z",ع:"a",غ:"gh",ف:"f",ق:"q",ك:"k",ل:"l",م:"m",ن:"n",ه:"h",ة:"h",و:"w",ؤ:"w",ي:"y",ى:"a",ئ:"y"};return v.toLowerCase().normalize("NFKD").replace(/[\u064B-\u065F\u0670\u0640]/g,"").split("").map(ch=>map[ch]??ch).join("").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");};
  const reset=()=>{setForm(blank);setEditingId(null);setMessage("");};
  const save=async()=>{setBusy(true);setMessage("");try{const payload={...form,slug:form.slug||slugify(form.name)||`category-${Date.now()}`};if(editingId)await adminUpdateCategory({data:{...payload,id:editingId}});else await adminAddCategory({data:payload});reset();await Promise.all([qc.invalidateQueries({queryKey:["categories"]}),qc.invalidateQueries({queryKey:["tracks"]})]);setMessage("تم حفظ التصنيف بنجاح.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حفظ التصنيف.");}finally{setBusy(false);}};
  return <div className="admin-section-stack">
