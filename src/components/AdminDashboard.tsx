@@ -59,6 +59,7 @@ import type { PublicTrack } from "@/lib/studio.server";
 import { getTrackDiscountPercent } from "@/lib/pricing";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
 import ShowcaseAdmin from "@/components/ShowcaseAdmin";
+import AdminHelpAssistant from "@/components/AdminHelpAssistant";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -442,6 +443,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           {tab === "users" && session.role === "admin" && <AdminUsersPanel session={session} onLogout={onLogout} />}
         </div>
       </section>
+      <AdminHelpAssistant activeTab={tab} />
     </div>
   );
 }
