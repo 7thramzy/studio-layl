@@ -210,7 +210,7 @@ export default function AdminDashboard() {
 function AdminLoading() {
   return (
     <div className="admin-loading">
-      <img src="/logo.webp" alt="استوديو ليل" />
+      <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
       <span>جارٍ تجهيز مساحة الإدارة</span>
     </div>
   );
@@ -221,7 +221,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="admin-portal">
       <header className="admin-mobile-head">
         <a href="/" className="admin-brand">
-          <img src="/logo.webp" alt="استوديو ليل" />
+          <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
           <span>
             STUDIO LAYL <small>ADMIN</small>
           </span>
@@ -232,7 +232,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       </header>
       <aside className="admin-sidebar">
         <a href="/" className="admin-brand">
-          <img src="/logo.webp" alt="استوديو ليل" />
+          <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
           <span>
             STUDIO LAYL <small>ADMIN CONSOLE</small>
           </span>
