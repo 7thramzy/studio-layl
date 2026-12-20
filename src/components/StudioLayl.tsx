@@ -303,7 +303,7 @@ const greeting = () => {
     ? "صباح يحمل لكم بداية جميلة"
     : h < 17
       ? "مساء يليق بتفاصيلكم"
-      : "ليلتكم أجمل مع استوديو ليال";
+      : "ليلتكم أجمل مع استوديو ليل";
 };
 type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
 
@@ -999,7 +999,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           id="home"
           onMouseEnter={() => setHeroPaused(true)}
           onMouseLeave={() => setHeroPaused(false)}
-          aria-label="واجهة استوديو ليال"
+          aria-label="واجهة استوديو ليل"
         >
           <div className="hero-cinematic-backdrop" aria-hidden="true">
             <img
@@ -1074,7 +1074,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
 
             <div className="hero-cinematic-side">
               <div className="hero-cinematic-brand">
-                <img src="/logo.webp" alt="استوديو ليال" width={62} height={62} />
+                <img src="/logo.webp" alt="استوديو ليل" width={62} height={62} />
                 <span>STUDIO LAYL</span>
                 <small>YOUR MOMENT · OUR SOUND</small>
               </div>
@@ -1091,7 +1091,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     </button>
                   </div>
                   <div className="hero-audio-copy">
-                    <span>مقطع مقترح من مكتبة ليال</span>
+                    <span>مقطع مقترح من مكتبة ليل</span>
                     <strong>{activeHeroTrack.title}</strong>
                     <small>{activeHeroTrack.artist} · {activeHeroTrack.duration}</small>
                   </div>
@@ -1100,7 +1100,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               ) : (
                 <a className="hero-audio-card hero-audio-empty" href="#library">
                   <AudioLines size={23} />
-                  <span><strong>اكتشف مكتبة ليال</strong><small>استمع إلى نماذج من أعمالنا</small></span>
+                  <span><strong>اكتشف مكتبة ليل</strong><small>استمع إلى نماذج من أعمالنا</small></span>
                   <ArrowUpLeft size={17} />
                 </a>
               )}
@@ -1267,7 +1267,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         {tracks.length > 0 && (
           <section className="section best-sellers motion-reveal" aria-label="الأكثر تميزاً ومبيعاً" data-reveal>
             <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليال</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
+              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
               <div className="section-head-actions">
                 <button
                   type="button"
@@ -1352,7 +1352,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
               </div>
               <h2>
-                {initialCategory ? <> {initialCategory} <em>استوديو ليال</em></> : <>أعمال تلامس <em>الإحساس</em></>}
+                {initialCategory ? <> {initialCategory} <em>استوديو ليل</em></> : <>أعمال تلامس <em>الإحساس</em></>}
               </h2>
             </div>
             <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
@@ -1361,7 +1361,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
               <div className="discount-announcement-icon"><Sparkles size={21} /></div>
               <div className="discount-announcement-copy">
-                <strong>عروض وخصومات استوديو ليال</strong>
+                <strong>عروض وخصومات استوديو ليل</strong>
                 <span>خصومات فعلية على {discountedTracks.length.toLocaleString("ar-SA")} من الأعمال المختارة. اطّلع على السعر قبل وبعد التخفيض.</span>
               </div>
               <button
@@ -1490,7 +1490,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   >
                     <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
                   </button>
-                  {t.featured && <span className="featured">اختيار ليال</span>}
+                  {t.featured && <span className="featured">اختيار ليل</span>}
                   {primaryVersion && <span className="track-version-pill">نسخة {primaryVersion}</span>}
                 </div>
                 <div className="track-info">
@@ -2197,7 +2197,7 @@ function RequestModal({
       return;
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("ar-SA")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("ar-SA")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("ar-SA")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليل\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("ar-SA")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
@@ -2435,7 +2435,7 @@ function Reviews() {
           <div className="eyebrow"><i /> تجارب العملاء</div>
           <h2 id="testimonials-title">كلمات <em>تبقى</em></h2>
         </div>
-        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليال.</p>
+        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليل.</p>
       </div>
       <div className="testimonial-grid">
         {reviews.map((review) => (
