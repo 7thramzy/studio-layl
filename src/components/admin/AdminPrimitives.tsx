@@ -1,6 +1,6 @@
 "use client";
 
-import type { ElementType, ReactNode } from "react";
+import { useEffect, useState, type ElementType, type ReactNode } from "react";
 import { Copy, FileAudio, Package, Phone, CalendarDays, Music2, ClipboardList, History } from "lucide-react";
 import { toast } from "sonner";
 import type { Database } from "@/integrations/supabase/types";
@@ -142,6 +142,12 @@ export function OrderDetailDrawer({
   historyRows: Array<{ id: number; old_status: string | null; new_status: string; created_at: string }>;
   historyLoading: boolean;
 }) {
+
+  const [notesDraft, setNotesDraft] = useState(order?.admin_notes ?? "");
+  const [notesSaving, setNotesSaving] = useState(false);
+  useEffect(() => {
+    setNotesDraft(order?.admin_notes ?? "");
+  }, [order?.id, order?.admin_notes]);
   if (!order) return null;
   const phoneDigits = order.phone.replace(/\D/g, "");
   const whatsappPhone = phoneDigits.startsWith("0") ? "966" + phoneDigits.slice(1) : phoneDigits;
@@ -244,7 +250,23 @@ export function OrderDetailDrawer({
 
           <section className="admin-order-detail-section">
             <h3>ملاحظة داخلية</h3>
-            <p className="admin-order-note-view">{order.admin_notes?.trim() || "لا توجد ملاحظات داخلية."}</p>
+            {readOnly ? (
+              <p className="admin-order-note-view">{order.admin_notes?.trim() || "لا توجد ملاحظات داخلية."}</p>
+            ) : (
+              <>
+                <textarea className="admin-order-note-editor" value={notesDraft} maxLength={2000}
+                  onChange={(event) => setNotesDraft(event.target.value)}
+                  placeholder="أضف ملاحظة داخلية لا تظهر للعميل..." aria-label="ملاحظة داخلية للطلب" />
+                <button type="button" className="admin-note-save" disabled={notesSaving || notesDraft === (order.admin_notes ?? "")}
+                  onClick={async () => {
+                    setNotesSaving(true);
+                    try { await onNotesSave(notesDraft); }
+                    finally { setNotesSaving(false); }
+                  }}>
+                  {notesSaving ? "جارٍ الحفظ..." : "حفظ الملاحظة"}
+                </button>
+              </>
+            )}
           </section>
         </div>
 
