@@ -1,6 +1,7 @@
 "use client";
 
-import { Copy, FileAudio, Package, Phone, CalendarDays, Music2, ClipboardList } from "lucide-react";
+import type { ElementType, ReactNode } from "react";
+import { Copy, FileAudio, Package, Phone, CalendarDays, Music2, ClipboardList, History } from "lucide-react";
 import { toast } from "sonner";
 import type { Database } from "@/integrations/supabase/types";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -45,7 +46,7 @@ export function KpiCard({
   note,
   tone = "gold",
 }: {
-  icon: React.ElementType;
+  icon: ElementType;
   label: string;
   value: string;
   note: string;
@@ -82,7 +83,7 @@ export function AdminEmptyState({
 }: {
   title: string;
   description?: string;
-  action?: React.ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <div className="admin-empty-state">
@@ -167,7 +168,7 @@ export function OrderDetailDrawer({
                 <bdi dir="ltr">{order.phone || "غير محدد"}</bdi>
                 {order.phone && <CopyButton value={order.phone} label="رقم الهاتف" />}
                 {order.phone && (
-                  <a className="admin-copy-button" href={`https://wa.me/${order.phone.replace(/\\D/g, "")}`} target="_blank" rel="noopener noreferrer" aria-label="التواصل عبر واتساب">
+                  <a className="admin-copy-button" href={`https://wa.me/${(() => { const digits = order.phone.replace(/\\D/g, ""); return digits.startsWith("0") ? "966" + digits.slice(1) : digits; })()}`} target="_blank" rel="noopener noreferrer" aria-label="التواصل عبر واتساب">
                     <Phone size={14} />
                   </a>
                 )}
