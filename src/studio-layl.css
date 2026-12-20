@@ -4534,3 +4534,7 @@ button:disabled, select:disabled {
 .admin-order-note-editor:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .admin-note-save { min-height: 38px; padding-inline: 13px; border-radius: 8px; }
 .admin-note-save:disabled { opacity: .45; cursor: not-allowed; }
+
+
+.admin-order-drawer-header { padding-inline-start: 58px; }
+@media (max-width: 700px) { .admin-order-drawer-header { padding-inline-start: 54px; } }
