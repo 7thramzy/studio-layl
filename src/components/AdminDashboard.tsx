@@ -58,10 +58,11 @@ import type { Database } from "@/integrations/supabase/types";
 import type { PublicTrack } from "@/lib/studio.server";
 import { getTrackDiscountPercent } from "@/lib/pricing";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
+import ShowcaseAdmin from "@/components/ShowcaseAdmin";
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
-type Tab = "overview" | "tracks" | "categories" | "hero" | "orders" | "reviews" | "users";
+type Tab = "overview" | "tracks" | "categories" | "artists" | "occasions" | "hero" | "orders" | "reviews" | "users";
 
 type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
 const STATUS: Record<OrderStatus, string> = {
@@ -367,6 +368,8 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
     { id: "overview", label: "نظرة عامة", icon: LayoutDashboard },
     { id: "tracks", label: "الأعمال الصوتية", icon: FileAudio, count: tracks.length },
     { id: "categories", label: "التصنيفات", icon: Settings2, count: categories.length },
+    { id: "artists", label: "كبار الفنانين", icon: Users },
+    { id: "occasions", label: "الزفات والمناسبات المتخصصة", icon: PanelsTopLeft },
     { id: "hero", label: "واجهة الموقع", icon: PanelsTopLeft, count: heroSlides.length },
     { id: "orders", label: "الطلبات", icon: MessageCircle, count: orders.length },
     { id: "reviews", label: "آراء العملاء", icon: Users, count: reviews.length },
@@ -431,6 +434,8 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           )}
           {tab === "tracks" && <TracksAdmin tracks={tracks} categories={categories} loading={tracksLoading} readOnly={session.role === "viewer"} />}
           {tab === "categories" && <CategoriesAdmin categories={categories} tracks={tracks} loading={categoriesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
+          {tab === "artists" && <ShowcaseAdmin kind="artist" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
+          {tab === "occasions" && <ShowcaseAdmin kind="occasion" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
           {tab === "hero" && <HeroSlidesAdmin slides={heroSlides} categories={categories} tracks={tracks} loading={heroSlidesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
           {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
           {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}

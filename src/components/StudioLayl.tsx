@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio } from "@/lib/studio.functions";
+import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio, listShowcaseItems } from "@/lib/studio.functions";
 import type { PublicTrack, PublicCategory, PublicHeroSlide } from "@/lib/studio.server";
 import { getActiveTrackPrice, getTrackDiscountPercent } from "@/lib/pricing";
 import { listCategories } from "@/lib/studio.functions";
@@ -575,6 +575,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     queryFn: () => fetchTracks(),
   });
   const { data: fetchedCategories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
+  const { data: managedArtists = [] } = useQuery({queryKey:["showcase-artists"],queryFn:()=>listShowcaseItems({data:{kind:"artist"}}),staleTime:60_000});
+  const { data: managedOccasions = [] } = useQuery({queryKey:["showcase-occasions"],queryFn:()=>listShowcaseItems({data:{kind:"occasion"}}),staleTime:60_000});
+
   const isDemoCatalog = !loadingTracks && fetchedTracks.length === 0;
   const tracks = useMemo(
     () => (fetchedTracks.length ? fetchedTracks : loadingTracks ? [] : DEMO_TRACKS),
@@ -921,16 +924,15 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     ref.current?.scrollBy({ left: delta, behavior: "smooth" });
   };
   const artistShowcase = useMemo(() => {
+    if (managedArtists.length) return managedArtists.map((artist) => ({name:artist.name,image:artist.imageUrl || undefined}));
     const byName = new Map<string, string | undefined>();
     FEATURED_ARTISTS.forEach((a) => byName.set(a.name, a.image));
     tracks.forEach((t, idx) => {
       if (!t.artist) return;
-      if (!byName.has(t.artist) || !byName.get(t.artist)) {
-        byName.set(t.artist, t.coverImageUrl || getFallbackTrackCover(t, idx));
-      }
+      if (!byName.has(t.artist) || !byName.get(t.artist)) byName.set(t.artist, t.coverImageUrl || getFallbackTrackCover(t, idx));
     });
     return Array.from(byName.entries()).map(([name, image]) => ({ name, image }));
-  }, [tracks]);
+  }, [tracks, managedArtists]);
   const quickSearchMatches = useMemo(() => {
     const q = quickQuery.trim().toLowerCase();
     const list = q
@@ -1518,11 +1520,11 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <p>تصنيفات متخصصة تناسب دخول العروس والعريس والتخرج والشيلات.</p>
           </div>
           <div className="sub-occasions-grid">
-            {SUB_OCCASIONS.map((sub) => (
+            {(managedOccasions.length ? managedOccasions.map((item) => ({title:item.name,searchTerm:item.searchTerm || item.name,image:item.imageUrl || "/covers/aqbalat-bilhoun.webp",id:item.id})) : SUB_OCCASIONS.map((item) => ({...item,id:item.title}))).map((sub) => (
               <button
                 type="button"
                 className="sub-occasion-tile"
-                key={sub.title}
+                key={sub.id}
                 onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
               >
                 <img src={sub.image} alt="" loading="lazy" />

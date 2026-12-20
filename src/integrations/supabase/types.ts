@@ -20,6 +20,12 @@ export type Database = {
         Update: {token_hash?:string;user_id?:string;expires_at?:string;created_at?:string;revoked_at?:string|null};
         Relationships:[];
       };
+      showcase_items: {
+        Row: {id:string;kind:"artist"|"occasion";name:string;slug:string;description:string;image_url:string;search_term:string;sort_order:number;is_active:boolean;created_at:string;updated_at:string};
+        Insert: {id?:string;kind:"artist"|"occasion";name:string;slug:string;description?:string;image_url?:string;search_term?:string;sort_order?:number;is_active?:boolean;created_at?:string;updated_at?:string};
+        Update: {id?:string;kind?:"artist"|"occasion";name?:string;slug?:string;description?:string;image_url?:string;search_term?:string;sort_order?:number;is_active?:boolean;created_at?:string;updated_at?:string};
+        Relationships:[];
+      };
       categories: {
         Row:{id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean;created_at:string;updated_at:string};
         Insert:{id?:string;name:string;slug:string;subtitle?:string;cover_image_url?:string;sort_order?:number;is_active?:boolean;created_at?:string;updated_at?:string};
