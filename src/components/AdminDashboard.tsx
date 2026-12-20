@@ -24,6 +24,7 @@ import { adminLogin, adminLogout, adminSession } from "@/lib/admin-auth.function
 import {
   adminListCategories,
   adminListTracks,
+  adminListShowcaseItems,
   adminListHeroSlides,
   adminAddHeroSlide,
   adminUpdateHeroSlide,
@@ -435,8 +436,8 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           )}
           {tab === "tracks" && <TracksAdmin tracks={tracks} categories={categories} loading={tracksLoading} readOnly={session.role === "viewer"} />}
           {tab === "categories" && <CategoriesAdmin categories={categories} tracks={tracks} loading={categoriesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
-          {tab === "artists" && <ShowcaseAdmin kind="artist" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
-          {tab === "occasions" && <ShowcaseAdmin kind="occasion" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
+          {tab === "artists" && <ShowcaseAdmin kind="artist" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} ImageField={ImageUploadField} />}
+          {tab === "occasions" && <ShowcaseAdmin kind="occasion" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} ImageField={ImageUploadField} tracks={tracks.filter((track) => track.publicationStatus === "published")} />}
           {tab === "hero" && <HeroSlidesAdmin slides={heroSlides} categories={categories} tracks={tracks} loading={heroSlidesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
           {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
           {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
@@ -598,11 +599,16 @@ type TrackVersionCode = (typeof TRACK_VERSION_OPTIONS)[number]["id"];
 
 function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]; categories:{id:string;name:string}[]; loading:boolean; readOnly:boolean }) {
   const qc = useQueryClient();
+  const { data: artistItems = [] } = useQuery({ queryKey: ["showcase-admin", "artist"], queryFn: () => adminListShowcaseItems({ data: { kind: "artist" } }), staleTime: 60_000 });
+  const artistOptions = useMemo(() => Array.from(new Set(["استوديو ليل الأمسيات", ...artistItems.map((item) => item.name)])), [artistItems]);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("زفات عرايس");
   const [description, setDescription] = useState("");
   const [artist, setArtist] = useState("استوديو ليل الأمسيات");
+  const [customArtist, setCustomArtist] = useState(false);
+  const [customArtistName, setCustomArtistName] = useState("");
   const [duration, setDuration] = useState("03:30");
+  const [audioDurationNotice, setAudioDurationNotice] = useState("");
   const [versions, setVersions] = useState<TrackVersionCode[]>(["full", "daf", "fx"]);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -621,7 +627,10 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setCategory(categories[0]?.name ?? "");
     setDescription("");
     setArtist("استوديو ليل الأمسيات");
+    setCustomArtist(false);
+    setCustomArtistName("");
     setDuration("03:30");
+    setAudioDurationNotice("");
     setVersions(["full", "daf", "fx"]);
     setAudioFile(null);
     setYt("");
@@ -643,8 +652,10 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setCoverImageUrl(track.coverImageUrl);
     setPublicationStatus(track.publicationStatus);
     setDescription(track.description);
-    setArtist(track.artist);
+    if (artistOptions.includes(track.artist)) { setArtist(track.artist); setCustomArtist(false); setCustomArtistName(""); }
+    else { setArtist(artistOptions[0] ?? "استوديو ليل الأمسيات"); setCustomArtist(true); setCustomArtistName(track.artist); }
     setDuration(track.duration || "03:30");
+    setAudioDurationNotice("");
     const validVersions = track.versions.filter((v): v is TrackVersionCode =>
       TRACK_VERSION_OPTIONS.some((opt) => opt.id === v),
     );
@@ -664,7 +675,29 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
       return [...prev, code];
     });
   };
+  const chooseAudioFile = async (file: File | null) => {
+    setAudioDurationNotice("");
+    if (!file) { setAudioFile(null); return; }
+    setAudioFile(file);
+    const objectUrl = URL.createObjectURL(file);
+    const probe = document.createElement("audio"); probe.preload = "metadata";
+    try {
+      const seconds = await new Promise<number>((resolve, reject) => {
+        probe.onloadedmetadata = () => resolve(probe.duration);
+        probe.onerror = () => reject(new Error("تعذر قراءة مدة الملف الصوتي."));
+        probe.src = objectUrl;
+      });
+      if (!Number.isFinite(seconds) || seconds <= 0) throw new Error("تعذر قراءة مدة الملف الصوتي.");
+      if (seconds > 15 * 60) { setAudioFile(null); setAudioDurationNotice("مدة الملف تتجاوز الحد الأقصى المسموح (15 دقيقة)."); return; }
+      const rounded = Math.round(seconds);
+      setDuration(String(Math.floor(rounded / 60)).padStart(2, "0") + ":" + String(rounded % 60).padStart(2, "0"));
+      setAudioDurationNotice("تم استخراج المدة تلقائيًا من الملف الصوتي.");
+    } catch (error) { setAudioDurationNotice((error instanceof Error ? error.message : "تعذر قراءة المدة") + " أدخلها يدويًا."); }
+    finally { URL.revokeObjectURL(objectUrl); }
+  };
   const save = async () => {
+    const durationParts = duration.trim().match(/^(\d{1,2}):([0-5]\d)$/);
+    if (durationParts && Number(durationParts[1]) * 60 + Number(durationParts[2]) > 15 * 60) { setMessage("الحد الأقصى لمدة العمل الصوتي هو 15:00 دقيقة."); return; }
     if (audioFile && audioFile.size > 50 * 1024 * 1024) {
       setMessage("حجم الملف يتجاوز الحد المسموح (50MB).");
       return;
@@ -702,7 +735,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         title: title.trim(),
         category,
         description: description.trim(),
-        artist: artist.trim() || "استوديو ليل الأمسيات",
+        artist: (customArtist ? customArtistName : artist).trim() || "استوديو ليل الأمسيات",
         duration: duration.trim() || "03:30",
         versions,
         youtubeUrl: yt.trim(),
@@ -769,13 +802,14 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
               {categories.map(item=><option key={item.id} value={item.name}>{item.name}</option>)}
             </select>
           </label>
-          <label>
-            الفنان / المؤدي
-            <input value={artist} onChange={(event) => setArtist(event.target.value)} />
-          </label>
+          <div className="admin-artist-picker">
+            {customArtist ? <label>اسم المؤدي (حالة استثنائية)<input value={customArtistName} onChange={(event) => setCustomArtistName(event.target.value)} placeholder="اسم غير موجود بالقائمة" /></label> : <label>الفنان / المؤدي<select value={artist} onChange={(event) => setArtist(event.target.value)}>{artistOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>}
+            <button type="button" className="admin-secondary" onClick={() => { if (!customArtist) setCustomArtistName(artist); setCustomArtist((value) => !value); }}>{customArtist ? "الاختيار من قائمة الفنانين" : "إدخال اسم آخر (للحالات النادرة)"}</button>
+          </div>
           <label>
             المدة التقريبية
             <input dir="ltr" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="03:30" maxLength={24} />
+            <small>تُقرأ تلقائيًا من الملف الصوتي، والحد الأقصى 15:00 دقيقة.</small>
           </label>
           <label>
             حالة النشر
@@ -824,13 +858,10 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             />
           </label>
           <label className="wide">
-            الملف الصوتي <small>(اختياري · حتى 50MB)</small>
-            <input
-              type="file"
-              accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/x-wav,audio/ogg,audio/flac,.mp3,.m4a,.aac,.wav,.ogg,.flac"
-              onChange={(event) => setAudioFile(event.target.files?.[0] ?? null)}
-            />
-            {audioFile && <small>{audioFile.name}</small>}
+            الملف الصوتي <small>(اختياري · حتى 15 دقيقة و50MB)</small>
+            <input type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/x-wav,audio/ogg,audio/flac,.mp3,.m4a,.aac,.wav,.ogg,.flac" onChange={(event) => { void chooseAudioFile(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
+            {audioFile && <small>{audioFile.name} · {duration}</small>}
+            {audioDurationNotice && <small role="status">{audioDurationNotice}</small>}
           </label>
           <label className="wide">
             رابط يوتيوب
@@ -955,17 +986,35 @@ function ImageUploadField({label,value,onChange,disabled=false}:{label:string;va
    if(blob.size>10*1024*1024)throw new Error("الصورة بعد التحويل أكبر من 10 ميجابايت.");
    const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("تعذر قراءة الصورة."));reader.onerror=()=>reject(new Error("تعذر قراءة الصورة."));reader.readAsDataURL(blob);});
    const result=await adminUploadImage({data:{dataUrl,originalName:file.name}});onChange(result.url);
+   await qc.invalidateQueries({queryKey:["admin-image-assets"]});
   }catch(e){setError(e instanceof Error?e.message:"تعذر رفع الصورة.");}finally{setBusy(false);}
  };
+ const importRemote=async()=>{
+  setError("");
+  try{
+   const url=new URL(value);if(url.protocol!=="https:")throw new Error("استخدم رابط صورة آمنًا يبدأ بـ HTTPS.");
+   setBusy(true);
+   const response=await fetch(url.href,{mode:"cors",credentials:"omit",referrerPolicy:"no-referrer"});
+   if(!response.ok)throw new Error("تعذر جلب الصورة من الرابط.");
+   const blob=await response.blob();
+   if(!blob.type.startsWith("image/"))throw new Error("الرابط لا يعيد ملف صورة.");
+   if(blob.size>20*1024*1024)throw new Error("حجم الصورة من الرابط يتجاوز 20 ميجابايت.");
+   setBusy(false);
+   await upload(new File([blob],"linked-image",{type:blob.type}));
+  }catch(e){setBusy(false);setError((e instanceof Error?e.message:"تعذر استيراد الصورة")+" يمكنك إبقاء الرابط كما هو أو رفع الصورة من جهازك.");}
+ };
  return <div className="admin-image-field"><span className="admin-image-label">{label}</span><div className="admin-image-control">
-  {value?<img className="admin-image-preview" src={value} alt={`معاينة ${label}`}/>:<div className="admin-image-placeholder"><PanelsTopLeft size={22}/><span>لا توجد صورة مضافة</span></div>}
-  <div className="admin-image-actions"><label className={`admin-image-pick ${disabled||busy?"disabled":""}`}><Plus size={15}/>{busy?"جارٍ التحويل والرفع...":value?"استبدال الصورة":"اختيار صورة"}<input type="file" accept="image/*" disabled={disabled||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value="";}}/></label>
-  {assets.length>0&&<select className="admin-image-library-select" value={value} disabled={disabled||busy} onChange={e=>onChange(e.target.value)}><option value="">اختر صورة من المكتبة ({assets.length})</option>{assets.map(asset=><option key={asset.path} value={asset.url}>{asset.path.split("/").pop()}</option>)}</select>}
-  {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة من هذا العنصر</button>}
-  {assets.some(asset=>asset.url===value)&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={async()=>{const asset=assets.find(item=>item.url===value);if(!asset)return;if(!window.confirm("حذف الصورة من مكتبة التخزين نهائياً؟"))return;try{await adminDeleteImageAsset({data:{path:asset.path}});onChange("");await qc.invalidateQueries({queryKey:["admin-image-assets"]});}catch(e){setError(e instanceof Error?e.message:"تعذر حذف الصورة.");}}}>حذف الصورة من المكتبة</button>}
-  <small>تحويل تلقائي إلى WebP وتحسين الأبعاد قبل الرفع.</small></div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
+  {value?<img className="admin-image-preview" src={value} alt={"معاينة "+label}/>:<div className="admin-image-placeholder"><PanelsTopLeft size={22}/><span>لا توجد صورة مضافة</span></div>}
+  <div className="admin-image-actions">
+   <label className={"admin-image-pick "+(disabled||busy?"disabled":"")}><Plus size={15}/>{busy?"جارٍ التحويل والرفع...":value?"استبدال الصورة":"اختيار صورة"}<input type="file" accept="image/*" disabled={disabled||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value="";}}/></label>
+   <label className="admin-image-url-input">أو رابط صورة خارجي<input type="url" dir="ltr" value={/^https?:\/\//i.test(value)?value:""} disabled={disabled||busy} onChange={e=>onChange(e.target.value)} placeholder="https://example.com/image.jpg"/></label>
+   {/https?:\/\//i.test(value) && <button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>void importRemote()}>استيراد الرابط وتحويله إلى WebP</button>}
+   {assets.length>0&&<select className="admin-image-library-select" value={assets.some(asset=>asset.url===value)?value:""} disabled={disabled||busy} onChange={e=>onChange(e.target.value)}><option value="">اختر صورة من المكتبة ({assets.length})</option>{assets.map(asset=><option key={asset.path} value={asset.url}>{asset.path.split("/").pop()}</option>)}</select>}
+   {value&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={()=>onChange("")}>إزالة الصورة من هذا العنصر</button>}
+   {assets.some(asset=>asset.url===value)&&<button type="button" className="admin-image-remove" disabled={disabled||busy} onClick={async()=>{const asset=assets.find(item=>item.url===value);if(!asset)return;if(!window.confirm("حذف الصورة من مكتبة التخزين نهائياً؟"))return;try{await adminDeleteImageAsset({data:{path:asset.path}});onChange("");await qc.invalidateQueries({queryKey:["admin-image-assets"]});}catch(e){setError(e instanceof Error?e.message:"تعذر حذف الصورة.");}}}>حذف الصورة من المكتبة</button>}
+   <small>رفع الملفات يحوّلها تلقائيًا إلى WebP. استيراد الرابط وتحويله يعتمد على سماح الموقع المصدر بالوصول إليه؛ ويمكن استخدام الرابط مباشرة.</small>
+  </div></div>{error&&<span className="admin-image-error" role="alert">{error}</span>}</div>;
 }
-
 type HeroSlideRow = Database["public"]["Tables"]["hero_slides"]["Row"];
 type HeroSlideForm = {
   kicker: string;
@@ -1155,7 +1204,7 @@ function HeroSlidesAdmin({
 function CategoriesAdmin({categories,tracks,loading,readOnly,canDelete}:{categories:CategoryRow[];tracks:Track[];loading:boolean;readOnly:boolean;canDelete:boolean}){
  const qc=useQueryClient(),blank={name:"",slug:"",subtitle:"",coverImageUrl:"",sortOrder:0,isActive:true};
  const [form,setForm]=useState(blank),[editingId,setEditingId]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
- const slugify=(v:string)=>v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+ const slugify=(v:string)=>{const map:Record<string,string>={ا:"a",أ:"a",إ:"i",آ:"a",ب:"b",ت:"t",ث:"th",ج:"j",ح:"h",خ:"kh",د:"d",ذ:"dh",ر:"r",ز:"z",س:"s",ش:"sh",ص:"s",ض:"d",ط:"t",ظ:"z",ع:"a",غ:"gh",ف:"f",ق:"q",ك:"k",ل:"l",م:"m",ن:"n",ه:"h",ة:"h",و:"w",ؤ:"w",ي:"y",ى:"a",ئ:"y"};return v.toLowerCase().normalize("NFKD").replace(/[\u064B-\u065F\u0670\u0640]/g,"").split("").map(ch=>map[ch]??ch).join("").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");};
  const reset=()=>{setForm(blank);setEditingId(null);setMessage("");};
  const save=async()=>{setBusy(true);setMessage("");try{const payload={...form,slug:form.slug||slugify(form.name)||`category-${Date.now()}`};if(editingId)await adminUpdateCategory({data:{...payload,id:editingId}});else await adminAddCategory({data:payload});reset();await Promise.all([qc.invalidateQueries({queryKey:["categories"]}),qc.invalidateQueries({queryKey:["tracks"]})]);setMessage("تم حفظ التصنيف بنجاح.");}catch(e){setMessage(e instanceof Error?e.message:"تعذر حفظ التصنيف.");}finally{setBusy(false);}};
  return <div className="admin-section-stack">

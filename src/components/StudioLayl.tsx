@@ -441,6 +441,18 @@ const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: s
   { label: "معزوفة ناي وعود خاصة", workType: "معزوفة ناي وعود" },
 ];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function getYouTubeEmbedUrl(rawUrl: string): string | null {
+  try {
+    const url = new URL(rawUrl);
+    const host = url.hostname.replace(/^www\./, "").replace(/^m\./, "");
+    if (!["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) return null;
+    let videoId = "";
+    if (host === "youtu.be") videoId = url.pathname.split("/").filter(Boolean)[0] ?? "";
+    else if (url.pathname === "/watch") videoId = url.searchParams.get("v") ?? "";
+    else videoId = url.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1] ?? "";
+    return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? "https://www.youtube-nocookie.com/embed/" + videoId + "?autoplay=1&rel=0" : null;
+  } catch { return null; }
+}
 const waNum = (p: string) => {
   const d = p.replace(/\D/g, "");
   return d.startsWith("0") ? "966" + d.slice(1) : d;
@@ -594,6 +606,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   });
   const heroSlides: HeroSlideView[] = fetchedHeroSlides.length ? fetchedHeroSlides : HERO_FALLBACK;
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [youtubePreview, setYoutubePreview] = useState<{ title: string; embedUrl: string } | null>(null);
   const favoritesLoaded = useRef(false);
   const [category, setCategory] = useState(initialCategory ?? "الكل"),
     [search, setSearch] = useState(""),
@@ -843,8 +856,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     if (!t.hasAudioPreview || !audio.current) {
       setDock(null);
       if (!t.hasAudioPreview && t.youtubeUrl) {
-        window.open(t.youtubeUrl, "_blank", "noopener,noreferrer");
-        notify("فتحنا معاينة العمل على يوتيوب.");
+        const embedUrl = getYouTubeEmbedUrl(t.youtubeUrl);
+        if (embedUrl) setYoutubePreview({ title: t.title, embedUrl });
+        else notify("هذا الرابط لا يشير إلى مقطع يوتيوب مباشر. أضف رابط فيديو محددًا لعرضه داخل الموقع.");
         return;
       }
       notify("المعاينة الصوتية غير متاحة لهذا العمل حاليًا.");
@@ -993,6 +1007,19 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             localStorage.setItem(`layl-position-${cur.id}`, String(e.currentTarget.currentTime));
         }}
       />
+      {youtubePreview && (
+        <div className="youtube-preview-overlay" role="presentation" onClick={() => setYoutubePreview(null)}>
+          <section className="youtube-preview-dialog" role="dialog" aria-modal="true" aria-label={"معاينة " + youtubePreview.title} onClick={(event) => event.stopPropagation()}>
+            <header className="youtube-preview-header">
+              <strong>{youtubePreview.title}</strong>
+              <button type="button" onClick={() => setYoutubePreview(null)} aria-label="إغلاق معاينة يوتيوب"><X size={20} /></button>
+            </header>
+            <div className="youtube-preview-frame">
+              <iframe src={youtubePreview.embedUrl} title={"معاينة " + youtubePreview.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+            </div>
+          </section>
+        </div>
+      )}
       <div className="newdesign-announcement">
         <span>زفات وشيلات خاصة لأرقى مناسبات الخليج • الطلب عبر الموقع أو</span>
         <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer" dir="ltr">

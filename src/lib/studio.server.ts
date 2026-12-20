@@ -147,9 +147,9 @@ export async function loadHeroSlides(): Promise<PublicHeroSlide[]> {
 }
 
 
-export type PublicShowcaseItem = {id:string;kind:"artist"|"occasion";name:string;slug:string;description:string;imageUrl:string;searchTerm:string;sortOrder:number};
+export type PublicShowcaseItem = {id:string;kind:"artist"|"occasion";name:string;slug:string;description:string;imageUrl:string;searchTerm:string;trackId:string|null;sortOrder:number};
 export async function loadShowcaseItems(kind:"artist"|"occasion"):Promise<PublicShowcaseItem[]>{
- const {data,error}=await publicClient().from("showcase_items").select("id,kind,name,slug,description,image_url,search_term,sort_order").eq("kind",kind).eq("is_active",true).order("sort_order").order("name");
+ const {data,error}=await publicClient().from("showcase_items").select("id,kind,name,slug,description,image_url,search_term,track_id,sort_order").eq("kind",kind).eq("is_active",true).order("sort_order").order("name");
  if(error)throw new Error("SHOWCASE_QUERY_FAILED");
- return (data??[]).map(item=>({id:item.id,kind:item.kind as "artist"|"occasion",name:item.name,slug:item.slug,description:item.description,imageUrl:item.image_url,searchTerm:item.search_term,sortOrder:item.sort_order}));
+ return (data??[]).map(item=>({id:item.id,kind:item.kind as "artist"|"occasion",name:item.name,slug:item.slug,description:item.description,imageUrl:item.image_url,searchTerm:item.search_term,trackId:item.track_id,sortOrder:item.sort_order}));
 }
