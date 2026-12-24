@@ -2802,3 +2802,50 @@ button, a, input, select, textarea {
     color: var(--text);
   }
 }
+
+
+/* Tablet hero controls and accessible order form steps */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .hero-cinematic-controls {
+    position: relative !important;
+    inset: auto !important;
+    grid-column: 1 / -1;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .hero-cinematic-side { min-width: 0; }
+  .hero-audio-card { max-width: 100%; }
+}
+.hero-cinematic-controls .hero-dot {
+  min-width: 44px;
+  min-height: 44px;
+}
+.hero-cinematic-controls .hero-arrow {
+  width: 44px;
+  height: 44px;
+}
+.hero-cinematic-controls .hero-dot::after { pointer-events: none; }
+.request-step-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.request-step-indicator span { padding: 8px 12px; border-radius: 999px; background: var(--surface); }
+.request-step-indicator span.active { color: var(--gold-deep); background: color-mix(in srgb, var(--gold) 18%, transparent); }
+.request-step-indicator span.done { color: #28734f; }
+.request-step-indicator i { width: 24px; height: 1px; background: var(--line); }
+.request-step-actions { display: grid; grid-template-columns: minmax(90px,.35fr) minmax(0,1fr); gap: 10px; margin-top: 12px; }
+.request-step-actions > * { min-height: 48px; }
+.request-step-actions .listen { border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text); font: 700 14px Tajawal,sans-serif; }
+.request-step-indicator, .request-step-actions { direction: rtl; }
+@media (max-width: 430px) {
+  .request-step-indicator { gap: 6px; font-size: 12px; }
+  .request-step-indicator span { padding: 7px 9px; }
+  .request-step-actions { grid-template-columns: 84px minmax(0,1fr); }
+  .hero-cinematic-controls { gap: 5px; }
+}
