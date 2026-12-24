@@ -501,7 +501,7 @@ type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
 const HERO_FALLBACK: HeroSlideView[] = [
   {
     id: "fallback-luxury",
-    kicker: "زفات ليل الأمسيات",
+    kicker: "زفات استوديو ليال",
     title: "متجرك الأول للزفات الخاصة.",
     body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
     ctaLabel: "اكتشف الزفات",
@@ -538,7 +538,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
   },
   {
     id: "fallback-sheilat",
-    kicker: "شيلات ليل الأمسيات",
+    kicker: "شيلات استوديو ليال",
     title: "صمّم شيلتك بأجمل الأصوات.",
     body: "شيلات زواج، تخرج، مواليد، ترقية، وتقاعد تُنفّذ بالأسماء وبأعلى جودة.",
     ctaLabel: "استكشف الشيلات",
@@ -1855,7 +1855,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> المعاينات الموسيقية</div>
-              <h2>استمع لأجواء <em>ليل الأمسيات</em></h2>
+              <h2>استمع لأجواء <em>استوديو ليال</em></h2>
             </div>
             <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
           </div>
@@ -2431,6 +2431,7 @@ function RequestModal({
     [error, setError] = useState(""),
     [savedCode, setSavedCode] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [currentStep, setCurrentStep] = useState<1 | 2>(1);
   const draftLoaded = useRef(false);
   useEffect(() => {
     try {
@@ -2454,6 +2455,19 @@ function RequestModal({
     if (!draftLoaded.current) return;
     sessionStorage.setItem("layal-order-draft-v1", JSON.stringify({name,brideName,groomName,country,occasion,date,details,phone,ver}));
   }, [name,brideName,groomName,country,occasion,date,details,phone,ver]);
+  const continueToDetails = () => {
+    const nextErrors: Record<string, string> = {};
+    if (!name.trim()) nextErrors.name = "يرجى إدخال اسمك.";
+    if (!brideName.trim()) nextErrors.brideName = "يرجى إدخال اسم العروس.";
+    if (!groomName.trim()) nextErrors.groomName = "يرجى إدخال اسم المعرس.";
+    if (!country) nextErrors.country = "يرجى اختيار الدولة.";
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[name='customerName']")?.focus());
+      return;
+    }
+    setCurrentStep(2);
+  };
   const send = async () => {
     if (saving) return;
     const nextErrors: Record<string, string> = {};
@@ -2537,7 +2551,7 @@ function RequestModal({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay" />
         <DialogPrimitive.Content className="modal dialog-content" aria-describedby="request-modal-description">
-        <button className="close" onClick={close}>
+        <button className="close" onClick={close} aria-label="إغلاق نموذج الطلب">
           <X />
         </button>
         <DialogPrimitive.Title className="eyebrow"><i /> طلب مخصص</DialogPrimitive.Title>
@@ -2550,6 +2564,7 @@ function RequestModal({
             <div className="checkout-total"><span>الإجمالي</span><strong>{selectedTotal.toLocaleString("en-US")} ر.س</strong></div>
           </div>
         )}
+        <div className="request-step-indicator" aria-label={`الخطوة ${currentStep} من 2`}><span className={currentStep === 1 ? "active" : "done"}>1. بياناتك</span><i /><span className={currentStep === 2 ? "active" : ""}>2. تفاصيل الطلب</span></div>
         <div className="form">
           <label className="website-field" aria-hidden="true">
             Website
@@ -2560,6 +2575,7 @@ function RequestModal({
               onChange={(e) => setWebsite(e.target.value)}
             />
           </label>
+          {currentStep === 1 && <>
           <label>
             الاسم
             <input name="customerName" autoComplete="name" required aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "customer-name-error" : undefined} value={name} onChange={(e) => {setName(e.target.value);setFieldErrors((old) => ({...old,name:""}));}} placeholder="اسمك الكريم" />
@@ -2593,6 +2609,8 @@ function RequestModal({
             />
             {fieldErrors.country && <small className="field-error" role="alert">{fieldErrors.country}</small>}
           </div>
+          </>}
+          {currentStep === 2 && <>
           <div className="form-select-field">
             <span>طريقة التنفيذ</span>
             <LaylSelect
@@ -2720,14 +2738,16 @@ function RequestModal({
             </>
           )}
         </div>
-        <button
-          className="gold-btn submit"
-          disabled={saving || !!savedCode}
-          onClick={() => void send()}
-        >
-          {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"}{" "}
-          <MessageCircle />
-        </button>
+        {currentStep === 1 ? (
+          <button type="button" className="gold-btn submit" onClick={continueToDetails}>متابعة إلى تفاصيل الطلب <ArrowLeft size={17}/></button>
+        ) : (
+          <div className="request-step-actions">
+            <button type="button" className="listen" onClick={() => setCurrentStep(1)}>رجوع</button>
+            <button className="gold-btn submit" disabled={saving || !!savedCode} onClick={() => void send()}>
+              {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"} <MessageCircle />
+            </button>
+          </div>
+        )}
         {savedCode && (
           <div className="order-confirmation" role="status">
             <CheckCircle2 size={18} />
