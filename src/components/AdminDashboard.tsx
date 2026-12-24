@@ -976,6 +976,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             ملف الفيديو <small>(سيُضغط تلقائيًا إلى WebM · حتى 15 دقيقة و200MB بعد الضغط)</small>
             <input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" disabled={busy} onChange={(event) => { void chooseVideoFile(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
             {videoFile && <small>{videoFile.name} · {(videoFile.size / (1024 * 1024)).toFixed(1)}MB · {duration}</small>}
+            {existingVideoUrl && !videoFile && <small>يوجد فيديو مرفوع حاليًا. اترك الحقل كما هو للاحتفاظ به، أو اختر فيديو جديدًا لاستبداله.</small>}
             {videoNotice && <small role="status">{videoNotice}</small>}
           </label>}
           {mediaType === "audio" && <label className="wide">
@@ -1046,7 +1047,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
                 <div className="admin-table-main">
                   <strong>{track.title}</strong>
                   <span>
-                    {track.artist} · {track.category} · {track.duration} · {track.publicationStatus === "published" ? "منشور" : track.publicationStatus === "draft" ? "مسودة" : "مؤرشف"} · {track.priceSAR === null ? "السعر غير محدد" : track.discountPriceSAR !== null ? `${track.discountPriceSAR.toLocaleString("ar-SA")} ر.س بدل ${track.priceSAR.toLocaleString("ar-SA")} ر.س · خصم ${getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR)}%` : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}
+                    {track.artist} · {track.category} · {track.duration} · {track.mediaType === "video" ? "فيديو" : "صوتي"} · {track.publicationStatus === "published" ? "منشور" : track.publicationStatus === "draft" ? "مسودة" : "مؤرشف"} · {track.priceSAR === null ? "السعر غير محدد" : track.discountPriceSAR !== null ? `${track.discountPriceSAR.toLocaleString("ar-SA")} ر.س بدل ${track.priceSAR.toLocaleString("ar-SA")} ر.س · خصم ${getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR)}%` : `${track.priceSAR.toLocaleString("ar-SA")} ر.س`}
                   </span>
                 </div>
                 <div className="admin-table-meta">{track.plays.toLocaleString("ar-SA")} تشغيل</div>
