@@ -159,7 +159,7 @@ function formatMoney(amountSAR: number, currency: CurrencyCode): string {
   const converted = amountSAR * cfg.rate;
   const formatted = cfg.digits === 0
     ? Math.round(converted).toLocaleString("en-US")
-    : converted.toLocaleString("ar-SA", { minimumFractionDigits: cfg.digits, maximumFractionDigits: cfg.digits });
+    : converted.toLocaleString("en-US", { minimumFractionDigits: cfg.digits, maximumFractionDigits: cfg.digits });
   return `${formatted} ${cfg.symbol}`;
 }
 
@@ -495,7 +495,7 @@ const greeting = () => {
     ? "صباح يحمل لكم بداية جميلة"
     : h < 17
       ? "مساء يليق بتفاصيلكم"
-      : "ليلتكم أجمل مع استوديو ليل الأمسيات";
+      : "ليلتكم أجمل مع استوديو ليال الأمسيات";
 };
 type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
 
@@ -1039,12 +1039,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <img
             className="brand-logo"
             src="/logo.webp"
-            alt="شعار استوديو ليل الأمسيات"
+            alt="شعار استوديو ليال الأمسيات"
             width={52}
             height={52}
           />
           <span>
-            <b>استوديو ليل الأمسيات</b>
+            <b>استوديو ليال الأمسيات</b>
             <small>STUDIO LAYL</small>
           </span>
         </a>
@@ -1214,7 +1214,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           id="home"
           onMouseEnter={() => setHeroPaused(true)}
           onMouseLeave={() => setHeroPaused(false)}
-          aria-label="واجهة استوديو ليل الأمسيات"
+          aria-label="واجهة استوديو ليال الأمسيات"
         >
           <div className="hero-cinematic-backdrop" aria-hidden="true">
             <img
@@ -1289,7 +1289,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
 
             <div className="hero-cinematic-side">
               <div className="hero-cinematic-brand">
-                <img src="/logo.webp" alt="استوديو ليل الأمسيات" width={62} height={62} />
+                <img src="/logo.webp" alt="استوديو ليال الأمسيات" width={62} height={62} />
                 <span>STUDIO LAYL</span>
                 <small>YOUR MOMENT · OUR SOUND</small>
               </div>
@@ -1366,8 +1366,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
-        <section className="newdesign-intro" aria-label="عن استوديو ليل الأمسيات">
-          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل الأمسيات</div>
+        <section className="newdesign-intro" aria-label="عن استوديو ليال الأمسيات">
+          <div className="eyebrow">أهلاً بكم في عالم استوديو ليال الأمسيات</div>
           <h1>ليلتك تستحق زفّة استثنائية</h1>
           <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
           <div className="newdesign-intro-actions">
@@ -1568,7 +1568,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
               </div>
               <h2>
-                {initialCategory ? <> {initialCategory} <em>استوديو ليل الأمسيات</em></> : <>أعمال تلامس <em>الإحساس</em></>}
+                {initialCategory ? <> {initialCategory} <em>استوديو ليال الأمسيات</em></> : <>أعمال تلامس <em>الإحساس</em></>}
               </h2>
             </div>
             <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
@@ -1577,7 +1577,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
               <div className="discount-announcement-icon"><Sparkles size={21} /></div>
               <div className="discount-announcement-copy">
-                <strong>عروض وخصومات استوديو ليل الأمسيات</strong>
+                <strong>عروض وخصومات استوديو ليال الأمسيات</strong>
                 <span>خصومات فعلية على {discountedTracks.length.toLocaleString("en-US")} من الأعمال المختارة. اطّلع على السعر قبل وبعد التخفيض.</span>
               </div>
               <button
@@ -1935,7 +1935,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <br />
             كلما عادت الذاكرة إلى تلك الليلة.
           </p>
-          <small>استوديو ليل الأمسيات — نصنع صوت لحظتكم</small>
+          <small>استوديو ليال الأمسيات — نصنع صوت لحظتكم</small>
         </section>
         <Reviews />
         </>}
@@ -1946,12 +1946,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <img
               className="brand-logo"
               src="/logo.webp"
-              alt="شعار استوديو ليل الأمسيات"
+              alt="شعار استوديو ليال الأمسيات"
               width={48}
               height={48}
             />
             <span>
-              <b>استوديو ليل الأمسيات</b>
+              <b>استوديو ليال الأمسيات</b>
               <small>STUDIO LAYL</small>
             </span>
           </a>
@@ -1999,7 +1999,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} استوديو ليل الأمسيات — جميع الحقوق محفوظة.</span>
+          <span>© {new Date().getFullYear()} استوديو ليال الأمسيات — جميع الحقوق محفوظة.</span>
           <span>الأسعار بالريال السعودي الأساس • العملات الأخرى للعرض التقريبي.</span>
         </div>
       </footer>
@@ -2441,7 +2441,7 @@ function RequestModal({
       }
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("en-US")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("en-US")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليل الأمسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليال الأمسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
@@ -2680,7 +2680,7 @@ function Reviews() {
           <div className="eyebrow"><i /> تجارب العملاء</div>
           <h2 id="testimonials-title">كلمات <em>تبقى</em></h2>
         </div>
-        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليل الأمسيات.</p>
+        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليال الأمسيات.</p>
       </div>
       <div className="testimonial-grid">
         {reviews.map((review) => (
