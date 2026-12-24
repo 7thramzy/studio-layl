@@ -4634,3 +4634,19 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
   .admin-help-launcher span { width: 40px; height: 40px; }
   .admin-password-modal { padding: 19px 16px; }
 }
+
+
+/* Showcase lists: clear table rhythm and non-colliding column headings. */
+.admin-table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e9e5df; border-radius: 12px; background: #fff; }
+.admin-table { width: 100%; min-width: 620px; border-collapse: separate; border-spacing: 0; text-align: right; }
+.admin-table thead th { padding: 14px 16px; background: #f5f2eb; color: #6f6657; font: 700 12px Tajawal,sans-serif; white-space: nowrap; border-bottom: 1px solid #e9e5df; }
+.admin-table tbody td { padding: 13px 16px; color: #514a3e; font: 500 13px/1.7 Tajawal,sans-serif; border-bottom: 1px solid #f0ece5; vertical-align: middle; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-table tbody tr:hover { background: #fcfaf6; }
+.admin-table td:last-child { white-space: nowrap; }
+.admin-table td:last-child button { min-height: 40px; margin-inline-start: 6px; padding-inline: 12px; }
+.admin-item-title { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+.admin-item-title img { flex: none; width: 52px; height: 52px; object-fit: cover; border-radius: 9px; }
+.admin-item-title > div { display: grid; gap: 4px; min-width: 0; }
+.admin-item-title strong { color: #292720; font-size: 13px; }
+.admin-item-title small { color: #898174; font-size: 11px; overflow-wrap: anywhere; }
