@@ -14,6 +14,8 @@ import {
   LayoutDashboard,
   LogOut,
   MessageCircle,
+  Menu,
+  X,
   Plus,
   Pencil,
   PanelsTopLeft,
@@ -346,6 +348,15 @@ function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void 
 
 function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout: (confirm?: boolean) => void }) {
   const [tab, setTab] = useState<Tab>("overview");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileNavOpen(false); };
+    document.addEventListener("keydown", closeOnEscape);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", closeOnEscape); document.body.style.overflow = ""; };
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     let idleTimer: number;
@@ -390,6 +401,28 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
   const newestOrder = orders[0];
   return (
     <div className="admin-workspace">
+      {mobileNavOpen && (
+        <div className="admin-mobile-drawer-layer">
+          <button className="admin-mobile-drawer-scrim" aria-label="إغلاق قائمة التنقل" onClick={() => setMobileNavOpen(false)} />
+          <nav className="admin-mobile-drawer" role="dialog" aria-modal="true" aria-label="أقسام لوحة الإدارة">
+            <div className="admin-mobile-drawer-head">
+              <strong>أقسام الإدارة</strong>
+              <button type="button" onClick={() => setMobileNavOpen(false)} aria-label="إغلاق القائمة"><X size={21} /></button>
+            </div>
+            <div className="admin-mobile-drawer-links">
+              {tabs.map(({ id, label, icon: Icon, count }) => (
+                <button key={id} type="button" className={tab === id ? "admin-nav-item active" : "admin-nav-item"} onClick={() => { setTab(id); setMobileNavOpen(false); }}>
+                  <Icon size={19} /><span>{label}</span>{count !== undefined && <b>{count}</b>}
+                </button>
+              ))}
+            </div>
+            <div className="admin-mobile-drawer-user">
+              <div><strong>{session.username}</strong><small>{session.role === "admin" ? "مدير النظام" : session.role === "editor" ? "محرر المحتوى" : "مشاهدة فقط"}</small></div>
+              <button type="button" onClick={() => { setMobileNavOpen(false); onLogout(); }}><LogOut size={17} /> تسجيل الخروج</button>
+            </div>
+          </nav>
+        </div>
+      )}
       <aside className="admin-workspace-nav">
         <div className="admin-workspace-nav-top">
           <div className="admin-side-caption">التنقل</div>
@@ -423,12 +456,9 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
             <span className="admin-kicker">STUDIO LAYL / ADMIN</span>
             <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
           </div>
-          <label className="admin-mobile-nav-label">
-            <span className="sr-only">الانتقال إلى قسم</span>
-            <select aria-label="الانتقال إلى قسم" value={tab} onChange={(event) => setTab(event.target.value as Tab)}>
-              {tabs.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </label>
+          <button type="button" className="admin-mobile-menu-trigger" onClick={() => setMobileNavOpen(true)} aria-label="فتح قائمة أقسام الإدارة" aria-expanded={mobileNavOpen}>
+            <Menu size={20} /><span>القائمة</span>
+          </button>
           <div className="admin-topbar-actions">
             <button type="button" className="admin-mobile-logout" onClick={() => onLogout()} disabled={false}>
               <LogOut size={16} /> <span>خروج</span>
