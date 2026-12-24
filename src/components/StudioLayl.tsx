@@ -907,6 +907,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     }
     const update = () => root.style.setProperty("--player-dock-height", `${Math.ceil(node.getBoundingClientRect().height)}px`);
     update();
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(node);
     window.addEventListener("resize", update);
