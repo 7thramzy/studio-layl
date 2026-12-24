@@ -2467,10 +2467,10 @@ function RequestModal({
   }, [name,brideName,groomName,country,executionMode,type,occasion,date,details,phone,ver,adds,showAdvanced]);
   const continueToDetails = () => {
     const nextErrors: Record<string, string> = {};
-    if (!name.trim()) nextErrors.name = "يرجى إدخال اسمك.";
-    if (!brideName.trim()) nextErrors.brideName = "يرجى إدخال اسم العروس.";
-    if (!groomName.trim()) nextErrors.groomName = "يرجى إدخال اسم المعرس.";
-    if (!country) nextErrors.country = "يرجى اختيار الدولة.";
+    if (!name.trim()) nextErrors["name"] = "يرجى إدخال اسمك.";
+    if (!brideName.trim()) nextErrors["brideName"] = "يرجى إدخال اسم العروس.";
+    if (!groomName.trim()) nextErrors["groomName"] = "يرجى إدخال اسم المعرس.";
+    if (!country) nextErrors["country"] = "يرجى اختيار الدولة.";
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[name='customerName']")?.focus());
@@ -2481,10 +2481,10 @@ function RequestModal({
   const send = async () => {
     if (saving) return;
     const nextErrors: Record<string, string> = {};
-    if (!name.trim()) nextErrors.name = "يرجى إدخال اسمك.";
-    if (!brideName.trim()) nextErrors.brideName = "يرجى إدخال اسم العروس.";
-    if (!groomName.trim()) nextErrors.groomName = "يرجى إدخال اسم المعرس.";
-    if (!country) nextErrors.country = "يرجى اختيار الدولة.";
+    if (!name.trim()) nextErrors["name"] = "يرجى إدخال اسمك.";
+    if (!brideName.trim()) nextErrors["brideName"] = "يرجى إدخال اسم العروس.";
+    if (!groomName.trim()) nextErrors["groomName"] = "يرجى إدخال اسم المعرس.";
+    if (!country) nextErrors["country"] = "يرجى اختيار الدولة.";
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[name='customerName']")?.focus());
@@ -2588,18 +2588,18 @@ function RequestModal({
           {currentStep === 1 && <>
           <label>
             الاسم
-            <input name="customerName" autoComplete="name" required aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "customer-name-error" : undefined} value={name} onChange={(e) => {setName(e.target.value);setFieldErrors((old) => ({...old,name:""}));}} placeholder="اسمك الكريم" />
-            {fieldErrors.name && <small id="customer-name-error" className="field-error">{fieldErrors.name}</small>}
+            <input name="customerName" autoComplete="name" required aria-invalid={!!fieldErrors["name"]} aria-describedby={fieldErrors["name"] ? "customer-name-error" : undefined} value={name} onChange={(e) => {setName(e.target.value);setFieldErrors((old) => ({...old,name:""}));}} placeholder="اسمك الكريم" />
+            {fieldErrors["name"] && <small id="customer-name-error" className="field-error">{fieldErrors["name"]}</small>}
           </label>
           <label>
             اسم العروس
-            <input required aria-invalid={!!fieldErrors.brideName} aria-describedby={fieldErrors.brideName ? "bride-name-error" : undefined} value={brideName} onChange={(e) => {setBrideName(e.target.value);setFieldErrors((old) => ({...old,brideName:""}));}} placeholder="اسم العروس" />
-            {fieldErrors.brideName && <small id="bride-name-error" className="field-error">{fieldErrors.brideName}</small>}
+            <input required aria-invalid={!!fieldErrors["brideName"]} aria-describedby={fieldErrors["brideName"] ? "bride-name-error" : undefined} value={brideName} onChange={(e) => {setBrideName(e.target.value);setFieldErrors((old) => ({...old,brideName:""}));}} placeholder="اسم العروس" />
+            {fieldErrors["brideName"] && <small id="bride-name-error" className="field-error">{fieldErrors["brideName"]}</small>}
           </label>
           <label>
             اسم المعرس
-            <input required aria-invalid={!!fieldErrors.groomName} aria-describedby={fieldErrors.groomName ? "groom-name-error" : undefined} value={groomName} onChange={(e) => {setGroomName(e.target.value);setFieldErrors((old) => ({...old,groomName:""}));}} placeholder="اسم المعرس" />
-            {fieldErrors.groomName && <small id="groom-name-error" className="field-error">{fieldErrors.groomName}</small>}
+            <input required aria-invalid={!!fieldErrors["groomName"]} aria-describedby={fieldErrors["groomName"] ? "groom-name-error" : undefined} value={groomName} onChange={(e) => {setGroomName(e.target.value);setFieldErrors((old) => ({...old,groomName:""}));}} placeholder="اسم المعرس" />
+            {fieldErrors["groomName"] && <small id="groom-name-error" className="field-error">{fieldErrors["groomName"]}</small>}
           </label>
           <div className="form-select-field">
             <span>الدولة</span>
@@ -2617,7 +2617,7 @@ function RequestModal({
                 { value: "البحرين", label: "البحرين" },
               ]}
             />
-            {fieldErrors.country && <small className="field-error" role="alert">{fieldErrors.country}</small>}
+            {fieldErrors["country"] && <small className="field-error" role="alert">{fieldErrors["country"]}</small>}
           </div>
           </>}
           {currentStep === 2 && <>
