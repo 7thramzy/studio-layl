@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio, listShowcaseItems } from "@/lib/studio.functions";
@@ -37,7 +38,6 @@ import {
   Plus,
   Minus,
   Trash2,
-  Star,
   ArrowUp,
   SlidersHorizontal,
   Check,
@@ -495,14 +495,14 @@ const greeting = () => {
     ? "صباح يحمل لكم بداية جميلة"
     : h < 17
       ? "مساء يليق بتفاصيلكم"
-      : "ليلتكم أجمل مع استوديو ليال الأمسيات";
+      : "ليلتكم أجمل مع استوديو ليال";
 };
 type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
 
 const HERO_FALLBACK: HeroSlideView[] = [
   {
     id: "fallback-luxury",
-    kicker: "زفات ليل الأمسيات",
+    kicker: "زفات استوديو ليال",
     title: "متجرك الأول للزفات الخاصة.",
     body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
     ctaLabel: "اكتشف الزفات",
@@ -539,7 +539,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
   },
   {
     id: "fallback-sheilat",
-    kicker: "شيلات ليل الأمسيات",
+    kicker: "شيلات استوديو ليال",
     title: "صمّم شيلتك بأجمل الأصوات.",
     body: "شيلات زواج، تخرج، مواليد، ترقية، وتقاعد تُنفّذ بالأسماء وبأعلى جودة.",
     ctaLabel: "استكشف الشيلات",
@@ -631,6 +631,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const cartLoaded = useRef(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(6);
   const [quickQuery, setQuickQuery] = useState("");
   const [openDropdown, setOpenDropdown] = useState<"categories" | "request" | "artists" | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -642,18 +644,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const [heroPaused, setHeroPaused] = useState(false);
   const audio = useRef<HTMLAudioElement>(null),
     cartTriggerRef = useRef<HTMLButtonElement>(null),
+    dockElementRef = useRef<HTMLDivElement>(null),
     bestSellerTrackRef = useRef<HTMLDivElement>(null),
     artistsTrackRef = useRef<HTMLDivElement>(null),
     quickSearchInputRef = useRef<HTMLInputElement>(null),
     deep = useRef(false),
     countedPlays = useRef(new Set<string>());
-  const closeCartDrawer = () => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-    setCartOpen(false);
-    window.requestAnimationFrame(() => cartTriggerRef.current?.focus());
-  };
+  const closeCartDrawer = () => setCartOpen(false);
   useEffect(() => {
     if (!themeLoaded.current) {
       themeLoaded.current = true;
@@ -790,6 +787,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     };
   }, []);
   const artists = useMemo(() => ["الكل", ...new Set(tracks.map((t) => t.artist))], [tracks]);
+  const activeFilterCount = [category !== "الكل", ver !== "all", artistFilter !== "الكل", moodFilter !== "الكل", sortBy !== "featured", onlyFav, onlyDiscounts, Boolean(search.trim())].filter(Boolean).length;
+  useEffect(() => { setVisibleCount(6); }, [category, ver, artistFilter, moodFilter, sortBy, onlyFav, onlyDiscounts, search]);
+
   const discountedTracks = useMemo(
     () => tracks.filter((track) => getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR) > 0),
     [tracks],
@@ -898,6 +898,21 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     setTime(v);
     if (cur?.audioUrl && audio.current) audio.current.currentTime = v;
   };
+  useEffect(() => {
+    const node = dockElementRef.current;
+    const root = document.documentElement;
+    if (!node || !cur) {
+      root.style.setProperty("--player-dock-height", "0px");
+      return;
+    }
+    const update = () => root.style.setProperty("--player-dock-height", `${Math.ceil(node.getBoundingClientRect().height)}px`);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    window.addEventListener("resize", update);
+    return () => { observer.disconnect(); window.removeEventListener("resize", update); root.style.setProperty("--player-dock-height", "0px"); };
+  }, [cur, dockExpanded]);
   const share = (t: Track) =>
     copy(`${window.location.origin}${window.location.pathname}?work=${t.id}`);
   useEffect(() => {
@@ -1007,19 +1022,21 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             localStorage.setItem(`layl-position-${cur.id}`, String(e.currentTarget.currentTime));
         }}
       />
-      {youtubePreview && (
-        <div className="youtube-preview-overlay" role="presentation" onClick={() => setYoutubePreview(null)}>
-          <section className="youtube-preview-dialog" role="dialog" aria-modal="true" aria-label={"معاينة " + youtubePreview.title} onClick={(event) => event.stopPropagation()}>
+      <DialogPrimitive.Root open={!!youtubePreview} onOpenChange={(open) => !open && setYoutubePreview(null)}>
+        <DialogPrimitive.Portal>
+          {youtubePreview && <DialogPrimitive.Overlay className="dialog-overlay" />}
+          {youtubePreview && <DialogPrimitive.Content className="youtube-preview-dialog dialog-content" aria-describedby="youtube-preview-description">
             <header className="youtube-preview-header">
-              <strong>{youtubePreview.title}</strong>
-              <button type="button" onClick={() => setYoutubePreview(null)} aria-label="إغلاق معاينة يوتيوب"><X size={20} /></button>
+              <DialogPrimitive.Title>{youtubePreview.title}</DialogPrimitive.Title>
+              <DialogPrimitive.Close asChild><button type="button" aria-label="إغلاق معاينة يوتيوب"><X size={20} /></button></DialogPrimitive.Close>
             </header>
+            <p id="youtube-preview-description" className="sr-only">مشغل فيديو يوتيوب مضمّن.</p>
             <div className="youtube-preview-frame">
               <iframe src={youtubePreview.embedUrl} title={"معاينة " + youtubePreview.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
             </div>
-          </section>
-        </div>
-      )}
+          </DialogPrimitive.Content>}
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
       <div className="newdesign-announcement">
         <span>زفات وشيلات خاصة لأرقى مناسبات الخليج • الطلب عبر الموقع أو</span>
         <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer" dir="ltr">
@@ -1032,6 +1049,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           className="icon-btn mobile-menu-start"
           onClick={() => setMenu(!menu)}
           aria-label="القائمة"
+          aria-expanded={menu}
+          aria-controls="primary-navigation"
         >
           {menu ? <X size={18} /> : <Menu size={18} />}
         </button>
@@ -1039,16 +1058,16 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <img
             className="brand-logo"
             src="/logo.webp"
-            alt="شعار استوديو ليال الأمسيات"
+            alt="شعار استوديو ليال"
             width={52}
             height={52}
           />
           <span>
-            <b>استوديو ليال الأمسيات</b>
-            <small>STUDIO LAYL</small>
+            <b>استوديو ليال</b>
+            <small>STUDIO LAYAL</small>
           </span>
         </a>
-        <nav className={menu ? "nav open" : "nav"}>
+        <nav id="primary-navigation" aria-label="التنقل الرئيسي" className={menu ? "nav open" : "nav"}>
           <div className="mobile-nav-settings">
             <LaylSelect
               id="mobile-currency-select"
@@ -1214,7 +1233,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           id="home"
           onMouseEnter={() => setHeroPaused(true)}
           onMouseLeave={() => setHeroPaused(false)}
-          aria-label="واجهة استوديو ليال الأمسيات"
+          aria-label="واجهة استوديو ليال"
         >
           <div className="hero-cinematic-backdrop" aria-hidden="true">
             <img
@@ -1223,6 +1242,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               alt={activeHeroSlide.title}
               fetchPriority={activeHeroIndex === 0 ? "high" : "auto"}
               decoding="async"
+              width={1600}
+              height={900}
+              sizes="100vw"
             />
           </div>
           {theme === "light" && (
@@ -1289,14 +1311,14 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
 
             <div className="hero-cinematic-side">
               <div className="hero-cinematic-brand">
-                <img src="/logo.webp" alt="استوديو ليال الأمسيات" width={62} height={62} />
-                <span>STUDIO LAYL</span>
+                <img src="/logo.webp" alt="استوديو ليال" width={62} height={62} />
+                <span>STUDIO LAYAL</span>
                 <small>YOUR MOMENT · OUR SOUND</small>
               </div>
               {activeHeroTrack ? (
                 <div className="hero-audio-card">
                   <div className="hero-audio-art">
-                    <img src={activeHeroTrack.coverImageUrl || heroImage} alt="" />
+                    <img src={activeHeroTrack.coverImageUrl || heroImage} alt="" loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 100vw, 38vw" />
                     <button
                       type="button"
                       onClick={() => play(activeHeroTrack)}
@@ -1306,7 +1328,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     </button>
                   </div>
                   <div className="hero-audio-copy">
-                    <span>مقطع مقترح من مكتبة ليل</span>
+                    <span>مقطع مقترح من مكتبة ليال</span>
                     <strong>{activeHeroTrack.title}</strong>
                     <small>{activeHeroTrack.artist} · {activeHeroTrack.duration}</small>
                   </div>
@@ -1315,7 +1337,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               ) : (
                 <a className="hero-audio-card hero-audio-empty" href="#library">
                   <AudioLines size={23} />
-                  <span><strong>اكتشف مكتبة ليل</strong><small>استمع إلى نماذج من أعمالنا</small></span>
+                  <span><strong>اكتشف مكتبة ليال</strong><small>استمع إلى نماذج من أعمالنا</small></span>
                   <ArrowUpLeft size={17} />
                 </a>
               )}
@@ -1366,8 +1388,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
-        <section className="newdesign-intro" aria-label="عن استوديو ليال الأمسيات">
-          <div className="eyebrow">أهلاً بكم في عالم استوديو ليال الأمسيات</div>
+        <section className="newdesign-intro" aria-label="عن استوديو ليال">
+          <div className="eyebrow">أهلاً بكم في عالم استوديو ليال</div>
           <h1>ليلتك تستحق زفّة استثنائية</h1>
           <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
           <div className="newdesign-intro-actions">
@@ -1404,7 +1426,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     else window.location.assign(`/category/${encodeURIComponent(item.slug)}`);
                   }}
                 >
-                  {cover && <img src={cover} alt="" loading="lazy" />}
+                  {cover && <img src={cover} alt="" loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 45vw, 30vw" />}
                   <span className="occasion-tile-label">
                     <b>{item.name}</b>
                     <small>{item.subtitle || "استكشف الأعمال المتاحة في هذا القسم"}</small>
@@ -1417,13 +1439,27 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               className="occasion-tile"
               onClick={() => order(undefined, "زفة")}
             >
-              <img src="/banners/hero-luxury-studio.webp" alt="" loading="lazy" />
+              <img src="/banners/hero-luxury-studio.webp" alt="" loading="lazy" decoding="async" width={1280} height={720} sizes="(max-width: 760px) 100vw, 50vw" />
               <span className="occasion-tile-label">
                 <b>أنشئ طلبك الخاص</b>
                 <small>زفة أو شيلة تُنفّذ بالأسماء حسب ذوقك</small>
               </span>
             </button>
           </div>
+          <div className="sub-occasions-grid">
+            {(managedOccasions.length ? managedOccasions.map((item) => ({title:item.name,searchTerm:item.searchTerm || item.name,image:item.imageUrl || "/covers/aqbalat-bilhoun.webp",id:item.id})) : SUB_OCCASIONS.map((item) => ({...item,id:item.title}))).map((sub) => (
+              <button
+                type="button"
+                className="sub-occasion-tile"
+                key={sub.id}
+                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
+              >
+                <img src={sub.image} alt="" loading="lazy" decoding="async" width={640} height={420} sizes="(max-width: 760px) 90vw, 360px" />
+                <span>{sub.title}</span>
+              </button>
+            ))}
+          </div>
+
         </section>
 
         <section className="promo-banner-wrap motion-reveal" aria-label="بطاقة إهداء صوتي" data-reveal>
@@ -1433,7 +1469,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             onClick={() => order(undefined, "إهداء صوتي")}
             aria-label="أهدِ لأحبابك لحظة ما توصف — اطلب إهداءً صوتياً"
           >
-            <img src="/banners/hero-gift-mic.webp" alt="أهدِ لأحبابك لحظة ما توصف" loading="lazy" />
+            <img src="/banners/hero-gift-mic.webp" alt="أهدِ لأحبابك لحظة ما توصف" loading="lazy" decoding="async" width={1280} height={420} sizes="(max-width: 760px) 100vw, 80vw" />
           </button>
         </section>
 
@@ -1469,7 +1505,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               >
                 <span className="artist-avatar-ring">
                   {artist.image ? (
-                    <img src={artist.image} alt={artist.name} loading="lazy" />
+                    <img src={artist.image} alt={artist.name} loading="lazy" decoding="async" width={160} height={160} sizes="(max-width: 760px) 30vw, 160px" />
                   ) : (
                     <span className="artist-avatar-fallback">{artist.name.slice(0, 1)}</span>
                   )}
@@ -1483,7 +1519,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         {tracks.length > 0 && (
           <section className="section best-sellers motion-reveal" aria-label="الأكثر تميزاً ومبيعاً" data-reveal>
             <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
+              <div><div className="eyebrow"><i /> اختيارات ليال</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
               <div className="section-head-actions">
                 <button
                   type="button"
@@ -1516,7 +1552,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 return (
                 <article className="best-seller-card" key={track.id}>
                   <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
-                    <img src={artUrl} alt={track.title} loading="lazy" />
+                    <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
                     <span><Play size={14} fill="currentColor" /></span>
                   </button>
                   <b>{track.title}</b>
@@ -1537,29 +1573,11 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             onClick={() => order(undefined, "زفة")}
             aria-label="زفاتكم بدون توتر — احجز زفتك الآن"
           >
-            <img src="/banners/hero-floral-aisle.webp" alt="زفاتكم بدون توتر — حنا ننفذ زفتك بكل التفاصيل" loading="lazy" />
+            <img src="/banners/hero-floral-aisle.webp" alt="زفاتكم بدون توتر — حنا ننفذ زفتك بكل التفاصيل" loading="lazy" decoding="async" width={1280} height={420} sizes="(max-width: 760px) 100vw, 80vw" />
           </button>
         </section>
 
-        <section className="section motion-reveal" aria-label="تصفح المناسبات الفرعية" data-reveal>
-          <div className="section-head">
-            <div><div className="eyebrow"><i /> تصنيفات دقيقة</div><h2>زفات ومناسبات <em>متخصصة</em></h2></div>
-            <p>تصنيفات متخصصة تناسب دخول العروس والعريس والتخرج والشيلات.</p>
-          </div>
-          <div className="sub-occasions-grid">
-            {(managedOccasions.length ? managedOccasions.map((item) => ({title:item.name,searchTerm:item.searchTerm || item.name,image:item.imageUrl || "/covers/aqbalat-bilhoun.webp",id:item.id})) : SUB_OCCASIONS.map((item) => ({...item,id:item.title}))).map((sub) => (
-              <button
-                type="button"
-                className="sub-occasion-tile"
-                key={sub.id}
-                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
-              >
-                <img src={sub.image} alt="" loading="lazy" />
-                <span>{sub.title}</span>
-              </button>
-            ))}
-          </div>
-        </section>
+        
         </>}
         <section className="section motion-reveal" id="library" data-reveal>
           <div className="section-head parallax-target" data-parallax="0.035">
@@ -1568,7 +1586,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
               </div>
               <h2>
-                {initialCategory ? <> {initialCategory} <em>استوديو ليال الأمسيات</em></> : <>أعمال تلامس <em>الإحساس</em></>}
+                {initialCategory ? <> {initialCategory} <em>استوديو ليال</em></> : <>أعمال تلامس <em>الإحساس</em></>}
               </h2>
             </div>
             <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
@@ -1577,7 +1595,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
               <div className="discount-announcement-icon"><Sparkles size={21} /></div>
               <div className="discount-announcement-copy">
-                <strong>عروض وخصومات استوديو ليال الأمسيات</strong>
+                <strong>عروض وخصومات استوديو ليال</strong>
                 <span>خصومات فعلية على {discountedTracks.length.toLocaleString("en-US")} من الأعمال المختارة. اطّلع على السعر قبل وبعد التخفيض.</span>
               </div>
               <button
@@ -1652,6 +1670,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               </button>
             ))}
           </div>
+          <button type="button" className="mobile-filter-trigger" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog"><SlidersHorizontal size={16} /> تصفية وترتيب {activeFilterCount > 0 && <span>{activeFilterCount}</span>}</button>
           <div className="smart-filters" aria-label="مرشحات إضافية">
             <div className="smart-filter-item">
               <span>الإحساس</span>
@@ -1692,14 +1711,14 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </div>
           )}
           <div className="cards motion-stagger">
-            {visible.map((t, i) => {
+            {visible.slice(0, visibleCount).map((t, i) => {
               const coverSrc = t.coverImageUrl || getFallbackTrackCover(t, i);
               const primaryVersion = t.versions[0] ? VL[t.versions[0]] : null;
               const isLiked = favorites.includes(t.id);
               return (
               <article className="track motion-item" id={"w-" + t.id} key={t.id}>
                 <div className="cover">
-                  <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" />
+                  <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />
                   <span className="num">{String(i + 1).padStart(2, "0")}</span>
                   <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
                     {playing === t.id ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
@@ -1721,11 +1740,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   </div>
                   <h3>{t.title}</h3>
                   <p className="track-description">{t.description || `أداء: ${t.artist}`}</p>
-                  {(t.featured || t.plays > 0) && (
-                    <div className="track-rating-row" aria-label="تقييم 5 من 5">
-                      <Star size={12} fill="currentColor" /> <span>5</span>
-                    </div>
-                  )}
                   <div className="track-chord-bottom">
                     <div className="track-chord-actions">
                       <div className="track-actions">
@@ -1743,14 +1757,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                           title={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null ? "متاحة للاستفسار" : "إضافة إلى السلة"}
                         >
                           <ShoppingCart size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className={isLiked ? "icon-square-btn liked" : "icon-square-btn"}
-                          onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
-                          aria-label={isLiked ? "إزالة من المفضلة" : "إضافة للمفضلة"}
-                        >
-                          <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
                         </button>
                       </div>
                     </div>
@@ -1776,9 +1782,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               </div>
             )}
           </div>
+          {visible.length > visibleCount && <div className="library-more-wrap"><button type="button" className="library-more-btn" onClick={() => setVisibleCount((count) => count + 6)}>عرض المزيد من الأعمال ({visible.length - visibleCount} متبقية)</button></div>}
           <div className="library-foot">
             <span>نعمل على إضافة المزيد من الحكايات الصوتية</span>
-            <span>{visible.length} أعمال معروضة</span>
+            <span>{Math.min(visible.length, visibleCount)} من {visible.length} أعمال</span>
           </div>
         </section>
         {!initialCategory && <>
@@ -1789,7 +1796,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             onClick={() => order(undefined, "زفة", "كتابة قصيدة خاصة")}
             aria-label="مين ما يحب القصيد — اطلب قصيدة خاصة"
           >
-            <img src="/banners/hero-poetry-quill.webp" alt="سحر القصيد — نكتب لك أجمل الأشعار" loading="lazy" />
+            <img src="/banners/hero-poetry-quill.webp" alt="سحر القصيد — نكتب لك أجمل الأشعار" loading="lazy" decoding="async" width={1280} height={420} sizes="(max-width: 760px) 100vw, 80vw" />
           </button>
         </section>
         <section className="section motion-reveal" id="browse-versions" data-reveal>
@@ -1854,13 +1861,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> المعاينات الموسيقية</div>
-              <h2>استمع لأجواء <em>ليل الأمسيات</em></h2>
+              <h2>استمع لأجواء <em>استوديو ليال</em></h2>
             </div>
             <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
           </div>
           <div className="music-spotlight">
             <div className="music-spotlight-copy">
-              <h3>{spotlightTrack ? `معاينة: ${spotlightTrack.title}` : "استمع لأجواء ليل الأمسيات"}</h3>
+              <h3>{spotlightTrack ? `معاينة: ${spotlightTrack.title}` : "استمع لأجواء ليال"}</h3>
               <p>
                 {spotlightTrack
                   ? `${spotlightTrack.artist} · ${spotlightTrack.category} — اضغط للتشغيل الفوري عبر مشغل الاستوديو.`
@@ -1935,7 +1942,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <br />
             كلما عادت الذاكرة إلى تلك الليلة.
           </p>
-          <small>استوديو ليال الأمسيات — نصنع صوت لحظتكم</small>
+          <small>استوديو ليال — نصنع صوت لحظتكم</small>
         </section>
         <Reviews />
         </>}
@@ -1946,13 +1953,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <img
               className="brand-logo"
               src="/logo.webp"
-              alt="شعار استوديو ليال الأمسيات"
+              alt="شعار استوديو ليال"
               width={48}
               height={48}
             />
             <span>
-              <b>استوديو ليال الأمسيات</b>
-              <small>STUDIO LAYL</small>
+              <b>استوديو ليال</b>
+              <small>STUDIO LAYAL</small>
             </span>
           </a>
           <div className="footer-intro">
@@ -1999,7 +2006,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} استوديو ليال الأمسيات — جميع الحقوق محفوظة.</span>
+          <span>© {new Date().getFullYear()} استوديو ليال — جميع الحقوق محفوظة.</span>
           <span>الأسعار بالريال السعودي الأساس • العملات الأخرى للعرض التقريبي.</span>
         </div>
       </footer>
@@ -2024,7 +2031,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </button>
       )}
       {cur && (
-        <div className={dockExpanded ? "dock expanded" : "dock compact"}>
+        <div ref={dockElementRef} className={dockExpanded ? "dock expanded" : "dock compact"}>
           <span className="dock-meta">
             <b>{cur.title}</b>
             <small>{cur.artist}</small>
@@ -2046,13 +2053,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           >
             {dockExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
           </button>
-          <button className="icon-btn" onClick={() => step(-1)} aria-label="السابق">
+          <button className="icon-btn dock-prev" onClick={() => step(-1)} aria-label="السابق">
             <SkipForward />
           </button>
-          <button className="gold-btn" onClick={() => play(cur)} aria-label="تشغيل أو إيقاف">
+          <button className="gold-btn dock-play" onClick={() => play(cur)} aria-label="تشغيل أو إيقاف">
             {playing === cur.id ? <Pause size={16} /> : <Play size={16} />}
           </button>
-          <button className="icon-btn" onClick={() => step(1)} aria-label="التالي">
+          <button className="icon-btn dock-next" onClick={() => step(1)} aria-label="التالي">
             <SkipBack />
           </button>
           <span className="dock-seek" dir="ltr">
@@ -2086,13 +2093,15 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </button>
         </div>
       )}
-      {quickSearchOpen && (
-        <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setQuickSearchOpen(false)}>
-          <div className="modal quick-search-modal" role="dialog" aria-modal="true" aria-label="البحث السريع">
+      <DialogPrimitive.Root open={quickSearchOpen} onOpenChange={setQuickSearchOpen}>
+        <DialogPrimitive.Portal>
+          {quickSearchOpen && <DialogPrimitive.Overlay className="dialog-overlay" />}
+          <DialogPrimitive.Content className="modal quick-search-modal dialog-content" aria-describedby="quick-search-description">
             <button className="close" onClick={() => setQuickSearchOpen(false)} aria-label="إغلاق البحث">
               <X size={18} />
             </button>
-            <div className="eyebrow"><i /> البحث السريع</div>
+            <DialogPrimitive.Title className="eyebrow"><i /> البحث السريع</DialogPrimitive.Title>
+            <p id="quick-search-description" className="sr-only">ابحث عن زفة أو فنان أو مناسبة.</p>
             <h2>ابحث عن زفّتك أو فنانك</h2>
             <div className="quick-search-input-row">
               <Search size={17} />
@@ -2137,7 +2146,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                         setDetailsFor(item);
                       }}
                     >
-                      <img src={item.coverImageUrl || getFallbackTrackCover(item, idx)} alt="" />
+                      <img src={item.coverImageUrl || getFallbackTrackCover(item, idx)} alt="" loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
                       <span>
                         <b>{item.title}</b>
                         <small>{item.artist} · {item.category}</small>
@@ -2148,9 +2157,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
       {detailsFor && (
         <TrackDetailsModal
           track={detailsFor}
@@ -2174,23 +2183,18 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           clearCart={() => setCart([])}
         />
       )}
-      <div
-        className={cartOpen ? "drawer-backdrop open" : "drawer-backdrop"}
-        onClick={closeCartDrawer}
-        aria-hidden={!cartOpen}
-      />
-      <aside
-        className={cartOpen ? "cart-drawer open" : "cart-drawer"}
-        aria-label="سلة الطلبات"
-        aria-hidden={!cartOpen}
-      >
+      <DialogPrimitive.Root open={cartOpen} onOpenChange={(open) => open ? setCartOpen(true) : closeCartDrawer()}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="drawer-backdrop open" />
+          <DialogPrimitive.Content className="cart-drawer open" aria-describedby="cart-drawer-description">
+            <DialogPrimitive.Title className="sr-only">سلة الطلبات</DialogPrimitive.Title>
         <div className="drawer-head">
           <h2>سلة طلباتك</h2>
           <button className="icon-btn" onClick={closeCartDrawer} aria-label="إغلاق السلة">
             <X size={18} />
           </button>
         </div>
-        <p className="drawer-note">
+        <p id="cart-drawer-description" className="drawer-note">
           يمكن إضافة الزفات والأعمال المطلوبة، ثم إرسال الطلب عبر واتساب لتأكيد التفاصيل والتسليم.
         </p>
         <div className="drawer-body">
@@ -2247,7 +2251,55 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <small>يُحفظ الطلب في الاستوديو أولاً ثم يفتح واتساب برسالة جاهزة للمراجعة.</small>
           </div>
         )}
-      </aside>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+      {filtersOpen && (
+        <DialogPrimitive.Root open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="dialog-overlay" />
+            <DialogPrimitive.Content className="mobile-filters-sheet dialog-content" aria-describedby="mobile-filters-description">
+              <div className="mobile-filters-heading">
+                <DialogPrimitive.Title>تصفية وترتيب الأعمال</DialogPrimitive.Title>
+                <DialogPrimitive.Close asChild><button type="button" className="icon-btn" aria-label="إغلاق التصفية"><X size={18}/></button></DialogPrimitive.Close>
+              </div>
+              <p id="mobile-filters-description">حدد الخيارات لتضييق قائمة الأعمال، وسيتم تحديث النتائج مباشرة.</p>
+              <div className="smart-filters mobile-smart-filters">
+                <div className="smart-filter-item"><span>الإحساس</span><LaylSelect ariaLabel="تصفية حسب الإحساس" value={moodFilter} onChange={setMoodFilter} options={MOODS.map((mood) => ({ value: mood, label: mood }))}/></div>
+                <div className="smart-filter-item"><span>الفنان</span><LaylSelect ariaLabel="تصفية حسب الفنان" value={artistFilter} onChange={setArtistFilter} options={artists.map((artist) => ({ value: artist, label: artist }))}/></div>
+                <div className="smart-filter-item"><span>ترتيب</span><LaylSelect ariaLabel="ترتيب الأعمال" value={sortBy} onChange={setSortBy} options={[{value:"featured",label:"اختيار الاستوديو"},{value:"newest",label:"الأحدث"},{value:"plays",label:"الأكثر استماعًا"},{value:"title",label:"أبجديًا"}]}/></div>
+              </div>
+              <div className="mobile-filters-actions">
+                <button type="button" className="listen" onClick={() => {setMoodFilter("الكل");setArtistFilter("الكل");setSortBy("featured");setVer("all");setOnlyFav(false);setOnlyDiscounts(false);setSearch("");}}>مسح التصفية</button>
+                <button type="button" className="gold-btn" onClick={() => setFiltersOpen(false)}>عرض {visible.length} نتيجة</button>
+              </div>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      )}
+      {filtersOpen && (
+        <DialogPrimitive.Root open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="dialog-overlay" />
+            <DialogPrimitive.Content className="mobile-filters-sheet dialog-content" aria-describedby="mobile-filters-description">
+              <div className="mobile-filters-heading">
+                <DialogPrimitive.Title>تصفية وترتيب الأعمال</DialogPrimitive.Title>
+                <DialogPrimitive.Close asChild><button type="button" className="icon-btn" aria-label="إغلاق التصفية"><X size={18}/></button></DialogPrimitive.Close>
+              </div>
+              <p id="mobile-filters-description">حدد الخيارات لتضييق قائمة الأعمال، وستتحدث النتائج مباشرة.</p>
+              <div className="smart-filters mobile-smart-filters">
+                <div className="smart-filter-item"><span>الإحساس</span><LaylSelect ariaLabel="تصفية حسب الإحساس" value={moodFilter} onChange={setMoodFilter} options={MOODS.map((mood) => ({ value: mood, label: mood }))}/></div>
+                <div className="smart-filter-item"><span>الفنان</span><LaylSelect ariaLabel="تصفية حسب الفنان" value={artistFilter} onChange={setArtistFilter} options={artists.map((artist) => ({ value: artist, label: artist }))}/></div>
+                <div className="smart-filter-item"><span>ترتيب</span><LaylSelect ariaLabel="ترتيب الأعمال" value={sortBy} onChange={setSortBy} options={[{value:"featured",label:"اختيار الاستوديو"},{value:"newest",label:"الأحدث"},{value:"plays",label:"الأكثر استماعًا"},{value:"title",label:"أبجديًا"}]}/></div>
+              </div>
+              <div className="mobile-filters-actions">
+                <button type="button" className="listen" onClick={() => {setMoodFilter("الكل");setArtistFilter("الكل");setSortBy("featured");setVer("all");setOnlyFav(false);setOnlyDiscounts(false);setSearch("");}}>مسح التصفية</button>
+                <button type="button" className="gold-btn" onClick={() => setFiltersOpen(false)}>عرض {visible.length} نتيجة</button>
+              </div>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      )}
       {toast && (
         <div className="toast">
           <CheckCircle2 size={17} />
@@ -2278,14 +2330,15 @@ function TrackDetailsModal({
 }) {
   const detailCover = track.coverImageUrl || getFallbackTrackCover(track, 0);
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal track-details-modal">
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && close()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="dialog-overlay" />
+        <DialogPrimitive.Content className="modal track-details-modal dialog-content" aria-describedby="track-details-description">
         <button className="close" onClick={close} aria-label="إغلاق">
           <X />
         </button>
-        <div className="eyebrow">
-          <i /> تفاصيل العمل
-        </div>
+        <DialogPrimitive.Title className="eyebrow"><i /> تفاصيل العمل</DialogPrimitive.Title>
+        <p id="track-details-description" className="sr-only">تفاصيل العمل الصوتي وخيارات الطلب.</p>
         <img
           src={detailCover}
           alt={track.title}
@@ -2340,8 +2393,9 @@ function TrackDetailsModal({
           </div>
         )}
         <small className="note">الأسعار المعروضة بالريال السعودي، ويُحفظ سعر كل عمل وقت إنشاء الطلب.</small>
-      </div>
-    </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 function RequestModal({
@@ -2382,8 +2436,60 @@ function RequestModal({
   const [saving, setSaving] = useState(false),
     [error, setError] = useState(""),
     [savedCode, setSavedCode] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [currentStep, setCurrentStep] = useState<1 | 2>(1);
+  const draftLoaded = useRef(false);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("layal-order-draft-v1");
+      if (raw) {
+        const draft = JSON.parse(raw) as Record<string, unknown>;
+        if (typeof draft["name"] === "string") setName(draft["name"]);
+        if (typeof draft["brideName"] === "string") setBrideName(draft["brideName"]);
+        if (typeof draft["groomName"] === "string") setGroomName(draft["groomName"]);
+        if (typeof draft["country"] === "string") setCountry(draft["country"]);
+        if (typeof draft["occasion"] === "string") setOccasion(draft["occasion"]);
+        if (typeof draft["date"] === "string") setDate(draft["date"]);
+        if (typeof draft["details"] === "string") setDetails(draft["details"]);
+        if (typeof draft["phone"] === "string") setPhone(draft["phone"]);
+        if (typeof draft["ver"] === "string") setVer(draft["ver"]);
+        if (typeof draft["executionMode"] === "string") setExecutionMode(draft["executionMode"] as typeof executionMode);
+        if (typeof draft["type"] === "string") setType(draft["type"] as WorkTypeOption);
+        if (Array.isArray(draft["adds"])) setAdds(draft["adds"].filter((value): value is string => typeof value === "string"));
+        if (typeof draft["showAdvanced"] === "boolean") setShowAdvanced(draft["showAdvanced"]);
+      }
+    } catch { /* ignore an invalid local draft */ }
+    draftLoaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!draftLoaded.current) return;
+    sessionStorage.setItem("layal-order-draft-v1", JSON.stringify({name,brideName,groomName,country,executionMode,type,occasion,date,details,phone,ver,adds,showAdvanced}));
+  }, [name,brideName,groomName,country,executionMode,type,occasion,date,details,phone,ver,adds,showAdvanced]);
+  const continueToDetails = () => {
+    const nextErrors: Record<string, string> = {};
+    if (!name.trim()) nextErrors["name"] = "يرجى إدخال اسمك.";
+    if (!brideName.trim()) nextErrors["brideName"] = "يرجى إدخال اسم العروس.";
+    if (!groomName.trim()) nextErrors["groomName"] = "يرجى إدخال اسم المعرس.";
+    if (!country) nextErrors["country"] = "يرجى اختيار الدولة.";
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[name='customerName']")?.focus());
+      return;
+    }
+    setCurrentStep(2);
+  };
   const send = async () => {
-    if (!name.trim() || !brideName.trim() || !groomName.trim() || !country || saving) return;
+    if (saving) return;
+    const nextErrors: Record<string, string> = {};
+    if (!name.trim()) nextErrors["name"] = "يرجى إدخال اسمك.";
+    if (!brideName.trim()) nextErrors["brideName"] = "يرجى إدخال اسم العروس.";
+    if (!groomName.trim()) nextErrors["groomName"] = "يرجى إدخال اسم المعرس.";
+    if (!country) nextErrors["country"] = "يرجى اختيار الدولة.";
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[name='customerName']")?.focus());
+      return;
+    }
     setSaving(true);
     setError("");
     const whatsappWindow = window.open("about:blank", "_blank");
@@ -2441,25 +2547,26 @@ function RequestModal({
       }
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("en-US")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("en-US")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليال الأمسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
     setSavedCode(orderCode);
+    sessionStorage.removeItem("layal-order-draft-v1");
     if (cartItems.length) clearCart?.();
     setSaving(false);
   };
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal">
-        <button className="close" onClick={close}>
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && close()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="dialog-overlay" />
+        <DialogPrimitive.Content className="modal dialog-content" aria-describedby="request-modal-description">
+        <button className="close" onClick={close} aria-label="إغلاق نموذج الطلب">
           <X />
         </button>
-        <div className="eyebrow">
-          <i /> طلب مخصص
-        </div>
+        <DialogPrimitive.Title className="eyebrow"><i /> طلب مخصص</DialogPrimitive.Title>
         <h2>لنبدأ حكايتكم.</h2>
-        <p className="intro">كلما كانت التفاصيل أوضح، اقتربنا أكثر من العمل الذي تتخيلونه.</p>
+        <p id="request-modal-description" className="intro">كلما كانت التفاصيل أوضح، اقتربنا أكثر من العمل الذي تتخيلونه.</p>
         {selectedCart.length > 0 && (
           <div className="checkout-summary">
             <b>الأعمال في طلبكم</b>
@@ -2467,6 +2574,7 @@ function RequestModal({
             <div className="checkout-total"><span>الإجمالي</span><strong>{selectedTotal.toLocaleString("en-US")} ر.س</strong></div>
           </div>
         )}
+        <div className="request-step-indicator" aria-label={`الخطوة ${currentStep} من 2`}><span className={currentStep === 1 ? "active" : "done"}>1. بياناتك</span><i /><span className={currentStep === 2 ? "active" : ""}>2. تفاصيل الطلب</span></div>
         <div className="form">
           <label className="website-field" aria-hidden="true">
             Website
@@ -2477,21 +2585,21 @@ function RequestModal({
               onChange={(e) => setWebsite(e.target.value)}
             />
           </label>
+          {currentStep === 1 && <>
           <label>
             الاسم
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="اسمك الكريم"
-            />
+            <input name="customerName" autoComplete="name" required aria-invalid={!!fieldErrors["name"]} aria-describedby={fieldErrors["name"] ? "customer-name-error" : undefined} value={name} onChange={(e) => {setName(e.target.value);setFieldErrors((old) => ({...old,name:""}));}} placeholder="اسمك الكريم" />
+            {fieldErrors["name"] && <small id="customer-name-error" className="field-error">{fieldErrors["name"]}</small>}
           </label>
           <label>
             اسم العروس
-            <input value={brideName} onChange={(e) => setBrideName(e.target.value)} placeholder="اسم العروس" />
+            <input required aria-invalid={!!fieldErrors["brideName"]} aria-describedby={fieldErrors["brideName"] ? "bride-name-error" : undefined} value={brideName} onChange={(e) => {setBrideName(e.target.value);setFieldErrors((old) => ({...old,brideName:""}));}} placeholder="اسم العروس" />
+            {fieldErrors["brideName"] && <small id="bride-name-error" className="field-error">{fieldErrors["brideName"]}</small>}
           </label>
           <label>
             اسم المعرس
-            <input value={groomName} onChange={(e) => setGroomName(e.target.value)} placeholder="اسم المعرس" />
+            <input required aria-invalid={!!fieldErrors["groomName"]} aria-describedby={fieldErrors["groomName"] ? "groom-name-error" : undefined} value={groomName} onChange={(e) => {setGroomName(e.target.value);setFieldErrors((old) => ({...old,groomName:""}));}} placeholder="اسم المعرس" />
+            {fieldErrors["groomName"] && <small id="groom-name-error" className="field-error">{fieldErrors["groomName"]}</small>}
           </label>
           <div className="form-select-field">
             <span>الدولة</span>
@@ -2499,7 +2607,7 @@ function RequestModal({
               ariaLabel="الدولة"
               value={country}
               placeholder="تحديد الدولة"
-              onChange={setCountry}
+              onChange={(value) => {setCountry(value);setFieldErrors((old) => ({...old,country:""}));}}
               options={[
                 { value: "السعودية", label: "السعودية" },
                 { value: "الإمارات", label: "الإمارات" },
@@ -2509,7 +2617,10 @@ function RequestModal({
                 { value: "البحرين", label: "البحرين" },
               ]}
             />
+            {fieldErrors["country"] && <small className="field-error" role="alert">{fieldErrors["country"]}</small>}
           </div>
+          </>}
+          {currentStep === 2 && <>
           <div className="form-select-field">
             <span>طريقة التنفيذ</span>
             <LaylSelect
@@ -2636,15 +2747,18 @@ function RequestModal({
               </label>
             </>
           )}
+          </>}
         </div>
-        <button
-          className="gold-btn submit"
-          disabled={!name.trim() || !brideName.trim() || !groomName.trim() || !country || saving || !!savedCode}
-          onClick={() => void send()}
-        >
-          {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"}{" "}
-          <MessageCircle />
-        </button>
+        {currentStep === 1 ? (
+          <button type="button" className="gold-btn submit" onClick={continueToDetails}>متابعة إلى تفاصيل الطلب <ArrowUpLeft size={17}/></button>
+        ) : (
+          <div className="request-step-actions">
+            <button type="button" className="listen" onClick={() => setCurrentStep(1)}>رجوع</button>
+            <button className="gold-btn submit" disabled={saving || !!savedCode} onClick={() => void send()}>
+              {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"} <MessageCircle />
+            </button>
+          </div>
+        )}
         {savedCode && (
           <div className="order-confirmation" role="status">
             <CheckCircle2 size={18} />
@@ -2661,8 +2775,9 @@ function RequestModal({
         <small className="note">
           سيُحفظ الطلب أولًا مع تفاصيل الأعمال وأسعارها، ثم يفتح واتساب برسالة جاهزة لمراجعتها وإرسالها.
         </small>
-      </div>
-    </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 function Reviews() {
@@ -2680,7 +2795,7 @@ function Reviews() {
           <div className="eyebrow"><i /> تجارب العملاء</div>
           <h2 id="testimonials-title">كلمات <em>تبقى</em></h2>
         </div>
-        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليال الأمسيات.</p>
+        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليال.</p>
       </div>
       <div className="testimonial-grid">
         {reviews.map((review) => (

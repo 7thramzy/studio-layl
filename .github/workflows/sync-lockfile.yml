@@ -1,0 +1,36 @@
+name: Regenerate npm lockfile
+# Refresh after storefront review commits
+
+on:
+  push:
+    branches: [fix/full-responsive-accessibility-review]
+    paths:
+      - ".github/workflows/sync-lockfile.yml"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Regenerate lockfile from package.json
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit refreshed lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- package-lock.json; then
+            git add package-lock.json
+            git commit -m "chore: regenerate npm package lock"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Run clean-install quality checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run quality.yml --ref "${GITHUB_REF_NAME}"
