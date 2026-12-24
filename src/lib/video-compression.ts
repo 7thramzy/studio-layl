@@ -68,7 +68,8 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
     video.muted = false;
     draw();
     await playbackEnded;
-    if (recorder?.state === "recording") recorder.stop();
+    const activeRecorder = recorder as MediaRecorder | null;
+    if (activeRecorder?.state === "recording") activeRecorder.stop();
     const blob = await result;
     if (!blob.size) throw new Error("لم ينتج الضغط ملف فيديو صالحًا.");
     if (blob.size > 200 * 1024 * 1024) throw new Error("الفيديو بعد الضغط أكبر من الحد المسموح (200MB).");
@@ -76,7 +77,8 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
     return { file, duration, thumbnailDataUrl, originalSize: input.size };
   } finally {
     cancelAnimationFrame(animationFrame);
-    if (recorder?.state === "recording") recorder.stop();
+    const finalRecorder = recorder as MediaRecorder | null;
+    if (finalRecorder?.state === "recording") finalRecorder.stop();
     stream?.getTracks().forEach((track) => track.stop());
     audioContext?.close().catch(() => undefined);
     video.pause();
