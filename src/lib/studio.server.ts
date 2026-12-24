@@ -63,7 +63,9 @@ export async function loadTracks(): Promise<PublicTrack[]> {
     if (error) throw new Error(`TRACKS_QUERY_FAILED: ${error.message}`);
     if (!data?.length) return [];
     // Never expose signed audio URLs in the catalogue payload. A short-lived URL is issued only when a visitor presses Play.
-    return data.map((t) => ({
+    return await Promise.all(data.map(async (t) => {
+      const signedVideo = t.video_path ? await client.storage.from("track-videos").createSignedUrl(t.video_path, 3600) : null;
+      return {
       id: t.id,
       title: t.title,
       category: t.category,
@@ -84,8 +86,9 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       audioUrl: null,
       hasAudioPreview: Boolean(t.audio_path),
       mediaType: t.media_type,
-      videoUrl: t.video_path ? client.storage.from("track-videos").getPublicUrl(t.video_path).data.publicUrl : null,
+      videoUrl: signedVideo?.data?.signedUrl ?? null,
       videoThumbnailUrl: t.video_thumbnail_url,
+    };
     }));
   } catch (error) {
     console.error("[Studio] Failed to load published tracks", error);
