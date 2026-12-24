@@ -2740,6 +2740,7 @@ function RequestModal({
               </label>
             </>
           )}
+          </>}
         </div>
         {currentStep === 1 ? (
           <button type="button" className="gold-btn submit" onClick={continueToDetails}>متابعة إلى تفاصيل الطلب <ArrowLeft size={17}/></button>
