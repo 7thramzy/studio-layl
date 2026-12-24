@@ -1739,14 +1739,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                         >
                           <ShoppingCart size={15} />
                         </button>
-                        <button
-                          type="button"
-                          className={isLiked ? "icon-square-btn liked" : "icon-square-btn"}
-                          onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
-                          aria-label={isLiked ? "إزالة من المفضلة" : "إضافة للمفضلة"}
-                        >
-                          <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
-                        </button>
                       </div>
                     </div>
                     <div className="track-chord-price">
@@ -2041,13 +2033,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           >
             {dockExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
           </button>
-          <button className="icon-btn" onClick={() => step(-1)} aria-label="السابق">
+          <button className="icon-btn dock-prev" onClick={() => step(-1)} aria-label="السابق">
             <SkipForward />
           </button>
-          <button className="gold-btn" onClick={() => play(cur)} aria-label="تشغيل أو إيقاف">
+          <button className="gold-btn dock-play" onClick={() => play(cur)} aria-label="تشغيل أو إيقاف">
             {playing === cur.id ? <Pause size={16} /> : <Play size={16} />}
           </button>
-          <button className="icon-btn" onClick={() => step(1)} aria-label="التالي">
+          <button className="icon-btn dock-next" onClick={() => step(1)} aria-label="التالي">
             <SkipBack />
           </button>
           <span className="dock-seek" dir="ltr">
@@ -2242,6 +2234,29 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
+      {filtersOpen && (
+        <DialogPrimitive.Root open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="dialog-overlay" />
+            <DialogPrimitive.Content className="mobile-filters-sheet dialog-content" aria-describedby="mobile-filters-description">
+              <div className="mobile-filters-heading">
+                <DialogPrimitive.Title>تصفية وترتيب الأعمال</DialogPrimitive.Title>
+                <DialogPrimitive.Close asChild><button type="button" className="icon-btn" aria-label="إغلاق التصفية"><X size={18}/></button></DialogPrimitive.Close>
+              </div>
+              <p id="mobile-filters-description">حدد الخيارات لتضييق قائمة الأعمال، وسيتم تحديث النتائج مباشرة.</p>
+              <div className="smart-filters mobile-smart-filters">
+                <div className="smart-filter-item"><span>الإحساس</span><LaylSelect ariaLabel="تصفية حسب الإحساس" value={moodFilter} onChange={setMoodFilter} options={MOODS.map((mood) => ({ value: mood, label: mood }))}/></div>
+                <div className="smart-filter-item"><span>الفنان</span><LaylSelect ariaLabel="تصفية حسب الفنان" value={artistFilter} onChange={setArtistFilter} options={artists.map((artist) => ({ value: artist, label: artist }))}/></div>
+                <div className="smart-filter-item"><span>ترتيب</span><LaylSelect ariaLabel="ترتيب الأعمال" value={sortBy} onChange={setSortBy} options={[{value:"featured",label:"اختيار الاستوديو"},{value:"newest",label:"الأحدث"},{value:"plays",label:"الأكثر استماعًا"},{value:"title",label:"أبجديًا"}]}/></div>
+              </div>
+              <div className="mobile-filters-actions">
+                <button type="button" className="listen" onClick={() => {setMoodFilter("الكل");setArtistFilter("الكل");setSortBy("featured");setVer("all");setOnlyFav(false);setOnlyDiscounts(false);setSearch("");}}>مسح التصفية</button>
+                <button type="button" className="gold-btn" onClick={() => setFiltersOpen(false)}>عرض {visible.length} نتيجة</button>
+              </div>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      )}
       {toast && (
         <div className="toast">
           <CheckCircle2 size={17} />
