@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Download,
   FileAudio,
+  FileVideo,
   LayoutDashboard,
   LogOut,
   MessageCircle,
@@ -63,6 +64,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { PublicTrack } from "@/lib/studio.server";
 import { getTrackDiscountPercent } from "@/lib/pricing";
+import { compressVideo } from "@/lib/video-compression";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
 import ShowcaseAdmin from "@/components/ShowcaseAdmin";
 import AdminHelpAssistant from "@/components/AdminHelpAssistant";
@@ -664,6 +666,10 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   const [audioDurationNotice, setAudioDurationNotice] = useState("");
   const [versions, setVersions] = useState<TrackVersionCode[]>(["full", "daf", "fx"]);
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [mediaType, setMediaType] = useState<"audio" | "video">("audio");
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoThumbnail, setVideoThumbnail] = useState("");
+  const [videoNotice, setVideoNotice] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [featured, setFeatured] = useState(false);
   const [sortOrder, setSortOrder] = useState(0);
@@ -686,6 +692,10 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setAudioDurationNotice("");
     setVersions(["full", "daf", "fx"]);
     setAudioFile(null);
+    setMediaType("audio");
+    setVideoFile(null);
+    setVideoThumbnail("");
+    setVideoNotice("");
     setYt("");
     setLyrics("");
     setFeatured(false);
@@ -698,6 +708,10 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   };
   const editTrack = (track: Track) => {
     setEditingId(track.id);
+    setMediaType(track.mediaType ?? "audio");
+    setVideoFile(null);
+    setVideoThumbnail("");
+    setVideoNotice("");
     setTitle(track.title);
     setCategory(track.category);
     setPriceSAR(track.priceSAR === null ? "" : String(track.priceSAR));
@@ -748,10 +762,31 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     } catch (error) { setAudioDurationNotice((error instanceof Error ? error.message : "تعذر قراءة المدة") + " أدخلها يدويًا."); }
     finally { URL.revokeObjectURL(objectUrl); }
   };
+  const chooseVideoFile = async (file: File | null) => {
+    setVideoFile(null);
+    setVideoThumbnail("");
+    setVideoNotice("");
+    if (!file) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const compressed = await compressVideo(file);
+      setVideoFile(compressed.file);
+      setVideoThumbnail(compressed.thumbnailDataUrl);
+      const savedMB = Math.max(0, Math.round((1 - compressed.file.size / compressed.originalSize) * 100));
+      setVideoNotice(`تم ضغط الفيديو إلى ${(compressed.file.size / (1024 * 1024)).toFixed(1)}MB${savedMB ? ` (توفير ${savedMB}%)` : ""} واستخراج صورة المعاينة تلقائيًا.`);
+      setDuration(compressed.duration);
+    } catch (error) {
+      setVideoNotice(error instanceof Error ? error.message : "تعذر ضغط الفيديو.");
+    } finally {
+      setBusy(false);
+    }
+  };
   const save = async () => {
     const durationParts = duration.trim().match(/^(\d{1,2}):([0-5]\d)$/);
     if (durationParts && Number(durationParts[1]) * 60 + Number(durationParts[2]) > 15 * 60) { setMessage("الحد الأقصى لمدة العمل الصوتي هو 15:00 دقيقة."); return; }
-    if (audioFile && audioFile.size > 50 * 1024 * 1024) {
+    if (mediaType === "video" && !videoFile && !editingId) { setMessage("اختر ملف الفيديو أولاً."); return; }
+    if (mediaType === "audio" && audioFile && audioFile.size > 50 * 1024 * 1024) {
       setMessage("حجم الملف يتجاوز الحد المسموح (50MB).");
       return;
     }
@@ -786,6 +821,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
       }
       const trackData = {
         title: title.trim(),
+        mediaType,
         category,
         description: description.trim(),
         artist: (customArtist ? customArtistName : artist).trim() || "استوديو ليل الأمسيات",
@@ -797,7 +833,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         sortOrder,
         priceSAR: parsedPrice,
         discountPriceSAR: parsedDiscountPrice,
-        coverImageUrl: coverImageUrl.trim(),
+        coverImageUrl: mediaType === "video" ? "" : coverImageUrl.trim(),
         publicationStatus,
       };
       if (editingId) {
@@ -807,7 +843,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         createdTrackId = created.id;
         targetTrackId = created.id;
       }
-      if (audioFile && extension && contentType && targetTrackId) {
+      if (mediaType === "audio" && audioFile && extension && contentType && targetTrackId) {
         const signed = await adminCreateTrackUpload({
           data: {
             trackId: targetTrackId,
@@ -818,6 +854,13 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         const { error: uploadError } = await supabase.storage.from("track-audio").uploadToSignedUrl(signed.path, signed.token, audioFile, { contentType, upsert: false });
         if (uploadError) throw uploadError;
         await adminAttachTrackAudio({ data: { trackId: targetTrackId, path: signed.path } });
+      }
+      if (mediaType === "video" && videoFile && targetTrackId) {
+        const signed = await adminCreateTrackVideoUpload({ data: { trackId: targetTrackId, extension: "webm", contentType: "video/webm" } });
+        const { error: uploadError } = await supabase.storage.from("track-videos").uploadToSignedUrl(signed.path, signed.token, videoFile, { contentType: "video/webm", upsert: false });
+        if (uploadError) throw uploadError;
+        const thumbnail = await adminUploadImage({ data: { dataUrl: videoThumbnail, originalName: "video-thumbnail.webp" } });
+        await adminAttachTrackVideo({ data: { trackId: targetTrackId, path: signed.path, duration, thumbnailUrl: thumbnail.url } });
       }
       resetForm();
       setMessage(editingId ? "تم تحديث بيانات العمل." : "تمت إضافة العمل إلى المكتبة.");
@@ -836,9 +879,9 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         <div className="admin-card-heading">
           <div>
             <span className="admin-kicker">{editingId ? "تحديث المكتبة" : "إضافة إلى المكتبة"}</span>
-            <h3>{editingId ? "تعديل بيانات العمل" : "عمل صوتي جديد"}</h3>
+            <h3>{editingId ? "تعديل بيانات العمل" : mediaType === "video" ? "عمل فيديو جديد" : "عمل صوتي جديد"}</h3>
           </div>
-          <FileAudio size={20} />
+          {mediaType === "video" ? <FileVideo size={20} /> : <FileAudio size={20} />}
         </div>
         <div className="admin-form-grid">
           <label className="wide">
@@ -848,6 +891,14 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
               onChange={(event) => setTitle(event.target.value)}
               placeholder="اسم العمل"
             />
+          </label>
+          <label className="wide">
+            نوع العمل
+            <select value={mediaType} onChange={(event) => { setMediaType(event.target.value as "audio" | "video"); setAudioFile(null); setVideoFile(null); setVideoThumbnail(""); setVideoNotice(""); }}>
+              <option value="audio">عمل صوتي</option>
+              <option value="video">عمل فيديو (الصوت مدمج داخل الفيديو)</option>
+            </select>
+            <small>الفيديو لا يحتاج غلافًا أو ملفًا صوتيًا منفصلًا؛ سيُنشأ الغلاف تلقائيًا.</small>
           </label>
           <label>
             التصنيف
@@ -872,7 +923,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
               <option value="archived">مؤرشف</option>
             </select>
           </label>
-          <div className="wide admin-versions-block">
+          {mediaType === "audio" && <div className="wide admin-versions-block">
             <span className="admin-image-label">النسخ المتوفرة للعمل</span>
             <div className="admin-versions-picker">
               {TRACK_VERSION_OPTIONS.map((opt) => {
@@ -889,7 +940,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
                 );
               })}
             </div>
-          </div>
+          </div>}
           <label>
             السعر الأصلي (ريال سعودي)
             <input type="number" min="0" step="0.01" value={priceSAR} onChange={(event) => setPriceSAR(event.target.value)} placeholder="مثلاً 350" />
@@ -901,7 +952,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
               <small className="admin-discount-preview">خصم {getTrackDiscountPercent(Number(priceSAR), Number(discountPriceSAR))}% · السعر الظاهر للزائر {Number(discountPriceSAR).toLocaleString("ar-SA")} ر.س</small>
             )}
           </label>
-          <div className="wide"><ImageUploadField label="صورة غلاف العمل" value={coverImageUrl} onChange={setCoverImageUrl} /></div>
+          {mediaType === "audio" && <div className="wide"><ImageUploadField label="صورة غلاف العمل" value={coverImageUrl} onChange={setCoverImageUrl} /></div>}
           <label className="wide">
             وصف العمل
             <input
@@ -910,13 +961,19 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
               placeholder="وصف قصير للعمل"
             />
           </label>
-          <label className="wide">
+          {mediaType === "audio" && <label className="wide">
             الملف الصوتي <small>(اختياري · حتى 15 دقيقة و50MB)</small>
             <input type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/x-wav,audio/ogg,audio/flac,.mp3,.m4a,.aac,.wav,.ogg,.flac" onChange={(event) => { void chooseAudioFile(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
             {audioFile && <small>{audioFile.name} · {duration}</small>}
             {audioDurationNotice && <small role="status">{audioDurationNotice}</small>}
-          </label>
-          <label className="wide">
+          </label>}
+          {mediaType === "video" && <label className="wide">
+            ملف الفيديو <small>(سيُضغط تلقائيًا إلى WebM · حتى 15 دقيقة و200MB بعد الضغط)</small>
+            <input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" disabled={busy} onChange={(event) => { void chooseVideoFile(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
+            {videoFile && <small>{videoFile.name} · {(videoFile.size / (1024 * 1024)).toFixed(1)}MB · {duration}</small>}
+            {videoNotice && <small role="status">{videoNotice}</small>}
+          </label>}
+          {mediaType === "audio" && <label className="wide">
             رابط يوتيوب
             <input
               dir="ltr"
@@ -924,7 +981,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
               onChange={(event) => setYt(event.target.value)}
               placeholder="https://www.youtube.com/watch?v=..."
             />
-          </label>
+          </label>}
           <label className="wide">
             كلمات العمل <small>(اختياري)</small>
             <textarea value={lyrics} onChange={(event) => setLyrics(event.target.value)} />
