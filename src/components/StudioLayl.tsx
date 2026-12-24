@@ -630,6 +630,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const cartLoaded = useRef(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(6);
   const [quickQuery, setQuickQuery] = useState("");
   const [openDropdown, setOpenDropdown] = useState<"categories" | "request" | "artists" | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -641,6 +643,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const [heroPaused, setHeroPaused] = useState(false);
   const audio = useRef<HTMLAudioElement>(null),
     cartTriggerRef = useRef<HTMLButtonElement>(null),
+    dockElementRef = useRef<HTMLDivElement>(null),
     bestSellerTrackRef = useRef<HTMLDivElement>(null),
     artistsTrackRef = useRef<HTMLDivElement>(null),
     quickSearchInputRef = useRef<HTMLInputElement>(null),
@@ -783,6 +786,22 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     };
   }, []);
   const artists = useMemo(() => ["الكل", ...new Set(tracks.map((t) => t.artist))], [tracks]);
+  const activeFilterCount = [category !== "الكل", ver !== "all", artistFilter !== "الكل", moodFilter !== "الكل", sortBy !== "featured", onlyFav, onlyDiscounts, Boolean(search.trim())].filter(Boolean).length;
+  useEffect(() => { setVisibleCount(6); }, [category, ver, artistFilter, moodFilter, sortBy, onlyFav, onlyDiscounts, search]);
+  useEffect(() => {
+    const node = dockElementRef.current;
+    const root = document.documentElement;
+    if (!node || !cur) {
+      root.style.setProperty("--player-dock-height", "0px");
+      return;
+    }
+    const update = () => root.style.setProperty("--player-dock-height", `${Math.ceil(node.getBoundingClientRect().height)}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    window.addEventListener("resize", update);
+    return () => { observer.disconnect(); window.removeEventListener("resize", update); root.style.setProperty("--player-dock-height", "0px"); };
+  }, [cur, dockExpanded]);
   const discountedTracks = useMemo(
     () => tracks.filter((track) => getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR) > 0),
     [tracks],
@@ -1645,6 +1664,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               </button>
             ))}
           </div>
+          <button type="button" className="mobile-filter-trigger" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog"><SlidersHorizontal size={16} /> تصفية وترتيب {activeFilterCount > 0 && <span>{activeFilterCount}</span>}</button>
           <div className="smart-filters" aria-label="مرشحات إضافية">
             <div className="smart-filter-item">
               <span>الإحساس</span>
@@ -1685,14 +1705,14 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </div>
           )}
           <div className="cards motion-stagger">
-            {visible.map((t, i) => {
+            {visible.slice(0, visibleCount).map((t, i) => {
               const coverSrc = t.coverImageUrl || getFallbackTrackCover(t, i);
               const primaryVersion = t.versions[0] ? VL[t.versions[0]] : null;
               const isLiked = favorites.includes(t.id);
               return (
               <article className="track motion-item" id={"w-" + t.id} key={t.id}>
                 <div className="cover">
-                  <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" />
+                  <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />
                   <span className="num">{String(i + 1).padStart(2, "0")}</span>
                   <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
                     {playing === t.id ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
@@ -1714,11 +1734,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   </div>
                   <h3>{t.title}</h3>
                   <p className="track-description">{t.description || `أداء: ${t.artist}`}</p>
-                  {(t.featured || t.plays > 0) && (
-                    <div className="track-rating-row" aria-label="تقييم 5 من 5">
-                      <Star size={12} fill="currentColor" /> <span>5</span>
-                    </div>
-                  )}
                   <div className="track-chord-bottom">
                     <div className="track-chord-actions">
                       <div className="track-actions">
@@ -1761,9 +1776,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               </div>
             )}
           </div>
+          {visible.length > visibleCount && <div className="library-more-wrap"><button type="button" className="library-more-btn" onClick={() => setVisibleCount((count) => count + 6)}>عرض المزيد من الأعمال ({visible.length - visibleCount} متبقية)</button></div>}
           <div className="library-foot">
             <span>نعمل على إضافة المزيد من الحكايات الصوتية</span>
-            <span>{visible.length} أعمال معروضة</span>
+            <span>{Math.min(visible.length, visibleCount)} من {visible.length} أعمال</span>
           </div>
         </section>
         {!initialCategory && <>
@@ -2009,7 +2025,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </button>
       )}
       {cur && (
-        <div className={dockExpanded ? "dock expanded" : "dock compact"}>
+        <div ref={dockElementRef} className={dockExpanded ? "dock expanded" : "dock compact"}>
           <span className="dock-meta">
             <b>{cur.title}</b>
             <small>{cur.artist}</small>
@@ -2242,6 +2258,29 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <DialogPrimitive.Close asChild><button type="button" className="icon-btn" aria-label="إغلاق التصفية"><X size={18}/></button></DialogPrimitive.Close>
               </div>
               <p id="mobile-filters-description">حدد الخيارات لتضييق قائمة الأعمال، وسيتم تحديث النتائج مباشرة.</p>
+              <div className="smart-filters mobile-smart-filters">
+                <div className="smart-filter-item"><span>الإحساس</span><LaylSelect ariaLabel="تصفية حسب الإحساس" value={moodFilter} onChange={setMoodFilter} options={MOODS.map((mood) => ({ value: mood, label: mood }))}/></div>
+                <div className="smart-filter-item"><span>الفنان</span><LaylSelect ariaLabel="تصفية حسب الفنان" value={artistFilter} onChange={setArtistFilter} options={artists.map((artist) => ({ value: artist, label: artist }))}/></div>
+                <div className="smart-filter-item"><span>ترتيب</span><LaylSelect ariaLabel="ترتيب الأعمال" value={sortBy} onChange={setSortBy} options={[{value:"featured",label:"اختيار الاستوديو"},{value:"newest",label:"الأحدث"},{value:"plays",label:"الأكثر استماعًا"},{value:"title",label:"أبجديًا"}]}/></div>
+              </div>
+              <div className="mobile-filters-actions">
+                <button type="button" className="listen" onClick={() => {setMoodFilter("الكل");setArtistFilter("الكل");setSortBy("featured");setVer("all");setOnlyFav(false);setOnlyDiscounts(false);setSearch("");}}>مسح التصفية</button>
+                <button type="button" className="gold-btn" onClick={() => setFiltersOpen(false)}>عرض {visible.length} نتيجة</button>
+              </div>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      )}
+      {filtersOpen && (
+        <DialogPrimitive.Root open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="dialog-overlay" />
+            <DialogPrimitive.Content className="mobile-filters-sheet dialog-content" aria-describedby="mobile-filters-description">
+              <div className="mobile-filters-heading">
+                <DialogPrimitive.Title>تصفية وترتيب الأعمال</DialogPrimitive.Title>
+                <DialogPrimitive.Close asChild><button type="button" className="icon-btn" aria-label="إغلاق التصفية"><X size={18}/></button></DialogPrimitive.Close>
+              </div>
+              <p id="mobile-filters-description">حدد الخيارات لتضييق قائمة الأعمال، وستتحدث النتائج مباشرة.</p>
               <div className="smart-filters mobile-smart-filters">
                 <div className="smart-filter-item"><span>الإحساس</span><LaylSelect ariaLabel="تصفية حسب الإحساس" value={moodFilter} onChange={setMoodFilter} options={MOODS.map((mood) => ({ value: mood, label: mood }))}/></div>
                 <div className="smart-filter-item"><span>الفنان</span><LaylSelect ariaLabel="تصفية حسب الفنان" value={artistFilter} onChange={setArtistFilter} options={artists.map((artist) => ({ value: artist, label: artist }))}/></div>
