@@ -63,10 +63,11 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       animationFrame = requestAnimationFrame(draw);
     };
+    const playbackEnded = new Promise<void>((resolve) => { video.onended = () => resolve(); });
     await video.play();
     video.muted = false;
     draw();
-    await new Promise<void>((resolve) => { video.onended = () => resolve(); });
+    await playbackEnded;
     if (recorder?.state === "recording") recorder.stop();
     const blob = await result;
     if (!blob.size) throw new Error("لم ينتج الضغط ملف فيديو صالحًا.");
