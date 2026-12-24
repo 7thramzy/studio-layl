@@ -52,7 +52,8 @@ function publicClient() {
 
 export async function loadTracks(): Promise<PublicTrack[]> {
   try {
-    const { data, error } = await publicClient()
+    const client = publicClient();
+    const { data, error } = await client
       .from("tracks")
       .select(
         "id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
@@ -83,7 +84,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       audioUrl: null,
       hasAudioPreview: Boolean(t.audio_path),
       mediaType: t.media_type,
-      videoUrl: t.video_path ? publicClient().storage.from("track-videos").getPublicUrl(t.video_path).data.publicUrl : null,
+      videoUrl: t.video_path ? client.storage.from("track-videos").getPublicUrl(t.video_path).data.publicUrl : null,
       videoThumbnailUrl: t.video_thumbnail_url,
     }));
   } catch (error) {
