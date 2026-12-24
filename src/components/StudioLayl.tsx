@@ -1027,6 +1027,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           className="icon-btn mobile-menu-start"
           onClick={() => setMenu(!menu)}
           aria-label="القائمة"
+          aria-expanded={menu}
+          aria-controls="primary-navigation"
         >
           {menu ? <X size={18} /> : <Menu size={18} />}
         </button>
@@ -1043,7 +1045,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <small>STUDIO LAYAL</small>
           </span>
         </a>
-        <nav className={menu ? "nav open" : "nav"}>
+        <nav id="primary-navigation" aria-label="التنقل الرئيسي" className={menu ? "nav open" : "nav"}>
           <div className="mobile-nav-settings">
             <LaylSelect
               id="mobile-currency-select"
@@ -1399,7 +1401,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     else window.location.assign(`/category/${encodeURIComponent(item.slug)}`);
                   }}
                 >
-                  {cover && <img src={cover} alt="" loading="lazy" />}
+                  {cover && <img src={cover} alt="" loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 45vw, 30vw" />}
                   <span className="occasion-tile-label">
                     <b>{item.name}</b>
                     <small>{item.subtitle || "استكشف الأعمال المتاحة في هذا القسم"}</small>
@@ -1442,7 +1444,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             onClick={() => order(undefined, "إهداء صوتي")}
             aria-label="أهدِ لأحبابك لحظة ما توصف — اطلب إهداءً صوتياً"
           >
-            <img src="/banners/hero-gift-mic.webp" alt="أهدِ لأحبابك لحظة ما توصف" loading="lazy" />
+            <img src="/banners/hero-gift-mic.webp" alt="أهدِ لأحبابك لحظة ما توصف" loading="lazy" decoding="async" width={1280} height={420} sizes="(max-width: 760px) 100vw, 80vw" />
           </button>
         </section>
 
@@ -1546,7 +1548,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             onClick={() => order(undefined, "زفة")}
             aria-label="زفاتكم بدون توتر — احجز زفتك الآن"
           >
-            <img src="/banners/hero-floral-aisle.webp" alt="زفاتكم بدون توتر — حنا ننفذ زفتك بكل التفاصيل" loading="lazy" />
+            <img src="/banners/hero-floral-aisle.webp" alt="زفاتكم بدون توتر — حنا ننفذ زفتك بكل التفاصيل" loading="lazy" decoding="async" width={1280} height={420} sizes="(max-width: 760px) 100vw, 80vw" />
           </button>
         </section>
 
