@@ -7,7 +7,8 @@ on:
       - ".github/workflows/sync-lockfile.yml"
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
 
 jobs:
   regenerate:
@@ -19,9 +20,16 @@ jobs:
           node-version: 24
       - name: Regenerate lockfile from package.json
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - uses: actions/upload-artifact@v4
-        with:
-          name: regenerated-package-lock
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 1
+      - name: Commit refreshed lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- package-lock.json; then
+            git add package-lock.json
+            git commit -m "chore: regenerate npm package lock"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Run clean-install quality checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run quality.yml --ref "${GITHUB_REF_NAME}"
