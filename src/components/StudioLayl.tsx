@@ -2451,14 +2451,18 @@ function RequestModal({
         if (typeof draft.details === "string") setDetails(draft.details);
         if (typeof draft.phone === "string") setPhone(draft.phone);
         if (typeof draft.ver === "string") setVer(draft.ver);
+        if (typeof draft.executionMode === "string") setExecutionMode(draft.executionMode as typeof executionMode);
+        if (typeof draft.type === "string") setType(draft.type as WorkTypeOption);
+        if (Array.isArray(draft.adds)) setAdds(draft.adds.filter((value): value is string => typeof value === "string"));
+        if (typeof draft.showAdvanced === "boolean") setShowAdvanced(draft.showAdvanced);
       }
     } catch { /* ignore an invalid local draft */ }
     draftLoaded.current = true;
   }, []);
   useEffect(() => {
     if (!draftLoaded.current) return;
-    sessionStorage.setItem("layal-order-draft-v1", JSON.stringify({name,brideName,groomName,country,occasion,date,details,phone,ver}));
-  }, [name,brideName,groomName,country,occasion,date,details,phone,ver]);
+    sessionStorage.setItem("layal-order-draft-v1", JSON.stringify({name,brideName,groomName,country,executionMode,type,occasion,date,details,phone,ver,adds,showAdvanced}));
+  }, [name,brideName,groomName,country,executionMode,type,occasion,date,details,phone,ver,adds,showAdvanced]);
   const continueToDetails = () => {
     const nextErrors: Record<string, string> = {};
     if (!name.trim()) nextErrors.name = "يرجى إدخال اسمك.";
