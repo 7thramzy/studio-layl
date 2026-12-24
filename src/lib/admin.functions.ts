@@ -40,7 +40,7 @@ function studioImagePath(url: string) {
 }
 async function cleanupImageIfUnused(db: Awaited<ReturnType<typeof requireAdmin>>,url: string|null|undefined) {
   if(!url)return; const path=studioImagePath(url); if(!path)return;
-  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
   if(checks.some((r)=>r.error)||(checks.some((r)=>(r.count??0)>0)))return;
   await db.storage.from("studio-images").remove([path]);
 }
@@ -126,7 +126,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         sort_order: data.sortOrder,
         price_sar: data.priceSAR,
         discount_price_sar: data.discountPriceSAR,
-        cover_image_url: data.mediaType === "video" ? null : (data.coverImageUrl || null),
+        cover_image_url: data.mediaType === "video" && previousTrack.video_path ? null : (data.coverImageUrl || null),
         duration: data.duration || "03:30",
         versions: data.versions,
       })
@@ -141,7 +141,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
     const { data: categoryRow } = await db.from("categories").select("id").eq("name", data.category).maybeSingle();
-    const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url,video_path").eq("id", data.id).maybeSingle();
+    const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url,video_path,video_thumbnail_url").eq("id", data.id).maybeSingle();
     if (previousTrackError || !previousTrack) throw new Error("العمل غير موجود");
     const { data: track, error } = await db
       .from("tracks")
@@ -150,7 +150,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         category: data.category,
         category_id: categoryRow?.id ?? null,
         publication_status: data.publicationStatus,
-        media_type: data.mediaType,
+        media_type: data.mediaType === "video" && !previousTrack.video_path ? "audio" : data.mediaType,
         video_path: data.mediaType === "video" ? undefined : null,
         video_thumbnail_url: data.mediaType === "video" ? undefined : null,
         video_uid: data.mediaType === "video" ? undefined : null,
@@ -171,6 +171,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error || !track) throw new Error("تعذر تحديث بيانات العمل");
     if (data.mediaType === "audio" && previousTrack.video_path) await db.storage.from("track-videos").remove([previousTrack.video_path]);
+    if (data.mediaType === "audio" && previousTrack.video_thumbnail_url) await cleanupImageIfUnused(db, previousTrack.video_thumbnail_url);
     if (previousTrack.cover_image_url !== (data.coverImageUrl || null)) await cleanupImageIfUnused(db, previousTrack.cover_image_url);
     return { ok: true };
   });
@@ -248,12 +249,12 @@ export const adminAttachTrackVideo = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes("..") || data.path.includes("\\\\")) throw new Error("مسار الفيديو غير صالح");
+    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes("..") || data.path.includes("\\")) throw new Error("مسار الفيديو غير صالح");
     const fileName = data.path.slice(data.trackId.length + 1);
     if (!fileName || fileName.includes("/")) throw new Error("مسار الفيديو غير صالح");
     const { data: files, error: listError } = await db.storage.from("track-videos").list(data.trackId, { limit: 100, search: fileName });
     if (listError || !files?.some((file) => file.name === fileName)) throw new Error("ملف الفيديو غير موجود");
-    const { data: previous, error: previousError } = await db.from("tracks").select("video_path,audio_path").eq("id", data.trackId).maybeSingle();
+    const { data: previous, error: previousError } = await db.from("tracks").select("video_path,audio_path,video_thumbnail_url").eq("id", data.trackId).maybeSingle();
     if (previousError || !previous) throw new Error("العمل غير موجود");
     const { data: track, error } = await db.from("tracks").update({
       media_type: "video", video_path: data.path, video_provider: "supabase",
@@ -262,6 +263,7 @@ export const adminAttachTrackVideo = createServerFn({ method: "POST" })
     }).eq("id", data.trackId).select("id").maybeSingle();
     if (error || !track) throw new Error("تعذر ربط الفيديو بالعمل");
     if (previous.video_path && previous.video_path !== data.path) await db.storage.from("track-videos").remove([previous.video_path]);
+    if (previous.video_thumbnail_url && previous.video_thumbnail_url !== data.thumbnailUrl) await cleanupImageIfUnused(db, previous.video_thumbnail_url);
     if (previous.audio_path) await db.storage.from("track-audio").remove([previous.audio_path]);
     return { ok: true };
   });
@@ -270,7 +272,7 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id,cover_image_url,video_path").eq("id", data.id).maybeSingle();
+    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id,cover_image_url,video_path,video_thumbnail_url").eq("id", data.id).maybeSingle();
     if (trackError || !existingTrack) throw new Error("العمل غير موجود");
     const videoFiles: string[] = [];
     for (let offset = 0; ; offset += 100) {
@@ -297,6 +299,7 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
     const { data: deleted, error } = await db.from("tracks").delete().eq("id", data.id).select("id").maybeSingle();
     if (error || !deleted) throw new Error("تعذر حذف العمل");
     await cleanupImageIfUnused(db, existingTrack.cover_image_url);
+    await cleanupImageIfUnused(db, existingTrack.video_thumbnail_url);
     return { ok: true };
   });
 
