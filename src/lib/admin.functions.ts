@@ -244,7 +244,7 @@ export const adminAttachTrackVideo = createServerFn({ method: "POST" })
   .inputValidator(z.object({
     trackId: z.string().uuid(),
     path: z.string().min(1).max(500),
-    duration: z.string().regex(/^\\d{1,2}:[0-5]\\d$/),
+    duration: z.string().regex(/^\d{1,2}:[0-5]\d$/),
     thumbnailUrl: z.string().url().max(1000),
   }))
   .handler(async ({ data }) => {
