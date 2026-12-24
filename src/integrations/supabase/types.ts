@@ -251,6 +251,11 @@ export type Database = {
         };
         Update: {
           audio_path?: string | null;
+          media_type?: "audio" | "video";
+          video_path?: string | null;
+          video_provider?: "supabase" | "cloudflare";
+          video_uid?: string | null;
+          video_thumbnail_url?: string | null;
           category_id?: string | null;
           publication_status?: "draft" | "published" | "archived";
           artist_image_url?: string | null;
