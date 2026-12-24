@@ -4732,3 +4732,57 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
 @media (min-width: 601px) and (max-width: 900px) {
   .admin-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
 }
+
+
+/* Drawer contrast and left-side entrance (physical left, independent of RTL). */
+.admin-mobile-drawer {
+  left: 0 !important;
+  right: auto !important;
+  inset-inline: auto !important;
+  background: #20201f !important;
+  color: #fff !important;
+  box-shadow: 18px 0 48px rgba(0,0,0,.28) !important;
+  animation: admin-drawer-in-left .22s ease-out both !important;
+}
+.admin-mobile-drawer-head,
+.admin-mobile-drawer-head strong { color: #f0d9b5 !important; }
+.admin-mobile-drawer-head button {
+  color: #fff !important;
+  background: #343330 !important;
+  border-color: #625b4d !important;
+}
+.admin-mobile-drawer .admin-nav-item,
+.admin-mobile-drawer .admin-nav-item span,
+.admin-mobile-drawer .admin-nav-item svg {
+  color: #f4f1eb !important;
+  opacity: 1 !important;
+}
+.admin-mobile-drawer .admin-nav-item b {
+  color: #fff !important;
+  background: #45423d !important;
+}
+.admin-mobile-drawer .admin-nav-item:hover {
+  color: #fff !important;
+  background: #393630 !important;
+}
+.admin-mobile-drawer .admin-nav-item.active,
+.admin-mobile-drawer .admin-nav-item.active span,
+.admin-mobile-drawer .admin-nav-item.active svg {
+  color: #ffe2ae !important;
+  background: #51432f !important;
+  border-color: #94764b !important;
+}
+.admin-mobile-drawer-user strong { color: #fff !important; }
+.admin-mobile-drawer-user small { color: #d0c9bd !important; }
+.admin-mobile-drawer-user button {
+  color: #ffe2bd !important;
+  background: #38332c !important;
+  border-color: #71614b !important;
+}
+@keyframes admin-drawer-in-left {
+  from { transform: translateX(-100%); opacity: .7; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-mobile-drawer { animation: none !important; }
+}
