@@ -43,15 +43,12 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
       .find((type) => MediaRecorder.isTypeSupported(type));
     if (!mimeType) throw new Error("لا يدعم المتصفح ترميز WebM المطلوب. جرّب Chrome أو Edge.");
     stream = canvas.captureStream(24);
-    const audioTracks: MediaStreamTrack[] = [];
-    if ("captureStream" in video || "mozCaptureStream" in video) {
-      audioContext = new AudioContext();
-      const source = audioContext.createMediaElementSource(video);
-      const destination = audioContext.createMediaStreamDestination();
-      source.connect(destination);
-      audioTracks.push(...destination.stream.getAudioTracks());
-      await audioContext.resume();
-    }
+    audioContext = new AudioContext();
+    const source = audioContext.createMediaElementSource(video);
+    const destination = audioContext.createMediaStreamDestination();
+    source.connect(destination);
+    const audioTracks = destination.stream.getAudioTracks();
+    await audioContext.resume();
     const output = new MediaStream([...stream.getVideoTracks(), ...audioTracks]);
     const chunks: BlobPart[] = [];
     const result = new Promise<Blob>((resolve, reject) => {
