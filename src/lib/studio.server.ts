@@ -21,6 +21,9 @@ export type PublicTrack = {
   sortOrder: number;
   audioUrl: string | null;
   hasAudioPreview: boolean;
+  mediaType?: "audio" | "video";
+  videoUrl?: string | null;
+  videoThumbnailUrl?: string | null;
   artist: string;
   versions: string[];
   youtubeUrl: string | null;
@@ -52,7 +55,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
     const { data, error } = await publicClient()
       .from("tracks")
       .select(
-        "id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
+        "id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
       )
       .order("sort_order")
       .order("created_at", { ascending: false });
@@ -76,9 +79,12 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       plays: t.plays,
       priceSAR: t.price_sar === null ? null : Number(t.price_sar),
       discountPriceSAR: t.discount_price_sar === null ? null : Number(t.discount_price_sar),
-      coverImageUrl: t.cover_image_url ?? "",
+      coverImageUrl: t.video_thumbnail_url ?? t.cover_image_url ?? "",
       audioUrl: null,
       hasAudioPreview: Boolean(t.audio_path),
+      mediaType: t.media_type,
+      videoUrl: t.video_path ? publicClient().storage.from("track-videos").getPublicUrl(t.video_path).data.publicUrl : null,
+      videoThumbnailUrl: t.video_thumbnail_url,
     }));
   } catch (error) {
     console.error("[Studio] Failed to load published tracks", error);
