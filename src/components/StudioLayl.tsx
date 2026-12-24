@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio, listShowcaseItems } from "@/lib/studio.functions";
@@ -2743,7 +2744,7 @@ function RequestModal({
           </>}
         </div>
         {currentStep === 1 ? (
-          <button type="button" className="gold-btn submit" onClick={continueToDetails}>متابعة إلى تفاصيل الطلب <ArrowLeft size={17}/></button>
+          <button type="button" className="gold-btn submit" onClick={continueToDetails}>متابعة إلى تفاصيل الطلب <ArrowUpLeft size={17}/></button>
         ) : (
           <div className="request-step-actions">
             <button type="button" className="listen" onClick={() => setCurrentStep(1)}>رجوع</button>
