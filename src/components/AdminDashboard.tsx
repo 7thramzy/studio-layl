@@ -104,7 +104,7 @@ const waNum = (phone: string) => {
 };
 
 const exportCsv = (rows: OrderRow[]) => {
-  const q = (value: string) => { const first = [...value].find((char) => char.charCodeAt(0) > 32 && !/\\s/.test(char)); const safe = first && "=+-@".includes(first) ? "'" + value : value; return `"${safe.replace(/"/g, '""')}"`; };
+  const q = (value: string) => { const first = [...value].find((char) => char.charCodeAt(0) > 32 && !/\s/.test(char)); const safe = first && "=+-@".includes(first) ? "'" + value : value; return `"${safe.replace(/"/g, '""')}"`; };
   const head = [
     "رقم الطلب",
     "التاريخ",
