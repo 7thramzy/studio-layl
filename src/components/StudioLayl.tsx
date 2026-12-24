@@ -495,14 +495,14 @@ const greeting = () => {
     ? "صباح يحمل لكم بداية جميلة"
     : h < 17
       ? "مساء يليق بتفاصيلكم"
-      : "ليلتكم أجمل مع استوديو ليال";
+      : "ليلتكم أجمل مع استوديو ليل";
 };
 type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
 
 const HERO_FALLBACK: HeroSlideView[] = [
   {
     id: "fallback-luxury",
-    kicker: "زفات استوديو ليال",
+    kicker: "زفات استوديو ليل",
     title: "متجرك الأول للزفات الخاصة.",
     body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
     ctaLabel: "اكتشف الزفات",
@@ -539,7 +539,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
   },
   {
     id: "fallback-sheilat",
-    kicker: "شيلات استوديو ليال",
+    kicker: "شيلات استوديو ليل",
     title: "صمّم شيلتك بأجمل الأصوات.",
     body: "شيلات زواج، تخرج، مواليد، ترقية، وتقاعد تُنفّذ بالأسماء وبأعلى جودة.",
     ctaLabel: "استكشف الشيلات",
@@ -1058,13 +1058,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <img
             className="brand-logo"
             src="/logo.webp"
-            alt="شعار استوديو ليال"
+            alt="شعار استوديو ليل"
             width={52}
             height={52}
           />
           <span>
-            <b>استوديو ليال</b>
-            <small>STUDIO LAYAL</small>
+            <b>استوديو ليل</b>
+            <small>STUDIO LAYL</small>
           </span>
         </a>
         <nav id="primary-navigation" aria-label="التنقل الرئيسي" className={menu ? "nav open" : "nav"}>
@@ -1233,7 +1233,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           id="home"
           onMouseEnter={() => setHeroPaused(true)}
           onMouseLeave={() => setHeroPaused(false)}
-          aria-label="واجهة استوديو ليال"
+          aria-label="واجهة استوديو ليل"
         >
           <div className="hero-cinematic-backdrop" aria-hidden="true">
             <img
@@ -1311,8 +1311,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
 
             <div className="hero-cinematic-side">
               <div className="hero-cinematic-brand">
-                <img src="/logo.webp" alt="استوديو ليال" width={62} height={62} />
-                <span>STUDIO LAYAL</span>
+                <img src="/logo.webp" alt="استوديو ليل" width={62} height={62} />
+                <span>STUDIO LAYL</span>
                 <small>YOUR MOMENT · OUR SOUND</small>
               </div>
               {activeHeroTrack ? (
@@ -1328,7 +1328,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     </button>
                   </div>
                   <div className="hero-audio-copy">
-                    <span>مقطع مقترح من مكتبة ليال</span>
+                    <span>مقطع مقترح من مكتبة ليل</span>
                     <strong>{activeHeroTrack.title}</strong>
                     <small>{activeHeroTrack.artist} · {activeHeroTrack.duration}</small>
                   </div>
@@ -1337,7 +1337,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               ) : (
                 <a className="hero-audio-card hero-audio-empty" href="#library">
                   <AudioLines size={23} />
-                  <span><strong>اكتشف مكتبة ليال</strong><small>استمع إلى نماذج من أعمالنا</small></span>
+                  <span><strong>اكتشف مكتبة ليل</strong><small>استمع إلى نماذج من أعمالنا</small></span>
                   <ArrowUpLeft size={17} />
                 </a>
               )}
@@ -1388,8 +1388,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
-        <section className="newdesign-intro" aria-label="عن استوديو ليال">
-          <div className="eyebrow">أهلاً بكم في عالم استوديو ليال</div>
+        <section className="newdesign-intro" aria-label="عن استوديو ليل">
+          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل</div>
           <h1>ليلتك تستحق زفّة استثنائية</h1>
           <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
           <div className="newdesign-intro-actions">
@@ -1519,7 +1519,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         {tracks.length > 0 && (
           <section className="section best-sellers motion-reveal" aria-label="الأكثر تميزاً ومبيعاً" data-reveal>
             <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليال</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
+              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
               <div className="section-head-actions">
                 <button
                   type="button"
@@ -1586,7 +1586,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
               </div>
               <h2>
-                {initialCategory ? <> {initialCategory} <em>استوديو ليال</em></> : <>أعمال تلامس <em>الإحساس</em></>}
+                {initialCategory ? <> {initialCategory} <em>استوديو ليل</em></> : <>أعمال تلامس <em>الإحساس</em></>}
               </h2>
             </div>
             <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
@@ -1595,7 +1595,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
               <div className="discount-announcement-icon"><Sparkles size={21} /></div>
               <div className="discount-announcement-copy">
-                <strong>عروض وخصومات استوديو ليال</strong>
+                <strong>عروض وخصومات استوديو ليل</strong>
                 <span>خصومات فعلية على {discountedTracks.length.toLocaleString("en-US")} من الأعمال المختارة. اطّلع على السعر قبل وبعد التخفيض.</span>
               </div>
               <button
@@ -1861,13 +1861,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> المعاينات الموسيقية</div>
-              <h2>استمع لأجواء <em>استوديو ليال</em></h2>
+              <h2>استمع لأجواء <em>استوديو ليل</em></h2>
             </div>
             <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
           </div>
           <div className="music-spotlight">
             <div className="music-spotlight-copy">
-              <h3>{spotlightTrack ? `معاينة: ${spotlightTrack.title}` : "استمع لأجواء ليال"}</h3>
+              <h3>{spotlightTrack ? `معاينة: ${spotlightTrack.title}` : "استمع لأجواء ليل"}</h3>
               <p>
                 {spotlightTrack
                   ? `${spotlightTrack.artist} · ${spotlightTrack.category} — اضغط للتشغيل الفوري عبر مشغل الاستوديو.`
@@ -1942,7 +1942,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <br />
             كلما عادت الذاكرة إلى تلك الليلة.
           </p>
-          <small>استوديو ليال — نصنع صوت لحظتكم</small>
+          <small>استوديو ليل — نصنع صوت لحظتكم</small>
         </section>
         <Reviews />
         </>}
@@ -1953,13 +1953,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <img
               className="brand-logo"
               src="/logo.webp"
-              alt="شعار استوديو ليال"
+              alt="شعار استوديو ليل"
               width={48}
               height={48}
             />
             <span>
-              <b>استوديو ليال</b>
-              <small>STUDIO LAYAL</small>
+              <b>استوديو ليل</b>
+              <small>STUDIO LAYL</small>
             </span>
           </a>
           <div className="footer-intro">
@@ -2006,7 +2006,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} استوديو ليال — جميع الحقوق محفوظة.</span>
+          <span>© {new Date().getFullYear()} استوديو ليل — جميع الحقوق محفوظة.</span>
           <span>الأسعار بالريال السعودي الأساس • العملات الأخرى للعرض التقريبي.</span>
         </div>
       </footer>
@@ -2547,7 +2547,7 @@ function RequestModal({
       }
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("en-US")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("en-US")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليال\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليل\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
@@ -2795,7 +2795,7 @@ function Reviews() {
           <div className="eyebrow"><i /> تجارب العملاء</div>
           <h2 id="testimonials-title">كلمات <em>تبقى</em></h2>
         </div>
-        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليال.</p>
+        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليل.</p>
       </div>
       <div className="testimonial-grid">
         {reviews.map((review) => (
