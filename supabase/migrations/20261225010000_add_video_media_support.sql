@@ -19,5 +19,19 @@ begin
 end $$;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('track-videos', 'track-videos', true, 209715200, array['video/webm','video/mp4','video/quicktime'])
+values ('track-videos', 'track-videos', false, 209715200, array['video/webm','video/mp4','video/quicktime'])
 on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- Public visitors can request signed playback URLs only for published video records.
+drop policy if exists "Public can read published track videos" on storage.objects;
+create policy "Public can read published track videos"
+on storage.objects for select to anon, authenticated
+using (
+  bucket_id = 'track-videos'
+  and exists (
+    select 1 from public.tracks t
+    where t.video_path = storage.objects.name
+      and t.publication_status = 'published'
+      and t.media_type = 'video'
+  )
+);
