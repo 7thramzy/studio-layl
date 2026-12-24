@@ -40,7 +40,7 @@ function studioImagePath(url: string) {
 }
 async function cleanupImageIfUnused(db: Awaited<ReturnType<typeof requireAdmin>>,url: string|null|undefined) {
   if(!url)return; const path=studioImagePath(url); if(!path)return;
-  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
   if(checks.some((r)=>r.error)||(checks.some((r)=>(r.count??0)>0)))return;
   await db.storage.from("studio-images").remove([path]);
 }
@@ -67,7 +67,7 @@ export const adminListImageAssets = createServerFn({method:"GET"}).handler(async
 });
 export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValidator(z.object({path:z.string().min(10).max(220).refine((v)=>v.startsWith("admin/")&&v.endsWith(".webp")&&!v.includes("..")&&!v.includes("\\"))})).handler(async({data})=>{
  const db=await requireAdmin(["admin","editor"]); const url=db.storage.from("studio-images").getPublicUrl(data.path).data.publicUrl;
- const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+ const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
  if(checks.some((r)=>r.error))throw new Error("تعذر التحقق من ارتباط الصورة"); if(checks.some((r)=>(r.count??0)>0))throw new Error("لا يمكن حذف الصورة لأنها مستخدمة في الموقع");
  const {error}=await db.storage.from("studio-images").remove([data.path]); if(error)throw new Error("تعذر حذف الصورة"); return {ok:true};
 });
