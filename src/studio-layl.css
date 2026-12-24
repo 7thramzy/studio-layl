@@ -4369,7 +4369,7 @@ button:disabled, select:disabled {
 .youtube-preview-header strong{font-size:15px;line-height:1.6}
 .youtube-preview-header button{display:grid;place-items:center;width:38px;height:38px;border:1px solid rgba(255,255,255,.15);border-radius:50%;background:transparent;color:#fff;cursor:pointer}
 .youtube-preview-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000}
-.youtube-preview-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.youtube-preview-frame iframe,.youtube-preview-frame video{position:absolute;inset:0;width:100%;height:100%;border:0}.youtube-preview-frame video{object-fit:contain;background:#000}
 @media(max-width:600px){.youtube-preview-overlay{padding:10px}.youtube-preview-dialog{border-radius:14px}.youtube-preview-header{padding:12px 14px}}
 .admin-artist-picker{display:flex;flex-direction:column;gap:10px;align-items:stretch}
 .admin-image-url-input{display:flex;flex-direction:column;gap:7px;width:100%;font-size:13px}
