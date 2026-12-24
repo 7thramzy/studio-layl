@@ -2742,3 +2742,63 @@ button, a, input, select, textarea {
 @media (prefers-reduced-motion: reduce) {
   .dialog-content, .dialog-overlay, .library-more-btn { animation: none !important; transition: none !important; }
 }
+
+
+/* Improve banner controls and compact labels */
+:root:not(.__unused) .track-version-pill,
+:root:not(.__unused) .discount-pill,
+:root:not(.__unused) .track-price-old,
+:root:not(.__unused) .currency-hint,
+:root:not(.__unused) .track-meta,
+:root:not(.__unused) .track-description {
+  font-size: max(12px, 1em);
+}
+:root:not(.__unused) .track-price-old { font-size: 12px; }
+:root:not(.__unused) .discount-pill { font-size: 12px; padding: 4px 7px; }
+:root:not(.__unused) .hero-dot {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  display: grid;
+  place-items: center;
+}
+:root:not(.__unused) .hero-dot::after {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.55);
+}
+:root:not(.__unused) .hero-dot.active::after {
+  width: 22px;
+  border-radius: 10px;
+  background: var(--gold);
+}
+@media (min-width: 761px) and (max-width: 1199px) {
+  :root:not(.__unused) .hero-cinematic-controls {
+    position: relative;
+    inset: auto;
+    grid-column: 1 / -1;
+    justify-content: center;
+    margin: 12px auto 0;
+    color: var(--text);
+  }
+  :root:not(.__unused) .hero-counter {
+    background: var(--pill-bg);
+    color: var(--text);
+  }
+  :root:not(.__unused) .hero-arrow,
+  :root:not(.__unused) .hero-autoplay-toggle {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    background: var(--panel);
+    border-color: var(--line);
+    color: var(--text);
+  }
+}
