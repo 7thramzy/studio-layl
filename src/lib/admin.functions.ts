@@ -19,7 +19,9 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
     .order("sort_order")
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل مكتبة الأعمال");
-  return (data ?? []).map((t): PublicTrack => ({
+  return Promise.all((data ?? []).map(async (t): Promise<PublicTrack> => {
+    const signedVideo = t.video_path ? await db.storage.from("track-videos").createSignedUrl(t.video_path, 3600) : null;
+    return {
     id: t.id, title: t.title, category: t.category, categoryId: t.category_id,
     publicationStatus: t.publication_status, duration: t.duration, description: t.description,
     featured: t.featured, sortOrder: t.sort_order, audioUrl: null,
@@ -29,8 +31,9 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
     discountPriceSAR: t.discount_price_sar === null ? null : Number(t.discount_price_sar),
     coverImageUrl: t.video_thumbnail_url ?? t.cover_image_url ?? "",
     mediaType: t.media_type,
-    videoUrl: t.video_path ? db.storage.from("track-videos").getPublicUrl(t.video_path).data.publicUrl : null,
+    videoUrl: signedVideo?.data?.signedUrl ?? null,
     videoThumbnailUrl: t.video_thumbnail_url,
+  };
   }));
 });
 
