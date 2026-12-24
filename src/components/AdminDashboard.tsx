@@ -43,6 +43,8 @@ import {
   adminUpdateTrack,
   adminCreateTrackUpload,
   adminAttachTrackAudio,
+  adminCreateTrackVideoUpload,
+  adminAttachTrackVideo,
   adminDeleteOrder,
   adminArchiveOrder,
   adminListOrderHistory,
@@ -670,6 +672,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoThumbnail, setVideoThumbnail] = useState("");
   const [videoNotice, setVideoNotice] = useState("");
+  const [existingVideoUrl, setExistingVideoUrl] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [featured, setFeatured] = useState(false);
   const [sortOrder, setSortOrder] = useState(0);
@@ -696,6 +699,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setVideoFile(null);
     setVideoThumbnail("");
     setVideoNotice("");
+    setExistingVideoUrl(null);
     setYt("");
     setLyrics("");
     setFeatured(false);
@@ -712,6 +716,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setVideoFile(null);
     setVideoThumbnail("");
     setVideoNotice("");
+    setExistingVideoUrl(track.videoUrl ?? null);
     setTitle(track.title);
     setCategory(track.category);
     setPriceSAR(track.priceSAR === null ? "" : String(track.priceSAR));
@@ -785,7 +790,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   const save = async () => {
     const durationParts = duration.trim().match(/^(\d{1,2}):([0-5]\d)$/);
     if (durationParts && Number(durationParts[1]) * 60 + Number(durationParts[2]) > 15 * 60) { setMessage("الحد الأقصى لمدة العمل الصوتي هو 15:00 دقيقة."); return; }
-    if (mediaType === "video" && !videoFile && !editingId) { setMessage("اختر ملف الفيديو أولاً."); return; }
+    if (mediaType === "video" && !videoFile && !existingVideoUrl) { setMessage("اختر ملف الفيديو أولاً."); return; }
     if (mediaType === "audio" && audioFile && audioFile.size > 50 * 1024 * 1024) {
       setMessage("حجم الملف يتجاوز الحد المسموح (50MB).");
       return;
@@ -867,7 +872,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
       await qc.invalidateQueries({ queryKey: ["tracks"] });
     } catch {
       if (createdTrackId) await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
-      setMessage("تعذر حفظ بيانات العمل أو رفع الملف الصوتي.");
+      setMessage("تعذر حفظ بيانات العمل أو رفع ملف الوسائط.");
     } finally {
       setBusy(false);
     }
@@ -913,7 +918,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
           <label>
             المدة التقريبية
             <input dir="ltr" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="03:30" maxLength={24} />
-            <small>تُقرأ تلقائيًا من الملف الصوتي، والحد الأقصى 15:00 دقيقة.</small>
+            <small>تُقرأ تلقائيًا من ملف الصوت أو الفيديو، والحد الأقصى 15:00 دقيقة.</small>
           </label>
           <label>
             حالة النشر
