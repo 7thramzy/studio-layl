@@ -789,20 +789,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const artists = useMemo(() => ["الكل", ...new Set(tracks.map((t) => t.artist))], [tracks]);
   const activeFilterCount = [category !== "الكل", ver !== "all", artistFilter !== "الكل", moodFilter !== "الكل", sortBy !== "featured", onlyFav, onlyDiscounts, Boolean(search.trim())].filter(Boolean).length;
   useEffect(() => { setVisibleCount(6); }, [category, ver, artistFilter, moodFilter, sortBy, onlyFav, onlyDiscounts, search]);
-  useEffect(() => {
-    const node = dockElementRef.current;
-    const root = document.documentElement;
-    if (!node || !cur) {
-      root.style.setProperty("--player-dock-height", "0px");
-      return;
-    }
-    const update = () => root.style.setProperty("--player-dock-height", `${Math.ceil(node.getBoundingClientRect().height)}px`);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(node);
-    window.addEventListener("resize", update);
-    return () => { observer.disconnect(); window.removeEventListener("resize", update); root.style.setProperty("--player-dock-height", "0px"); };
-  }, [cur, dockExpanded]);
+
   const discountedTracks = useMemo(
     () => tracks.filter((track) => getTrackDiscountPercent(track.priceSAR, track.discountPriceSAR) > 0),
     [tracks],
@@ -911,6 +898,20 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     setTime(v);
     if (cur?.audioUrl && audio.current) audio.current.currentTime = v;
   };
+  useEffect(() => {
+    const node = dockElementRef.current;
+    const root = document.documentElement;
+    if (!node || !cur) {
+      root.style.setProperty("--player-dock-height", "0px");
+      return;
+    }
+    const update = () => root.style.setProperty("--player-dock-height", `${Math.ceil(node.getBoundingClientRect().height)}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    window.addEventListener("resize", update);
+    return () => { observer.disconnect(); window.removeEventListener("resize", update); root.style.setProperty("--player-dock-height", "0px"); };
+  }, [cur, dockExpanded]);
   const share = (t: Track) =>
     copy(`${window.location.origin}${window.location.pathname}?work=${t.id}`);
   useEffect(() => {
@@ -2442,19 +2443,19 @@ function RequestModal({
       const raw = sessionStorage.getItem("layal-order-draft-v1");
       if (raw) {
         const draft = JSON.parse(raw) as Record<string, unknown>;
-        if (typeof draft.name === "string") setName(draft.name);
-        if (typeof draft.brideName === "string") setBrideName(draft.brideName);
-        if (typeof draft.groomName === "string") setGroomName(draft.groomName);
-        if (typeof draft.country === "string") setCountry(draft.country);
-        if (typeof draft.occasion === "string") setOccasion(draft.occasion);
-        if (typeof draft.date === "string") setDate(draft.date);
-        if (typeof draft.details === "string") setDetails(draft.details);
-        if (typeof draft.phone === "string") setPhone(draft.phone);
-        if (typeof draft.ver === "string") setVer(draft.ver);
-        if (typeof draft.executionMode === "string") setExecutionMode(draft.executionMode as typeof executionMode);
-        if (typeof draft.type === "string") setType(draft.type as WorkTypeOption);
-        if (Array.isArray(draft.adds)) setAdds(draft.adds.filter((value): value is string => typeof value === "string"));
-        if (typeof draft.showAdvanced === "boolean") setShowAdvanced(draft.showAdvanced);
+        if (typeof draft["name"] === "string") setName(draft["name"]);
+        if (typeof draft["brideName"] === "string") setBrideName(draft["brideName"]);
+        if (typeof draft["groomName"] === "string") setGroomName(draft["groomName"]);
+        if (typeof draft["country"] === "string") setCountry(draft["country"]);
+        if (typeof draft["occasion"] === "string") setOccasion(draft["occasion"]);
+        if (typeof draft["date"] === "string") setDate(draft["date"]);
+        if (typeof draft["details"] === "string") setDetails(draft["details"]);
+        if (typeof draft["phone"] === "string") setPhone(draft["phone"]);
+        if (typeof draft["ver"] === "string") setVer(draft["ver"]);
+        if (typeof draft["executionMode"] === "string") setExecutionMode(draft["executionMode"] as typeof executionMode);
+        if (typeof draft["type"] === "string") setType(draft["type"] as WorkTypeOption);
+        if (Array.isArray(draft["adds"])) setAdds(draft["adds"].filter((value): value is string => typeof value === "string"));
+        if (typeof draft["showAdvanced"] === "boolean") setShowAdvanced(draft["showAdvanced"]);
       }
     } catch { /* ignore an invalid local draft */ }
     draftLoaded.current = true;
