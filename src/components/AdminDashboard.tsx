@@ -98,7 +98,7 @@ const waNum = (phone: string) => {
 };
 
 const exportCsv = (rows: OrderRow[]) => {
-  const q = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  const q = (value: string) => { const safe = /^[=+\-@\t\r]/.test(value) ? "'" + value : value; return `"${safe.replace(/"/g, '""')}"`; };
   const head = [
     "رقم الطلب",
     "التاريخ",
@@ -423,7 +423,16 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
             <span className="admin-kicker">STUDIO LAYL / ADMIN</span>
             <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
           </div>
+          <label className="admin-mobile-nav-label">
+            <span className="sr-only">الانتقال إلى قسم</span>
+            <select aria-label="الانتقال إلى قسم" value={tab} onChange={(event) => setTab(event.target.value as Tab)}>
+              {tabs.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          </label>
           <div className="admin-topbar-actions">
+            <button type="button" className="admin-mobile-logout" onClick={() => onLogout()} disabled={false}>
+              <LogOut size={16} /> <span>خروج</span>
+            </button>
             <span className="admin-live">
               <i /> النظام متصل
             </span>
@@ -492,8 +501,8 @@ function Overview({
         <KpiCard
           icon={FileAudio}
           label="الأعمال في المكتبة"
-          value={tracks.length.toLocaleString("ar-SA")}
-          note="عمل منشور"
+          value={tracks.filter((track) => track.publicationStatus === "published").length.toLocaleString("en-US")}
+          note={`منشور من أصل ${tracks.length.toLocaleString("en-US")} عمل`}
           tone="gold"
         />
         <KpiCard
