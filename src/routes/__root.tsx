@@ -77,14 +77,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "استوديو ليل الأمسيات" },
-      { name: "description", content: "استوديو ليل الأمسيات — متجر الزفات الخليجية والشيلات الخاصة" },
-      { name: "author", content: "Studio Layl" },
-      { property: "og:title", content: "استوديو ليل الأمسيات" },
-      { property: "og:description", content: "استوديو ليل الأمسيات — متجر الزفات الخليجية والشيلات الخاصة" },
+      { title: "استوديو ليال" },
+      { name: "description", content: "استوديو ليال — متجر الزفات الخليجية والشيلات الخاصة" },
+      { name: "author", content: "Studio Layal" },
+      { property: "og:title", content: "استوديو ليال" },
+      { property: "og:description", content: "استوديو ليال — متجر الزفات الخليجية والشيلات الخاصة" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@StudioLayl" },
+      { name: "twitter:site", content: "@StudioLayal" },
       { name: "theme-color", content: "#c5a46d" },
     ],
     links: [
@@ -160,10 +160,10 @@ function RootShell({ children }: { children: ReactNode }) {
         `}</style>
       </head>
       <body>
-        <div id="layl-splash" role="status" aria-label="جارٍ تحميل استوديو ليل الأمسيات">
+        <div id="layl-splash" role="status" aria-label="جارٍ تحميل استوديو ليال">
           <div className="splash-inner">
-            <img src="/logo.webp" alt="استوديو ليل الأمسيات" width="92" height="92" />
-            <span>STUDIO LAYL</span>
+            <img src="/logo.webp" alt="استوديو ليال" width="92" height="92" />
+            <span>STUDIO LAYAL</span>
           </div>
         </div>
         {children}
