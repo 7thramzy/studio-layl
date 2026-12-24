@@ -141,7 +141,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
     const { data: categoryRow } = await db.from("categories").select("id").eq("name", data.category).maybeSingle();
-    const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url").eq("id", data.id).maybeSingle();
+    const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url,video_path").eq("id", data.id).maybeSingle();
     if (previousTrackError || !previousTrack) throw new Error("العمل غير موجود");
     const { data: track, error } = await db
       .from("tracks")
@@ -150,6 +150,10 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         category: data.category,
         category_id: categoryRow?.id ?? null,
         publication_status: data.publicationStatus,
+        media_type: data.mediaType,
+        video_path: data.mediaType === "video" ? undefined : null,
+        video_thumbnail_url: data.mediaType === "video" ? undefined : null,
+        video_uid: data.mediaType === "video" ? undefined : null,
         description: data.description,
         artist: data.artist || "استوديو ليل الأمسيات",
         youtube_url: data.youtubeUrl || null,
@@ -158,7 +162,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         sort_order: data.sortOrder,
         price_sar: data.priceSAR,
         discount_price_sar: data.discountPriceSAR,
-        cover_image_url: data.coverImageUrl || null,
+        cover_image_url: data.mediaType === "video" ? null : (data.coverImageUrl || null),
         duration: data.duration || "03:30",
         versions: data.versions,
       })
@@ -166,6 +170,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !track) throw new Error("تعذر تحديث بيانات العمل");
+    if (data.mediaType === "audio" && previousTrack.video_path) await db.storage.from("track-videos").remove([previousTrack.video_path]);
     if (previousTrack.cover_image_url !== (data.coverImageUrl || null)) await cleanupImageIfUnused(db, previousTrack.cover_image_url);
     return { ok: true };
   });
