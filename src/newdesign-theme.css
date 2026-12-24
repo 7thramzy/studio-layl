@@ -2849,3 +2849,20 @@ button, a, input, select, textarea {
   .request-step-actions { grid-template-columns: 84px minmax(0,1fr); }
   .hero-cinematic-controls { gap: 5px; }
 }
+
+
+/* Keep the Radix cart dialog as a side drawer rather than a centered modal */
+.cart-drawer.dialog-content {
+  top: 0;
+  left: 0;
+  right: auto;
+  bottom: 0;
+  width: min(440px, 94vw);
+  max-height: 100dvh;
+  transform: translateX(-105%);
+  border-radius: 0;
+}
+.cart-drawer.dialog-content.open { transform: translateX(0); }
+@media (max-width: 760px) {
+  .cart-drawer.dialog-content { width: min(440px, 94vw); padding: 18px; }
+}
