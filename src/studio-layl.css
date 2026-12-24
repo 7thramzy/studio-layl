@@ -4707,3 +4707,28 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .admin-mobile-drawer { animation: none; }
 }
+
+/* Correct component selectors used by the current admin dashboard markup. */
+@media (max-width: 900px) {
+  .admin-stat-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .admin-overview-grid { grid-template-columns: minmax(0,1fr) !important; }
+  .admin-panel-card { min-width: 0; max-width: 100%; }
+  .admin-table { min-width: 0; }
+  .admin-order-toolbar-actions { flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+  .admin-stat-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 9px !important; }
+  .admin-overview-grid { gap: 12px !important; }
+  .admin-panel-card { padding: 14px !important; }
+  .admin-card-heading { flex-wrap: wrap; align-items: flex-start; }
+  .admin-order-toolbar-actions { width: 100%; }
+  .admin-order-search { width: 100%; min-width: 0; }
+  .admin-form-grid { grid-template-columns: minmax(0,1fr) !important; }
+  .admin-form-actions { flex-wrap: wrap; }
+  .admin-form-actions button { min-height: 44px; }
+  .admin-table-row { min-width: 0; }
+  .admin-table-main { overflow-wrap: anywhere; }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .admin-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
