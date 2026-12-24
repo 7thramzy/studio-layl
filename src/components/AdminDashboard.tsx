@@ -98,7 +98,7 @@ const waNum = (phone: string) => {
 };
 
 const exportCsv = (rows: OrderRow[]) => {
-  const q = (value: string) => { const safe = /^[=+\-@\t\r]/.test(value) ? "'" + value : value; return `"${safe.replace(/"/g, '""')}"`; };
+  const q = (value: string) => { const safe = /^[\s\u0000-\u001f]*[=+\-@]/.test(value) ? "'" + value : value; return `"${safe.replace(/"/g, '""')}"`; };
   const head = [
     "رقم الطلب",
     "التاريخ",
@@ -434,7 +434,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
               <LogOut size={16} /> <span>خروج</span>
             </button>
             <span className="admin-live">
-              <i /> النظام متصل
+              <i /> لوحة الإدارة
             </span>
             <a href="/" aria-label="فتح الموقع">
               <ArrowUpLeft size={17} />
@@ -482,6 +482,8 @@ function Overview({
   newestOrder: OrderRow | undefined;
   onOpen: (tab: Tab) => void;
 }) {
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "صباح الخير" : hour < 17 ? "طاب يومك" : "مساء الخير";
   const topTrack = [...tracks].sort((a, b) => b.plays - a.plays)[0];
   const topTracks = [...tracks].sort((a, b) => b.plays - a.plays).slice(0, 5);
   const countStatus = (status: string) => orders.filter((order) => order.status === status).length;
@@ -489,7 +491,7 @@ function Overview({
     <>
       <div className="admin-welcome">
         <div>
-          <span className="admin-kicker">مساء الخير، مدير الاستوديو</span>
+          <span className="admin-kicker">{greeting}، مدير الاستوديو</span>
           <h2>كل تفاصيل ليلك، في مكان واحد.</h2>
           <p>تابع ما يُعرض، ما يُطلب، وما يقوله العملاء عن أعمالكم.</p>
         </div>
