@@ -21,6 +21,9 @@ export type PublicTrack = {
   sortOrder: number;
   audioUrl: string | null;
   hasAudioPreview: boolean;
+  mediaType?: "audio" | "video";
+  videoUrl?: string | null;
+  videoThumbnailUrl?: string | null;
   artist: string;
   versions: string[];
   youtubeUrl: string | null;
@@ -49,17 +52,20 @@ function publicClient() {
 
 export async function loadTracks(): Promise<PublicTrack[]> {
   try {
-    const { data, error } = await publicClient()
+    const client = publicClient();
+    const { data, error } = await client
       .from("tracks")
       .select(
-        "id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
+        "id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
       )
       .order("sort_order")
       .order("created_at", { ascending: false });
     if (error) throw new Error(`TRACKS_QUERY_FAILED: ${error.message}`);
     if (!data?.length) return [];
     // Never expose signed audio URLs in the catalogue payload. A short-lived URL is issued only when a visitor presses Play.
-    return data.map((t) => ({
+    return await Promise.all(data.map(async (t) => {
+      const signedVideo = t.video_path ? await client.storage.from("track-videos").createSignedUrl(t.video_path, 3600) : null;
+      return {
       id: t.id,
       title: t.title,
       category: t.category,
@@ -76,9 +82,13 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       plays: t.plays,
       priceSAR: t.price_sar === null ? null : Number(t.price_sar),
       discountPriceSAR: t.discount_price_sar === null ? null : Number(t.discount_price_sar),
-      coverImageUrl: t.cover_image_url ?? "",
+      coverImageUrl: t.video_thumbnail_url ?? t.cover_image_url ?? "",
       audioUrl: null,
       hasAudioPreview: Boolean(t.audio_path),
+      mediaType: t.media_type,
+      videoUrl: signedVideo?.data?.signedUrl ?? null,
+      videoThumbnailUrl: t.video_thumbnail_url,
+    };
     }));
   } catch (error) {
     console.error("[Studio] Failed to load published tracks", error);

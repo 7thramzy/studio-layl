@@ -606,7 +606,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   });
   const heroSlides: HeroSlideView[] = fetchedHeroSlides.length ? fetchedHeroSlides : HERO_FALLBACK;
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [youtubePreview, setYoutubePreview] = useState<{ title: string; embedUrl: string } | null>(null);
+  const [youtubePreview, setYoutubePreview] = useState<{ title: string; embedUrl?: string; videoUrl?: string; poster?: string } | null>(null);
   const favoritesLoaded = useRef(false);
   const [category, setCategory] = useState(initialCategory ?? "الكل"),
     [search, setSearch] = useState(""),
@@ -853,6 +853,11 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     stop();
     setTime(0);
     setDur(0);
+    if (t.videoUrl) {
+      setDock(null);
+      setYoutubePreview({ title: t.title, videoUrl: t.videoUrl, poster: t.videoThumbnailUrl ?? t.coverImageUrl });
+      return;
+    }
     if (!t.hasAudioPreview || !audio.current) {
       setDock(null);
       if (!t.hasAudioPreview && t.youtubeUrl) {
@@ -1032,7 +1037,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </header>
             <p id="youtube-preview-description" className="sr-only">مشغل فيديو يوتيوب مضمّن.</p>
             <div className="youtube-preview-frame">
-              <iframe src={youtubePreview.embedUrl} title={"معاينة " + youtubePreview.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+              {youtubePreview.videoUrl ? <video src={youtubePreview.videoUrl} poster={youtubePreview.poster} controls playsInline preload="metadata" aria-label={"معاينة " + youtubePreview.title} /> : <iframe src={youtubePreview.embedUrl} title={"معاينة " + youtubePreview.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
             </div>
           </DialogPrimitive.Content>}
         </DialogPrimitive.Portal>

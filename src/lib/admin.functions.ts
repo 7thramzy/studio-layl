@@ -15,11 +15,13 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
   const db = await requireAdmin(["admin", "editor", "viewer"]);
   const { data, error } = await db
     .from("tracks")
-    .select("id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url")
+    .select("id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url")
     .order("sort_order")
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل مكتبة الأعمال");
-  return (data ?? []).map((t): PublicTrack => ({
+  return Promise.all((data ?? []).map(async (t): Promise<PublicTrack> => {
+    const signedVideo = t.video_path ? await db.storage.from("track-videos").createSignedUrl(t.video_path, 3600) : null;
+    return {
     id: t.id, title: t.title, category: t.category, categoryId: t.category_id,
     publicationStatus: t.publication_status, duration: t.duration, description: t.description,
     featured: t.featured, sortOrder: t.sort_order, audioUrl: null,
@@ -27,7 +29,11 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
     youtubeUrl: t.youtube_url, lyrics: t.lyrics, plays: t.plays,
     priceSAR: t.price_sar === null ? null : Number(t.price_sar),
     discountPriceSAR: t.discount_price_sar === null ? null : Number(t.discount_price_sar),
-    coverImageUrl: t.cover_image_url ?? "",
+    coverImageUrl: t.video_thumbnail_url ?? t.cover_image_url ?? "",
+    mediaType: t.media_type,
+    videoUrl: signedVideo?.data?.signedUrl ?? null,
+    videoThumbnailUrl: t.video_thumbnail_url,
+  };
   }));
 });
 
@@ -37,7 +43,7 @@ function studioImagePath(url: string) {
 }
 async function cleanupImageIfUnused(db: Awaited<ReturnType<typeof requireAdmin>>,url: string|null|undefined) {
   if(!url)return; const path=studioImagePath(url); if(!path)return;
-  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
   if(checks.some((r)=>r.error)||(checks.some((r)=>(r.count??0)>0)))return;
   await db.storage.from("studio-images").remove([path]);
 }
@@ -64,12 +70,13 @@ export const adminListImageAssets = createServerFn({method:"GET"}).handler(async
 });
 export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValidator(z.object({path:z.string().min(10).max(220).refine((v)=>v.startsWith("admin/")&&v.endsWith(".webp")&&!v.includes("..")&&!v.includes("\\"))})).handler(async({data})=>{
  const db=await requireAdmin(["admin","editor"]); const url=db.storage.from("studio-images").getPublicUrl(data.path).data.publicUrl;
- const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+ const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
  if(checks.some((r)=>r.error))throw new Error("تعذر التحقق من ارتباط الصورة"); if(checks.some((r)=>(r.count??0)>0))throw new Error("لا يمكن حذف الصورة لأنها مستخدمة في الموقع");
  const {error}=await db.storage.from("studio-images").remove([data.path]); if(error)throw new Error("تعذر حذف الصورة"); return {ok:true};
 });
 const trackInput = z.object({
   title: z.string().trim().min(1).max(160),
+  mediaType: z.enum(["audio", "video"]).default("audio"),
   category: z.string().trim().min(1).max(80),
   description: z.string().trim().max(500),
   artist: z.string().trim().max(120),
@@ -113,6 +120,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         category: data.category,
         category_id: categoryRow?.id ?? null,
         publication_status: data.publicationStatus,
+        media_type: data.mediaType,
         description: data.description,
         artist: data.artist || "استوديو ليل الأمسيات",
         youtube_url: data.youtubeUrl || null,
@@ -121,7 +129,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         sort_order: data.sortOrder,
         price_sar: data.priceSAR,
         discount_price_sar: data.discountPriceSAR,
-        cover_image_url: data.coverImageUrl || null,
+        cover_image_url: data.mediaType === "video" ? null : (data.coverImageUrl || null),
         duration: data.duration || "03:30",
         versions: data.versions,
       })
@@ -136,7 +144,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
     const { data: categoryRow } = await db.from("categories").select("id").eq("name", data.category).maybeSingle();
-    const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url").eq("id", data.id).maybeSingle();
+    const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url,video_path,video_thumbnail_url").eq("id", data.id).maybeSingle();
     if (previousTrackError || !previousTrack) throw new Error("العمل غير موجود");
     const { data: track, error } = await db
       .from("tracks")
@@ -145,6 +153,8 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         category: data.category,
         category_id: categoryRow?.id ?? null,
         publication_status: data.publicationStatus,
+        media_type: data.mediaType,
+        ...(data.mediaType === "audio" ? { video_path: null, video_thumbnail_url: null, video_uid: null } : {}),
         description: data.description,
         artist: data.artist || "استوديو ليل الأمسيات",
         youtube_url: data.youtubeUrl || null,
@@ -153,7 +163,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         sort_order: data.sortOrder,
         price_sar: data.priceSAR,
         discount_price_sar: data.discountPriceSAR,
-        cover_image_url: data.coverImageUrl || null,
+        cover_image_url: data.mediaType === "video" ? null : (data.coverImageUrl || null),
         duration: data.duration || "03:30",
         versions: data.versions,
       })
@@ -161,6 +171,8 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !track) throw new Error("تعذر تحديث بيانات العمل");
+    if (data.mediaType === "audio" && previousTrack.video_path) await db.storage.from("track-videos").remove([previousTrack.video_path]);
+    if (data.mediaType === "audio" && previousTrack.video_thumbnail_url) await cleanupImageIfUnused(db, previousTrack.video_thumbnail_url);
     if (previousTrack.cover_image_url !== (data.coverImageUrl || null)) await cleanupImageIfUnused(db, previousTrack.cover_image_url);
     return { ok: true };
   });
@@ -217,12 +229,63 @@ export const adminAttachTrackAudio = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminCreateTrackVideoUpload = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ trackId: z.string().uuid(), extension: z.enum(["webm", "mp4"]), contentType: z.enum(["video/webm", "video/mp4"]) }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const { data: track, error: trackError } = await db.from("tracks").select("id").eq("id", data.trackId).maybeSingle();
+    if (trackError || !track) throw new Error("العمل غير موجود");
+    const path = `${data.trackId}/${crypto.randomUUID()}.${data.extension}`;
+    const { data: signed, error } = await db.storage.from("track-videos").createSignedUploadUrl(path, { upsert: false });
+    if (error || !signed) throw new Error("تعذر تجهيز رفع الفيديو");
+    return { path, token: signed.token };
+  });
+
+export const adminAttachTrackVideo = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    trackId: z.string().uuid(),
+    path: z.string().min(1).max(500),
+    duration: z.string().regex(/^\d{1,2}:[0-5]\d$/),
+    thumbnailUrl: z.string().url().max(1000),
+  }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes("..") || data.path.includes("\\")) throw new Error("مسار الفيديو غير صالح");
+    const fileName = data.path.slice(data.trackId.length + 1);
+    if (!fileName || fileName.includes("/")) throw new Error("مسار الفيديو غير صالح");
+    const { data: files, error: listError } = await db.storage.from("track-videos").list(data.trackId, { limit: 100, search: fileName });
+    if (listError || !files?.some((file) => file.name === fileName)) throw new Error("ملف الفيديو غير موجود");
+    const { data: previous, error: previousError } = await db.from("tracks").select("video_path,audio_path,video_thumbnail_url").eq("id", data.trackId).maybeSingle();
+    if (previousError || !previous) throw new Error("العمل غير موجود");
+    const { data: track, error } = await db.from("tracks").update({
+      media_type: "video", video_path: data.path, video_provider: "supabase",
+      video_uid: null, video_thumbnail_url: data.thumbnailUrl, duration: data.duration,
+      audio_path: null, cover_image_url: null,
+    }).eq("id", data.trackId).select("id").maybeSingle();
+    if (error || !track) throw new Error("تعذر ربط الفيديو بالعمل");
+    if (previous.video_path && previous.video_path !== data.path) await db.storage.from("track-videos").remove([previous.video_path]);
+    if (previous.video_thumbnail_url && previous.video_thumbnail_url !== data.thumbnailUrl) await cleanupImageIfUnused(db, previous.video_thumbnail_url);
+    if (previous.audio_path) await db.storage.from("track-audio").remove([previous.audio_path]);
+    return { ok: true };
+  });
+
 export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id,cover_image_url").eq("id", data.id).maybeSingle();
+    const { data: existingTrack, error: trackError } = await db.from("tracks").select("id,cover_image_url,video_path,video_thumbnail_url").eq("id", data.id).maybeSingle();
     if (trackError || !existingTrack) throw new Error("العمل غير موجود");
+    const videoFiles: string[] = [];
+    for (let offset = 0; ; offset += 100) {
+      const { data: page, error: listError } = await db.storage.from("track-videos").list(data.id, { limit: 100, offset });
+      if (listError) throw new Error("تعذر فحص ملفات الفيديو");
+      videoFiles.push(...(page ?? []).map((file) => `${data.id}/${file.name}`));
+      if (!page || page.length < 100) break;
+    }
+    if (videoFiles.length) {
+      const { error: removeError } = await db.storage.from("track-videos").remove(videoFiles);
+      if (removeError) throw new Error("تعذر حذف ملفات الفيديو");
+    }
     const files: string[] = [];
     for (let offset = 0; ; offset += 100) {
       const { data: page, error: listError } = await db.storage.from("track-audio").list(data.id, { limit: 100, offset });
@@ -237,6 +300,7 @@ export const adminDeleteTrack = createServerFn({ method: "POST" })
     const { data: deleted, error } = await db.from("tracks").delete().eq("id", data.id).select("id").maybeSingle();
     if (error || !deleted) throw new Error("تعذر حذف العمل");
     await cleanupImageIfUnused(db, existingTrack.cover_image_url);
+    await cleanupImageIfUnused(db, existingTrack.video_thumbnail_url);
     return { ok: true };
   });
 
