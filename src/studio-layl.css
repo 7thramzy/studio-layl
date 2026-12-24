@@ -4571,3 +4571,66 @@ button:disabled, select:disabled {
 @media (prefers-contrast: more) {
   :root:not([data-theme="dark"]) { --gold-deep: #704d20; --muted: #514d48; --line: #b7afa2; }
 }
+
+
+/* Admin audit addendum: accessible navigation, responsive orders and safer dialogs. */
+.admin-nav-item { color: #514a3e !important; }
+.admin-nav-item:hover { color: #171719 !important; }
+.admin-nav-item.active { color: #171719 !important; }
+.admin-mobile-nav-label { display: none; }
+.admin-mobile-logout { display: none; }
+.admin-workspace-user .admin-logout-button { min-height: 40px; }
+.admin-order-table-row { min-width: 0; }
+.admin-table-row { gap: 14px; align-items: center; padding: 14px 16px; }
+.admin-table-main { min-width: 0; }
+.admin-table-main strong { font-size: 13px; line-height: 1.6; }
+.admin-table-main span, .admin-table-main small { font-size: 12px; line-height: 1.7; }
+.admin-form-grid label { gap: 7px; }
+.admin-form-grid input:not([type=checkbox]):not([type=file]),
+.admin-form-grid select, .admin-form-grid textarea { min-height: 44px; }
+.admin-workspace button, .admin-workspace select { touch-action: manipulation; }
+.admin-password-modal-backdrop { position: fixed; inset: 0; z-index: 1500; display: grid; place-items: center; padding: 18px; background: rgba(20,18,14,.55); }
+.admin-password-modal { display: grid; gap: 14px; width: min(440px,100%); padding: 24px; border: 1px solid #e9e5df; border-radius: 16px; background: #fffdfa; color: #27251f; box-shadow: 0 24px 80px rgba(0,0,0,.24); }
+.admin-password-modal h3 { margin: 0; font: 700 19px Tajawal,sans-serif; }
+.admin-password-modal p { margin: 0; color: #716858; font-size: 13px; }
+.admin-password-modal label { display: grid; gap: 7px; color: #514a3e; font-size: 13px; }
+.admin-password-modal input { min-height: 46px; width: 100%; padding: 10px 12px; border: 1px solid #ded7ca; border-radius: 9px; background: #fff; color: #171719; direction: ltr; }
+.admin-password-modal small { color: #a33f35; font-size: 12px; }
+.admin-password-modal .admin-form-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.admin-password-modal .admin-form-actions button { min-height: 44px; padding-inline: 16px; }
+.admin-help-launcher { min-height: 52px; }
+.admin-help-launcher span { width: 40px; height: 40px; }
+body:has([data-radix-dialog-content]) .admin-help-root,
+body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
+@media (max-width: 900px) {
+  .admin-workspace-nav { display: none !important; }
+  .admin-content { margin-inline: 0 !important; width: 100%; }
+  .admin-mobile-nav-label { display: block; width: min(100%, 260px); margin-top: 10px; }
+  .admin-mobile-nav-label select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #ded7ca; border-radius: 9px; background: #fffdfa; color: #292720; font: 600 13px Tajawal,sans-serif; }
+  .admin-mobile-logout { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 11px; border: 1px solid #e2ddd5; border-radius: 10px; background: #fff; color: #514a3e; font: 600 12px Tajawal,sans-serif; }
+  .admin-topbar { flex-wrap: wrap; align-items: flex-start; gap: 8px 14px; }
+  .admin-topbar-actions { margin-inline-start: auto; }
+  .admin-orders-head { display: none !important; }
+  .admin-orders-table { min-width: 0 !important; width: 100%; }
+  .admin-order-table-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; min-height: 0; margin: 10px 12px; padding: 14px; border: 1px solid #e9e5df; border-radius: 13px; background: #fff; }
+  .admin-order-customer { grid-column: 1 / -1; }
+  .admin-order-date { gap: 4px; }
+  .admin-order-status-cell { align-content: center; }
+  .admin-order-actions-cell { grid-column: 1 / -1; justify-content: flex-start; padding-top: 9px; border-top: 1px solid #eee9df; }
+  .admin-order-view-button, .admin-order-menu-trigger { min-height: 42px; }
+  .admin-order-status-cell select { min-height: 42px; }
+}
+@media (max-width: 600px) {
+  .admin-mobile-nav-label { width: 100%; order: 3; }
+  .admin-topbar > div:first-child { flex: 1 1 100%; }
+  .admin-topbar-actions { position: absolute; top: 14px; inset-inline-end: 12px; }
+  .admin-topbar { position: relative; padding-top: 18px; padding-bottom: 14px; }
+  .admin-topbar-actions .admin-live { display: none; }
+  .admin-mobile-logout { min-width: 42px; min-height: 42px; padding-inline: 9px; }
+  .admin-order-table-row { margin-inline: 8px; padding: 12px; }
+  .admin-help-root { right: 14px; bottom: 14px; }
+  .admin-help-launcher { width: 52px; height: 52px; justify-content: center; padding: 6px; }
+  .admin-help-launcher > b { display: none; }
+  .admin-help-launcher span { width: 40px; height: 40px; }
+  .admin-password-modal { padding: 19px 16px; }
+}
