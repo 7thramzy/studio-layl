@@ -7,7 +7,7 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
   const sourceUrl = URL.createObjectURL(input);
   const video = document.createElement("video");
   video.preload = "auto";
-  video.muted = false;
+  video.muted = true;
   video.playsInline = true;
   video.src = sourceUrl;
   let audioContext: AudioContext | null = null;
@@ -64,6 +64,7 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
       animationFrame = requestAnimationFrame(draw);
     };
     await video.play();
+    video.muted = false;
     draw();
     await new Promise<void>((resolve) => { video.onended = () => resolve(); });
     if (recorder?.state === "recording") recorder.stop();
