@@ -1,4 +1,5 @@
 name: Regenerate npm lockfile
+# Refresh after storefront review commits
 
 on:
   push:
