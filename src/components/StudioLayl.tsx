@@ -1239,6 +1239,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               alt={activeHeroSlide.title}
               fetchPriority={activeHeroIndex === 0 ? "high" : "auto"}
               decoding="async"
+              width={1600}
+              height={900}
+              sizes="100vw"
             />
           </div>
           {theme === "light" && (
@@ -1312,7 +1315,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               {activeHeroTrack ? (
                 <div className="hero-audio-card">
                   <div className="hero-audio-art">
-                    <img src={activeHeroTrack.coverImageUrl || heroImage} alt="" />
+                    <img src={activeHeroTrack.coverImageUrl || heroImage} alt="" loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 100vw, 38vw" />
                     <button
                       type="button"
                       onClick={() => play(activeHeroTrack)}
@@ -1322,7 +1325,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     </button>
                   </div>
                   <div className="hero-audio-copy">
-                    <span>مقطع مقترح من مكتبة ليل</span>
+                    <span>مقطع مقترح من مكتبة ليال</span>
                     <strong>{activeHeroTrack.title}</strong>
                     <small>{activeHeroTrack.artist} · {activeHeroTrack.duration}</small>
                   </div>
@@ -1331,7 +1334,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               ) : (
                 <a className="hero-audio-card hero-audio-empty" href="#library">
                   <AudioLines size={23} />
-                  <span><strong>اكتشف مكتبة ليل</strong><small>استمع إلى نماذج من أعمالنا</small></span>
+                  <span><strong>اكتشف مكتبة ليال</strong><small>استمع إلى نماذج من أعمالنا</small></span>
                   <ArrowUpLeft size={17} />
                 </a>
               )}
@@ -1433,7 +1436,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               className="occasion-tile"
               onClick={() => order(undefined, "زفة")}
             >
-              <img src="/banners/hero-luxury-studio.webp" alt="" loading="lazy" />
+              <img src="/banners/hero-luxury-studio.webp" alt="" loading="lazy" decoding="async" width={1280} height={720} sizes="(max-width: 760px) 100vw, 50vw" />
               <span className="occasion-tile-label">
                 <b>أنشئ طلبك الخاص</b>
                 <small>زفة أو شيلة تُنفّذ بالأسماء حسب ذوقك</small>
@@ -1448,7 +1451,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 key={sub.id}
                 onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
               >
-                <img src={sub.image} alt="" loading="lazy" />
+                <img src={sub.image} alt="" loading="lazy" decoding="async" width={640} height={420} sizes="(max-width: 760px) 90vw, 360px" />
                 <span>{sub.title}</span>
               </button>
             ))}
@@ -1499,7 +1502,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               >
                 <span className="artist-avatar-ring">
                   {artist.image ? (
-                    <img src={artist.image} alt={artist.name} loading="lazy" />
+                    <img src={artist.image} alt={artist.name} loading="lazy" decoding="async" width={160} height={160} sizes="(max-width: 760px) 30vw, 160px" />
                   ) : (
                     <span className="artist-avatar-fallback">{artist.name.slice(0, 1)}</span>
                   )}
@@ -1546,7 +1549,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 return (
                 <article className="best-seller-card" key={track.id}>
                   <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
-                    <img src={artUrl} alt={track.title} loading="lazy" />
+                    <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
                     <span><Play size={14} fill="currentColor" /></span>
                   </button>
                   <b>{track.title}</b>
@@ -1790,7 +1793,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             onClick={() => order(undefined, "زفة", "كتابة قصيدة خاصة")}
             aria-label="مين ما يحب القصيد — اطلب قصيدة خاصة"
           >
-            <img src="/banners/hero-poetry-quill.webp" alt="سحر القصيد — نكتب لك أجمل الأشعار" loading="lazy" />
+            <img src="/banners/hero-poetry-quill.webp" alt="سحر القصيد — نكتب لك أجمل الأشعار" loading="lazy" decoding="async" width={1280} height={420} sizes="(max-width: 760px) 100vw, 80vw" />
           </button>
         </section>
         <section className="section motion-reveal" id="browse-versions" data-reveal>
@@ -2140,7 +2143,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                         setDetailsFor(item);
                       }}
                     >
-                      <img src={item.coverImageUrl || getFallbackTrackCover(item, idx)} alt="" />
+                      <img src={item.coverImageUrl || getFallbackTrackCover(item, idx)} alt="" loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
                       <span>
                         <b>{item.title}</b>
                         <small>{item.artist} · {item.category}</small>
