@@ -37,7 +37,6 @@ import {
   Plus,
   Minus,
   Trash2,
-  Star,
   ArrowUp,
   SlidersHorizontal,
   Check,
@@ -647,13 +646,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     quickSearchInputRef = useRef<HTMLInputElement>(null),
     deep = useRef(false),
     countedPlays = useRef(new Set<string>());
-  const closeCartDrawer = () => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-    setCartOpen(false);
-    window.requestAnimationFrame(() => cartTriggerRef.current?.focus());
-  };
+  const closeCartDrawer = () => setCartOpen(false);
   useEffect(() => {
     if (!themeLoaded.current) {
       themeLoaded.current = true;
@@ -1007,19 +1000,21 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             localStorage.setItem(`layl-position-${cur.id}`, String(e.currentTarget.currentTime));
         }}
       />
-      {youtubePreview && (
-        <div className="youtube-preview-overlay" role="presentation" onClick={() => setYoutubePreview(null)}>
-          <section className="youtube-preview-dialog" role="dialog" aria-modal="true" aria-label={"معاينة " + youtubePreview.title} onClick={(event) => event.stopPropagation()}>
+      <DialogPrimitive.Root open={!!youtubePreview} onOpenChange={(open) => !open && setYoutubePreview(null)}>
+        <DialogPrimitive.Portal>
+          {youtubePreview && <DialogPrimitive.Overlay className="dialog-overlay" />}
+          {youtubePreview && <DialogPrimitive.Content className="youtube-preview-dialog dialog-content" aria-describedby="youtube-preview-description">
             <header className="youtube-preview-header">
-              <strong>{youtubePreview.title}</strong>
-              <button type="button" onClick={() => setYoutubePreview(null)} aria-label="إغلاق معاينة يوتيوب"><X size={20} /></button>
+              <DialogPrimitive.Title>{youtubePreview.title}</DialogPrimitive.Title>
+              <DialogPrimitive.Close asChild><button type="button" aria-label="إغلاق معاينة يوتيوب"><X size={20} /></button></DialogPrimitive.Close>
             </header>
+            <p id="youtube-preview-description" className="sr-only">مشغل فيديو يوتيوب مضمّن.</p>
             <div className="youtube-preview-frame">
               <iframe src={youtubePreview.embedUrl} title={"معاينة " + youtubePreview.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
             </div>
-          </section>
-        </div>
-      )}
+          </DialogPrimitive.Content>}
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
       <div className="newdesign-announcement">
         <span>زفات وشيلات خاصة لأرقى مناسبات الخليج • الطلب عبر الموقع أو</span>
         <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer" dir="ltr">
@@ -2086,13 +2081,15 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </button>
         </div>
       )}
-      {quickSearchOpen && (
-        <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setQuickSearchOpen(false)}>
-          <div className="modal quick-search-modal" role="dialog" aria-modal="true" aria-label="البحث السريع">
+      <DialogPrimitive.Root open={quickSearchOpen} onOpenChange={setQuickSearchOpen}>
+        <DialogPrimitive.Portal>
+          {quickSearchOpen && <DialogPrimitive.Overlay className="dialog-overlay" />}
+          <DialogPrimitive.Content className="modal quick-search-modal dialog-content" aria-describedby="quick-search-description">
             <button className="close" onClick={() => setQuickSearchOpen(false)} aria-label="إغلاق البحث">
               <X size={18} />
             </button>
-            <div className="eyebrow"><i /> البحث السريع</div>
+            <DialogPrimitive.Title className="eyebrow"><i /> البحث السريع</DialogPrimitive.Title>
+            <p id="quick-search-description" className="sr-only">ابحث عن زفة أو فنان أو مناسبة.</p>
             <h2>ابحث عن زفّتك أو فنانك</h2>
             <div className="quick-search-input-row">
               <Search size={17} />
@@ -2148,9 +2145,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
       {detailsFor && (
         <TrackDetailsModal
           track={detailsFor}
@@ -2174,23 +2171,18 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           clearCart={() => setCart([])}
         />
       )}
-      <div
-        className={cartOpen ? "drawer-backdrop open" : "drawer-backdrop"}
-        onClick={closeCartDrawer}
-        aria-hidden={!cartOpen}
-      />
-      <aside
-        className={cartOpen ? "cart-drawer open" : "cart-drawer"}
-        aria-label="سلة الطلبات"
-        aria-hidden={!cartOpen}
-      >
+      <DialogPrimitive.Root open={cartOpen} onOpenChange={(open) => open ? setCartOpen(true) : closeCartDrawer()}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="drawer-backdrop open" />
+          <DialogPrimitive.Content className="cart-drawer open" aria-describedby="cart-drawer-description">
+            <DialogPrimitive.Title className="sr-only">سلة الطلبات</DialogPrimitive.Title>
         <div className="drawer-head">
           <h2>سلة طلباتك</h2>
           <button className="icon-btn" onClick={closeCartDrawer} aria-label="إغلاق السلة">
             <X size={18} />
           </button>
         </div>
-        <p className="drawer-note">
+        <p id="cart-drawer-description" className="drawer-note">
           يمكن إضافة الزفات والأعمال المطلوبة، ثم إرسال الطلب عبر واتساب لتأكيد التفاصيل والتسليم.
         </p>
         <div className="drawer-body">
@@ -2247,7 +2239,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <small>يُحفظ الطلب في الاستوديو أولاً ثم يفتح واتساب برسالة جاهزة للمراجعة.</small>
           </div>
         )}
-      </aside>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
       {toast && (
         <div className="toast">
           <CheckCircle2 size={17} />
@@ -2278,14 +2272,15 @@ function TrackDetailsModal({
 }) {
   const detailCover = track.coverImageUrl || getFallbackTrackCover(track, 0);
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal track-details-modal">
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && close()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="dialog-overlay" />
+        <DialogPrimitive.Content className="modal track-details-modal dialog-content" aria-describedby="track-details-description">
         <button className="close" onClick={close} aria-label="إغلاق">
           <X />
         </button>
-        <div className="eyebrow">
-          <i /> تفاصيل العمل
-        </div>
+        <DialogPrimitive.Title className="eyebrow"><i /> تفاصيل العمل</DialogPrimitive.Title>
+        <p id="track-details-description" className="sr-only">تفاصيل العمل الصوتي وخيارات الطلب.</p>
         <img
           src={detailCover}
           alt={track.title}
@@ -2340,8 +2335,9 @@ function TrackDetailsModal({
           </div>
         )}
         <small className="note">الأسعار المعروضة بالريال السعودي، ويُحفظ سعر كل عمل وقت إنشاء الطلب.</small>
-      </div>
-    </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 function RequestModal({
@@ -2450,16 +2446,16 @@ function RequestModal({
     setSaving(false);
   };
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal">
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && close()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="dialog-overlay" />
+        <DialogPrimitive.Content className="modal dialog-content" aria-describedby="request-modal-description">
         <button className="close" onClick={close}>
           <X />
         </button>
-        <div className="eyebrow">
-          <i /> طلب مخصص
-        </div>
+        <DialogPrimitive.Title className="eyebrow"><i /> طلب مخصص</DialogPrimitive.Title>
         <h2>لنبدأ حكايتكم.</h2>
-        <p className="intro">كلما كانت التفاصيل أوضح، اقتربنا أكثر من العمل الذي تتخيلونه.</p>
+        <p id="request-modal-description" className="intro">كلما كانت التفاصيل أوضح، اقتربنا أكثر من العمل الذي تتخيلونه.</p>
         {selectedCart.length > 0 && (
           <div className="checkout-summary">
             <b>الأعمال في طلبكم</b>
@@ -2661,8 +2657,9 @@ function RequestModal({
         <small className="note">
           سيُحفظ الطلب أولًا مع تفاصيل الأعمال وأسعارها، ثم يفتح واتساب برسالة جاهزة لمراجعتها وإرسالها.
         </small>
-      </div>
-    </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 function Reviews() {
