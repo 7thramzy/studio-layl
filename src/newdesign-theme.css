@@ -2719,7 +2719,7 @@ button, a, input, select, textarea {
   .dock .dock-play { min-width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
   .floating-wa.dock-raised, .scroll-top-btn.dock-raised { bottom: calc(var(--player-dock-height) + 10px); }
   .floating-wa, .scroll-top-btn { z-index: 34; }
-  .toast { bottom: calc(var(--player-dock-height) + 10px); }
+  .toast { bottom: calc(var(--player-dock-height) + 68px); }
   .hero-arrow, .hero-autoplay-toggle { min-width: 44px; min-height: 44px; }
   .track .play, .track .heart { width: 44px; height: 44px; }
 }
