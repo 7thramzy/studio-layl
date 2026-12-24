@@ -2393,8 +2393,42 @@ function RequestModal({
   const [saving, setSaving] = useState(false),
     [error, setError] = useState(""),
     [savedCode, setSavedCode] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const draftLoaded = useRef(false);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("layal-order-draft-v1");
+      if (raw) {
+        const draft = JSON.parse(raw) as Record<string, unknown>;
+        if (typeof draft.name === "string") setName(draft.name);
+        if (typeof draft.brideName === "string") setBrideName(draft.brideName);
+        if (typeof draft.groomName === "string") setGroomName(draft.groomName);
+        if (typeof draft.country === "string") setCountry(draft.country);
+        if (typeof draft.occasion === "string") setOccasion(draft.occasion);
+        if (typeof draft.date === "string") setDate(draft.date);
+        if (typeof draft.details === "string") setDetails(draft.details);
+        if (typeof draft.phone === "string") setPhone(draft.phone);
+        if (typeof draft.ver === "string") setVer(draft.ver);
+      }
+    } catch { /* ignore an invalid local draft */ }
+    draftLoaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!draftLoaded.current) return;
+    sessionStorage.setItem("layal-order-draft-v1", JSON.stringify({name,brideName,groomName,country,occasion,date,details,phone,ver}));
+  }, [name,brideName,groomName,country,occasion,date,details,phone,ver]);
   const send = async () => {
-    if (!name.trim() || !brideName.trim() || !groomName.trim() || !country || saving) return;
+    if (saving) return;
+    const nextErrors: Record<string, string> = {};
+    if (!name.trim()) nextErrors.name = "يرجى إدخال اسمك.";
+    if (!brideName.trim()) nextErrors.brideName = "يرجى إدخال اسم العروس.";
+    if (!groomName.trim()) nextErrors.groomName = "يرجى إدخال اسم المعرس.";
+    if (!country) nextErrors.country = "يرجى اختيار الدولة.";
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[name='customerName']")?.focus());
+      return;
+    }
     setSaving(true);
     setError("");
     const whatsappWindow = window.open("about:blank", "_blank");
@@ -2457,6 +2491,7 @@ function RequestModal({
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
     setSavedCode(orderCode);
+    sessionStorage.removeItem("layal-order-draft-v1");
     if (cartItems.length) clearCart?.();
     setSaving(false);
   };
@@ -2490,19 +2525,18 @@ function RequestModal({
           </label>
           <label>
             الاسم
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="اسمك الكريم"
-            />
+            <input name="customerName" autoComplete="name" required aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "customer-name-error" : undefined} value={name} onChange={(e) => {setName(e.target.value);setFieldErrors((old) => ({...old,name:""}));}} placeholder="اسمك الكريم" />
+            {fieldErrors.name && <small id="customer-name-error" className="field-error">{fieldErrors.name}</small>}
           </label>
           <label>
             اسم العروس
-            <input value={brideName} onChange={(e) => setBrideName(e.target.value)} placeholder="اسم العروس" />
+            <input required aria-invalid={!!fieldErrors.brideName} aria-describedby={fieldErrors.brideName ? "bride-name-error" : undefined} value={brideName} onChange={(e) => {setBrideName(e.target.value);setFieldErrors((old) => ({...old,brideName:""}));}} placeholder="اسم العروس" />
+            {fieldErrors.brideName && <small id="bride-name-error" className="field-error">{fieldErrors.brideName}</small>}
           </label>
           <label>
             اسم المعرس
-            <input value={groomName} onChange={(e) => setGroomName(e.target.value)} placeholder="اسم المعرس" />
+            <input required aria-invalid={!!fieldErrors.groomName} aria-describedby={fieldErrors.groomName ? "groom-name-error" : undefined} value={groomName} onChange={(e) => {setGroomName(e.target.value);setFieldErrors((old) => ({...old,groomName:""}));}} placeholder="اسم المعرس" />
+            {fieldErrors.groomName && <small id="groom-name-error" className="field-error">{fieldErrors.groomName}</small>}
           </label>
           <div className="form-select-field">
             <span>الدولة</span>
@@ -2510,7 +2544,7 @@ function RequestModal({
               ariaLabel="الدولة"
               value={country}
               placeholder="تحديد الدولة"
-              onChange={setCountry}
+              onChange={(value) => {setCountry(value);setFieldErrors((old) => ({...old,country:""}));}}
               options={[
                 { value: "السعودية", label: "السعودية" },
                 { value: "الإمارات", label: "الإمارات" },
@@ -2520,6 +2554,7 @@ function RequestModal({
                 { value: "البحرين", label: "البحرين" },
               ]}
             />
+            {fieldErrors.country && <small className="field-error" role="alert">{fieldErrors.country}</small>}
           </div>
           <div className="form-select-field">
             <span>طريقة التنفيذ</span>
@@ -2650,7 +2685,7 @@ function RequestModal({
         </div>
         <button
           className="gold-btn submit"
-          disabled={!name.trim() || !brideName.trim() || !groomName.trim() || !country || saving || !!savedCode}
+          disabled={saving || !!savedCode}
           onClick={() => void send()}
         >
           {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"}{" "}
