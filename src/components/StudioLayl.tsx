@@ -1386,9 +1386,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
         {tracks.length > 0 && (
-          <section className="section best-sellers motion-reveal" aria-label="أحدث الزفات والأكثر استماعاً" data-reveal>
+          <section className="section best-sellers" aria-label="الأكثر استماعاً">
             <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>أحدث الزفات و<em>الأكثر استماعاً</em></h2></div>
+              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>استماعاً</em></h2></div>
               <div className="section-head-actions">
                 <button
                   type="button"
@@ -1401,7 +1401,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   type="button"
                   className="carousel-arrow-btn"
                   onClick={() => scrollCarousel(bestSellerTrackRef, 320)}
-                  aria-label="الأعمال السابقة"
+                  aria-label="الأعمال التالية"
                 >
                   <ChevronRight size={16} />
                 </button>
@@ -1409,26 +1409,34 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   type="button"
                   className="carousel-arrow-btn"
                   onClick={() => scrollCarousel(bestSellerTrackRef, -320)}
-                  aria-label="الأعمال التالية"
+                  aria-label="الأعمال السابقة"
                 >
                   <ChevronLeft size={16} />
                 </button>
               </div>
             </div>
             <div className="best-seller-track" ref={bestSellerTrackRef}>
-              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track, index) => {
+              {[...tracks].sort((a, b) => b.plays - a.plays).slice(0, 8).map((track, index) => {
                 const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
                 return (
-                <article className="best-seller-card" key={track.id}>
-                  <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
-                    <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
-                    <span><Play size={14} fill="currentColor" /></span>
-                  </button>
-                  <b>{track.title}</b>
-                  <small>{track.artist} · {track.category}</small>
-                  <TrackPrice track={track} currency={currency} compact />
-                  <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
-                </article>
+                  <article className="best-seller-card" key={track.id}>
+                    <div className={track.mediaType === "video" ? "best-seller-art has-video" : "best-seller-art"}>
+                      {track.mediaType === "video" && track.videoUrl ? (
+                        <video src={track.videoUrl} controls muted playsInline preload="none" aria-label={`مشاهدة فيديو ${track.title}`} />
+                      ) : track.mediaType === "video" ? (
+                        <span className="video-placeholder">الفيديو غير متاح حالياً</span>
+                      ) : (
+                        <button type="button" className="best-seller-art-image" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
+                          <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
+                          <span className="best-seller-play"><Play size={14} fill="currentColor" /></span>
+                        </button>
+                      )}
+                    </div>
+                    <b>{track.title}</b>
+                    <small>{track.artist} · {track.category}</small>
+                    <TrackPrice track={track} currency={currency} compact />
+                    <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
+                  </article>
                 );
               })}
             </div>
