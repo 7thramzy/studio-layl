@@ -1481,7 +1481,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   isLiked={favorites.includes(track.id)} isPlaying={playing === track.id} isLoadingPreview={previewLoadingId === track.id}
                   onToggleFavorite={() => setFavorites((old) => old.includes(track.id) ? old.filter((id) => id !== track.id) : [...old, track.id])}
                   onPlay={() => play(track)} onDetails={() => setDetailsFor(track)} onAddToCart={() => addToCart(track)} />
-              )}
+              ))}
             </div>
           </section>
         <section className="newdesign-intro" aria-label="عن استوديو ليل الأمسيات">
