@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpLeft,
@@ -672,6 +672,9 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoThumbnail, setVideoThumbnail] = useState("");
   const [videoNotice, setVideoNotice] = useState("");
+  const [videoProgress, setVideoProgress] = useState({ currentTime: 0, duration: 0, percent: 0 });
+  const [videoCompressing, setVideoCompressing] = useState(false);
+  const videoCompressionController = useRef<AbortController | null>(null);
   const [existingVideoUrl, setExistingVideoUrl] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [featured, setFeatured] = useState(false);
@@ -698,6 +701,10 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setMediaType("audio");
     setVideoFile(null);
     setVideoThumbnail("");
+    videoCompressionController.current?.abort();
+    videoCompressionController.current = null;
+    setVideoCompressing(false);
+    setVideoProgress({ currentTime: 0, duration: 0, percent: 0 });
     setVideoNotice("");
     setExistingVideoUrl(null);
     setYt("");
@@ -768,22 +775,35 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     finally { URL.revokeObjectURL(objectUrl); }
   };
   const chooseVideoFile = async (file: File | null) => {
+    videoCompressionController.current?.abort();
+    videoCompressionController.current = null;
     setVideoFile(null);
     setVideoThumbnail("");
     setVideoNotice("");
+    setVideoProgress({ currentTime: 0, duration: 0, percent: 0 });
     if (!file) return;
+    const controller = new AbortController();
+    videoCompressionController.current = controller;
+    setVideoCompressing(true);
     setBusy(true);
     setMessage("");
     try {
-      const compressed = await compressVideo(file);
+      const compressed = await compressVideo(file, {
+        signal: controller.signal,
+        onProgress: (progress) => setVideoProgress(progress),
+      });
       setVideoFile(compressed.file);
       setVideoThumbnail(compressed.thumbnailDataUrl);
       const savedMB = Math.max(0, Math.round((1 - compressed.file.size / compressed.originalSize) * 100));
-      setVideoNotice(`تم ضغط الفيديو إلى ${(compressed.file.size / (1024 * 1024)).toFixed(1)}MB${savedMB ? ` (توفير ${savedMB}%)` : ""} واستخراج صورة المعاينة تلقائيًا.`);
+      setVideoNotice(`اكتمل الضغط: ${(compressed.file.size / (1024 * 1024)).toFixed(1)}MB${savedMB ? ` (توفير ${savedMB}%)` : ""}، وتم استخراج صورة المعاينة.`);
       setDuration(compressed.duration);
     } catch (error) {
+      setVideoFile(null);
+      setVideoThumbnail("");
       setVideoNotice(error instanceof Error ? error.message : "تعذر ضغط الفيديو.");
     } finally {
+      if (videoCompressionController.current === controller) videoCompressionController.current = null;
+      setVideoCompressing(false);
       setBusy(false);
     }
   };
@@ -977,6 +997,17 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             <input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" disabled={busy} onChange={(event) => { void chooseVideoFile(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
             {videoFile && <small>{videoFile.name} · {(videoFile.size / (1024 * 1024)).toFixed(1)}MB · {duration}</small>}
             {existingVideoUrl && !videoFile && <small>يوجد فيديو مرفوع حاليًا. اترك الحقل كما هو للاحتفاظ به، أو اختر فيديو جديدًا لاستبداله.</small>}
+            {videoCompressing && (
+              <div className="video-compression-progress" role="status" aria-live="polite">
+                <div className="video-compression-progress-meta">
+                  <small>جارٍ ضغط الفيديو: {Math.round(videoProgress.percent)}%</small>
+                  <small>{Math.floor(videoProgress.currentTime)} / {Math.ceil(videoProgress.duration)} ثانية</small>
+                </div>
+                <progress value={videoProgress.percent} max={100} aria-label="تقدم ضغط الفيديو" />
+                <button type="button" className="admin-secondary video-compression-cancel" onClick={() => videoCompressionController.current?.abort()}>إلغاء الضغط</button>
+                <small>سيُلغى الضغط تلقائيًا إذا انتقلت إلى تبويب آخر أو أخفيت الصفحة؛ لمنع حفظ فيديو غير مكتمل.</small>
+              </div>
+            )}
             {videoNotice && <small role="status">{videoNotice}</small>}
           </label>}
           {mediaType === "audio" && <label className="wide">
