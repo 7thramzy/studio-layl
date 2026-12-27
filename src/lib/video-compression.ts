@@ -37,9 +37,14 @@ export async function compressVideo(input: File, options: VideoCompressionOption
   let recorder: MediaRecorder | null = null;
   let stream: MediaStream | null = null;
   let rejectPlaybackAbort: ((reason: DOMException) => void) | null = null;
+  const stopRecorder = () => {
+    const activeRecorder = recorder as MediaRecorder | null;
+    if (activeRecorder && activeRecorder.state === "recording") activeRecorder.stop();
+  };
+
   const onAbort = () => {
     video.pause();
-    if (recorder?.state === "recording") recorder.stop();
+    stopRecorder();
     rejectPlaybackAbort?.(abortError());
   };
   signal.addEventListener("abort", onAbort);
@@ -150,7 +155,7 @@ export async function compressVideo(input: File, options: VideoCompressionOption
       video.removeEventListener("timeupdate", reportProgress);
       rejectPlaybackAbort = null;
     }
-    if (recorder?.state === "recording") recorder.stop();
+    stopRecorder();
     const blob = await result;
     if (!blob.size) throw new Error("لم ينتج الضغط ملف فيديو صالحًا.");
     if (blob.size > 200 * 1024 * 1024) throw new Error("الفيديو بعد الضغط أكبر من الحد المسموح (200MB).");
@@ -163,7 +168,7 @@ export async function compressVideo(input: File, options: VideoCompressionOption
     document.removeEventListener("visibilitychange", abortWhenHidden);
     rejectPlaybackAbort = null;
     cancelAnimationFrame(animationFrame);
-    if (recorder?.state === "recording") recorder.stop();
+    stopRecorder();
     stream?.getTracks().forEach((track) => track.stop());
     audioContext?.close().catch(() => undefined);
     video.pause();
