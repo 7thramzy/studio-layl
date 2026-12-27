@@ -457,7 +457,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
       <section className="admin-content">
         <header className="admin-topbar">
           <div>
-            <span className="admin-kicker">استوديو ليل الأمسيات / الإدارة</span>
+            <span className="admin-kicker">استوديو ليل الأمسيات · لوحة التحكم</span>
             <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
           </div>
           <button type="button" className="admin-mobile-menu-trigger" onClick={() => setMobileNavOpen(true)} aria-label="فتح قائمة أقسام الإدارة" aria-expanded={mobileNavOpen}>
