@@ -1289,16 +1289,14 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               sizes="100vw"
             />
           </div>
+          <button
+            type="button"
+            className="hero-slide-link"
+            onClick={handleHeroAction}
+            aria-label={`${activeHeroSlide.title} — ${activeHeroSlide.ctaLabel}`}
+          />
           {theme === "light" && (
-            <>
-              <button
-                type="button"
-                className="hero-slide-link"
-                onClick={handleHeroAction}
-                aria-label={`${activeHeroSlide.title} — ${activeHeroSlide.ctaLabel}`}
-              />
-              <div className="hero-note-pill">تتغير البنرات تلقائيًا</div>
-            </>
+            <div className="hero-note-pill">تتغير البنرات تلقائيًا</div>
           )}
           <div className="hero-cinematic-content">
             <div className="hero-cinematic-copy">
