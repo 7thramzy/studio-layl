@@ -577,23 +577,29 @@ const HERO_FALLBACK: HeroSlideView[] = [
   },
 ];
 function TrackCard({
-  track, index, currency, isLiked, isPlaying, isLoadingPreview,
-  onToggleFavorite, onPlay, onDetails, onAddToCart,
+  track, index, currency, isLiked, isPlaying, isLoadingPreview, isVideoPreview,
+  onToggleFavorite, onPlay, onVideoPlay, onDetails, onAddToCart,
 }: {
   track: Track; index: number; currency: CurrencyCode; isLiked: boolean;
-  isPlaying: boolean; isLoadingPreview: boolean; onToggleFavorite: () => void;
-  onPlay: () => void; onDetails: () => void; onAddToCart: () => void;
+  isPlaying: boolean; isLoadingPreview: boolean; isVideoPreview: boolean; onToggleFavorite: () => void;
+  onPlay: () => void; onVideoPlay: () => void; onDetails: () => void; onAddToCart: () => void;
 }) {
   const coverSrc = track.coverImageUrl || getFallbackTrackCover(track, index);
+  const youtubeEmbedUrl = track.youtubeUrl ? getYouTubeEmbedUrl(track.youtubeUrl) : null;
+  const hasInlineVideo = track.mediaType === "video" || !!youtubeEmbedUrl;
   return (
     <article className="track motion-item" id={"w-" + track.id} key={track.id}>
-      <div className={track.mediaType === "video" ? "cover track-video-cover" : "cover"}>
-        {track.mediaType === "video" ? (
-          track.videoUrl ? <video className="track-card-video" src={track.videoUrl} controls playsInline preload="none" aria-label={`مشاهدة فيديو ${track.title}`} /> :
+      <div className={hasInlineVideo ? "cover track-video-cover" : "cover"}>
+        {track.mediaType === "video" && track.videoUrl ? (
+          <video className="track-card-video" src={track.videoUrl} controls playsInline preload="metadata" aria-label={`مشاهدة فيديو ${track.title}`} />
+        ) : youtubeEmbedUrl ? (
+          isVideoPreview ? <iframe className="track-card-video track-card-youtube" src={youtubeEmbedUrl} title={`مشاهدة فيديو ${track.title}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> :
+          <button type="button" className="track-video-launch" onClick={onVideoPlay} aria-label={`تشغيل فيديو ${track.title}`}><img className="track-cover-image" src={coverSrc} alt="" loading="lazy" decoding="async" /><span className="track-video-launch-icon"><Play size={28} fill="currentColor" /></span><span className="track-video-launch-label">مشاهدة الفيديو</span></button>
+        ) : track.mediaType === "video" ? (
           <div className="track-video-unavailable" role="status"><Play size={24} /><span>الفيديو غير متاح حالياً</span></div>
         ) : <img className="track-cover-image" src={coverSrc} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />}
         <span className="num">{String(index + 1).padStart(2, "0")}</span>
-        {track.mediaType !== "video" && <button className={isLoadingPreview ? "play is-loading" : "play"} onClick={onPlay} disabled={isLoadingPreview} aria-label={isLoadingPreview ? "جارٍ تحميل المعاينة" : isPlaying ? "إيقاف المعاينة" : "تشغيل المعاينة"} aria-busy={isLoadingPreview}>
+        {!hasInlineVideo && <button className={isLoadingPreview ? "play is-loading" : "play"} onClick={onPlay} disabled={isLoadingPreview} aria-label={isLoadingPreview ? "جارٍ تحميل المعاينة" : isPlaying ? "إيقاف المعاينة" : "تشغيل المعاينة"} aria-busy={isLoadingPreview}>
           {isLoadingPreview ? <LoaderCircle size={17} className="preview-spinner" /> : isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
         </button>}
         <button className={isLiked ? "heart liked" : "heart"} onClick={onToggleFavorite} aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}><Heart size={15} fill={isLiked ? "currentColor" : "none"} /></button>
@@ -647,7 +653,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   });
   const heroSlides: HeroSlideView[] = fetchedHeroSlides.length ? fetchedHeroSlides : HERO_FALLBACK;
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [youtubePreview, setYoutubePreview] = useState<{ title: string; embedUrl?: string; videoUrl?: string; poster?: string } | null>(null);
+  const [youtubeInlineId, setYoutubeInlineId] = useState<string | null>(null);
   const favoritesLoaded = useRef(false);
   const [category, setCategory] = useState(initialCategory ?? "الكل"),
     [search, setSearch] = useState(""),
@@ -895,16 +901,16 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     stop();
     setTime(0);
     setDur(0);
-    if (t.videoUrl) {
+    if (t.videoUrl && t.mediaType === "video") {
       setDock(null);
-      setYoutubePreview({ title: t.title, videoUrl: t.videoUrl, poster: t.videoThumbnailUrl ?? t.coverImageUrl });
+      setYoutubeInlineId(null);
       return;
     }
     if (!t.hasAudioPreview || !audio.current) {
       setDock(null);
       if (!t.hasAudioPreview && t.youtubeUrl) {
         const embedUrl = getYouTubeEmbedUrl(t.youtubeUrl);
-        if (embedUrl) setYoutubePreview({ title: t.title, embedUrl });
+        if (embedUrl) setYoutubeInlineId((current) => current === t.id ? null : t.id);
         else notify("هذا الرابط لا يشير إلى مقطع يوتيوب مباشر. أضف رابط فيديو محددًا لعرضه داخل الموقع.");
         return;
       }
@@ -1072,21 +1078,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             localStorage.setItem(`layl-position-${cur.id}`, String(e.currentTarget.currentTime));
         }}
       />
-      <DialogPrimitive.Root open={!!youtubePreview} onOpenChange={(open) => !open && setYoutubePreview(null)}>
-        <DialogPrimitive.Portal>
-          {youtubePreview && <DialogPrimitive.Overlay className="dialog-overlay" />}
-          {youtubePreview && <DialogPrimitive.Content className="youtube-preview-dialog dialog-content" aria-describedby="youtube-preview-description">
-            <header className="youtube-preview-header">
-              <DialogPrimitive.Title>{youtubePreview.title}</DialogPrimitive.Title>
-              <DialogPrimitive.Close asChild><button type="button" aria-label="إغلاق معاينة يوتيوب"><X size={20} /></button></DialogPrimitive.Close>
-            </header>
-            <p id="youtube-preview-description" className="sr-only">مشغل فيديو يوتيوب مضمّن.</p>
-            <div className="youtube-preview-frame">
-              {youtubePreview.videoUrl ? <video src={youtubePreview.videoUrl} poster={youtubePreview.poster} controls playsInline preload="metadata" aria-label={"معاينة " + youtubePreview.title} /> : <iframe src={youtubePreview.embedUrl} title={"معاينة " + youtubePreview.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
-            </div>
-          </DialogPrimitive.Content>}
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+
       <header className="top">
         <button
           type="button"
@@ -1464,9 +1456,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <div className="empty best-seller-loading"><b>{loadingTracks ? "جارٍ تحميل الأعمال..." : "لا توجد أعمال متاحة حالياً"}</b></div>
               ) : [...tracks].sort((a, b) => b.plays - a.plays).slice(0, 8).map((track, index) => (
                 <TrackCard key={track.id} track={track} index={index} currency={currency}
-                  isLiked={favorites.includes(track.id)} isPlaying={playing === track.id} isLoadingPreview={previewLoadingId === track.id}
+                  isLiked={favorites.includes(track.id)} isPlaying={playing === track.id} isLoadingPreview={previewLoadingId === track.id} isVideoPreview={youtubeInlineId === track.id}
                   onToggleFavorite={() => setFavorites((old) => old.includes(track.id) ? old.filter((id) => id !== track.id) : [...old, track.id])}
-                  onPlay={() => play(track)} onDetails={() => setDetailsFor(track)} onAddToCart={() => addToCart(track)} />
+                  onPlay={() => play(track)} onVideoPlay={() => { stop(); setYoutubeInlineId((current) => current === track.id ? null : track.id); }} onDetails={() => setDetailsFor(track)} onAddToCart={() => addToCart(track)} />
               ))}
             </div>
           </section>
@@ -1747,9 +1739,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="cards motion-stagger">
             {visible.slice(0, visibleCount).map((t, i) => (
               <TrackCard key={t.id} track={t} index={i} currency={currency}
-                isLiked={favorites.includes(t.id)} isPlaying={playing === t.id} isLoadingPreview={previewLoadingId === t.id}
+                isLiked={favorites.includes(t.id)} isPlaying={playing === t.id} isLoadingPreview={previewLoadingId === t.id} isVideoPreview={youtubeInlineId === t.id}
                 onToggleFavorite={() => setFavorites((old) => old.includes(t.id) ? old.filter((id) => id !== t.id) : [...old, t.id])}
-                onPlay={() => play(t)} onDetails={() => setDetailsFor(t)} onAddToCart={() => addToCart(t)} />
+                onPlay={() => play(t)} onVideoPlay={() => { stop(); setYoutubeInlineId((current) => current === t.id ? null : t.id); }} onDetails={() => setDetailsFor(t)} onAddToCart={() => addToCart(t)} />
             ))}
             {loadingTracks && (
               <div className="empty">
