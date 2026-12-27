@@ -80,9 +80,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "استوديو ليل الأمسيات | زفات وشيلات" },
       { name: "description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
       { name: "author", content: "استوديو ليل الأمسيات" },
-      { property: "og:title", content: "استوديو ليل الامسيات زفات و شيلات" },
+      { property: "og:title", content: "استوديو ليل الأمسيات | زفات وشيلات" },
       { property: "og:description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
-      { name: "twitter:title", content: "استوديو ليل الامسيات زفات و شيلات" },
+      { name: "twitter:title", content: "استوديو ليل الأمسيات | زفات وشيلات" },
       { name: "twitter:description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -161,7 +161,7 @@ function RootShell({ children }: { children: ReactNode }) {
         `}</style>
       </head>
       <body>
-        <div id="layl-splash" role="status" aria-label="جارٍ تحميل استوديو ليل">
+        <div id="layl-splash" role="status" aria-label="جارٍ تحميل استوديو ليل الأمسيات">
           <div className="splash-inner">
             <img src="/logo.webp" alt="شعار استوديو ليل الأمسيات" width="92" height="92" />
             <span>استوديو ليل الأمسيات</span>
