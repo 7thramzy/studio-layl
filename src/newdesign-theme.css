@@ -3093,3 +3093,34 @@ button, a, input, select, textarea {
   :root:not(.__unused) .track-details-modal .detail-actions { grid-template-columns: minmax(0, 1fr); }
   :root:not(.__unused) .track-details-modal .detail-actions > * { min-height: 42px; }
 }
+
+
+:root:not(.__unused) .best-seller-art-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+:root:not(.__unused) .best-seller-art-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:root:not(.__unused) .best-seller-art-image .best-seller-play {
+  position: absolute;
+  inset: auto 10px 10px auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 50%;
+  background: rgba(20,20,20,.72);
+  color: #fff;
+}
