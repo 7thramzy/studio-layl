@@ -1434,16 +1434,18 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
                 return (
                 <article className="best-seller-card" key={track.id}>
-                  <button className={track.mediaType === "video" ? "best-seller-art has-video" : "best-seller-art"} onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
+                  <div className={track.mediaType === "video" ? "best-seller-art has-video" : "best-seller-art"}>
                     {track.mediaType === "video" && track.videoUrl ? (
-                      <video src={track.videoUrl} muted playsInline preload="none" aria-label={`فيديو ${track.title}`} />
+                      <video src={track.videoUrl} controls muted playsInline preload="none" aria-label={`مشاهدة فيديو ${track.title}`} />
                     ) : track.mediaType === "video" ? (
-                      <span className="video-placeholder"><Play size={18} /> فيديو</span>
+                      <span className="video-placeholder">الفيديو غير متاح حالياً</span>
                     ) : (
-                      <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
+                      <button type="button" className="best-seller-art-image" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
+                        <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
+                        <span className="best-seller-play"><Play size={14} fill="currentColor" /></span>
+                      </button>
                     )}
-                    <span className="best-seller-play"><Play size={14} fill="currentColor" /></span>
-                  </button>
+                  </div>
                   <b>{track.title}</b>
                   <small>{track.artist} · {track.category}</small>
                   <TrackPrice track={track} currency={currency} compact />
