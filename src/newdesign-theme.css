@@ -3020,3 +3020,76 @@ button, a, input, select, textarea {
   z-index: 2;
   pointer-events: none;
 }
+
+
+/* Brand system: restrained champagne-gold accents, consistent surfaces and readable contrast. */
+:root {
+  --layl-gold: #c5a46d;
+  --layl-gold-deep: #9b7947;
+  --layl-ink: #171719;
+  --layl-paper: #fffdfa;
+}
+:root:not(.__unused) .section-head h2,
+:root:not(.__unused) .newdesign-intro h1 { letter-spacing: -.035em; }
+:root:not(.__unused) .section-head .eyebrow,
+:root:not(.__unused) .newdesign-intro .eyebrow { color: var(--layl-gold-deep); }
+:root:not(.__unused) .best-seller-card {
+  border: 1px solid color-mix(in srgb, var(--layl-gold) 24%, transparent);
+  border-radius: 14px; overflow: hidden; background: var(--layl-paper);
+  box-shadow: 0 8px 24px rgba(25, 22, 17, .055);
+}
+:root:not(.__unused) .best-seller-art {
+  position: relative; display: block; overflow: hidden;
+  aspect-ratio: 16 / 9; background: var(--layl-ink);
+}
+:root:not(.__unused) .best-seller-art img,
+:root:not(.__unused) .best-seller-art video {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+:root:not(.__unused) .best-seller-art.has-video video { object-fit: contain; }
+:root:not(.__unused) .best-seller-art .best-seller-play {
+  position: absolute; inset: auto 10px 10px auto; display: grid; place-items: center;
+  width: 34px; height: 34px; border: 1px solid rgba(255,255,255,.35);
+  border-radius: 50%; background: rgba(20,20,20,.72); color: #fff; pointer-events: none;
+}
+:root:not(.__unused) .best-seller-art .video-placeholder {
+  display: flex; width: 100%; height: 100%; align-items: center; justify-content: center;
+  gap: 8px; color: #f2dfbd; font-size: 12px;
+}
+:root:not(.__unused) .best-seller-card > b {
+  display: -webkit-box; min-height: 2.8em; overflow: hidden;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.4;
+}
+:root:not(.__unused) .track-detail-video {
+  display: block; width: 100%; max-height: min(58vh, 520px);
+  aspect-ratio: 16 / 9; margin-top: 10px; border-radius: 10px;
+  background: #101012; object-fit: contain;
+}
+:root:not(.__unused) .track-detail-video.video-placeholder {
+  display: grid; min-height: 180px; place-items: center; color: #f2dfbd; font-size: 13px;
+}
+:root:not(.__unused) .track-details-modal .detail-actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px;
+}
+:root:not(.__unused) .track-details-modal .detail-actions > * {
+  min-width: 0; min-height: 44px; justify-content: center;
+}
+:root:not(.__unused) .track-details-modal .detail-meta { display: flex; flex-wrap: wrap; gap: 7px; }
+:root:not(.__unused) .track-details-modal .detail-meta > span {
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); font-size: 11px;
+}
+:root:not(.__unused) button:focus-visible,
+:root:not(.__unused) a:focus-visible,
+:root:not(.__unused) input:focus-visible,
+:root:not(.__unused) select:focus-visible,
+:root:not(.__unused) textarea:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--layl-gold) 72%, white); outline-offset: 2px;
+}
+:root:not(.__unused) .section,
+:root:not(.__unused) .newdesign-intro { scroll-margin-top: 88px; }
+@media (max-width: 600px) {
+  :root:not(.__unused) .best-seller-card { border-radius: 11px; }
+  :root:not(.__unused) .track-details-modal .detail-actions { grid-template-columns: minmax(0, 1fr); }
+  :root:not(.__unused) .track-details-modal .detail-actions > * { min-height: 42px; }
+}
