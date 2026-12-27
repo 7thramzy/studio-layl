@@ -1008,6 +1008,20 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   };
   return (
     <div className="shell">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "MusicStore",
+            name: "استوديو ليل الأمسيات",
+            url: "https://studio-layl.vercel.app/",
+            logo: "https://studio-layl.vercel.app/logo.webp",
+            description: "زفات وشيلات خاصة تُنفّذ بالأسماء وتفاصيل المناسبات.",
+            inLanguage: "ar",
+          }),
+        }}
+      />
       <audio
         ref={audio}
         preload="none"
@@ -1386,9 +1400,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
         {tracks.length > 0 && (
-          <section className="section best-sellers motion-reveal" aria-label="أحدث الزفات والأكثر استماعاً" data-reveal>
+          <section className="section best-sellers motion-reveal" aria-label="أحدث الزفات" data-reveal>
             <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>أحدث الزفات و<em>الأكثر استماعاً</em></h2></div>
+              <div><div className="eyebrow"><i /> وصل حديثاً</div><h2>أحدث <em>الزفات والأعمال</em></h2></div>
               <div className="section-head-actions">
                 <button
                   type="button"
@@ -1416,13 +1430,19 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               </div>
             </div>
             <div className="best-seller-track" ref={bestSellerTrackRef}>
-              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track, index) => {
+              {[...tracks].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 8).map((track, index) => {
                 const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
                 return (
                 <article className="best-seller-card" key={track.id}>
-                  <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
-                    <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
-                    <span><Play size={14} fill="currentColor" /></span>
+                  <button className={track.mediaType === "video" ? "best-seller-art has-video" : "best-seller-art"} onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
+                    {track.mediaType === "video" && track.videoUrl ? (
+                      <video src={track.videoUrl} muted playsInline preload="none" aria-label={`فيديو ${track.title}`} />
+                    ) : track.mediaType === "video" ? (
+                      <span className="video-placeholder"><Play size={18} /> فيديو</span>
+                    ) : (
+                      <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
+                    )}
+                    <span className="best-seller-play"><Play size={14} fill="currentColor" /></span>
                   </button>
                   <b>{track.title}</b>
                   <small>{track.artist} · {track.category}</small>
@@ -2353,12 +2373,25 @@ function TrackDetailsModal({
           <X />
         </button>
         <DialogPrimitive.Title className="eyebrow"><i /> تفاصيل العمل</DialogPrimitive.Title>
-        <p id="track-details-description" className="sr-only">تفاصيل العمل الصوتي وخيارات الطلب.</p>
-        <img
-          src={detailCover}
-          alt={track.title}
-          style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, marginTop: 10 }}
-        />
+        <p id="track-details-description" className="sr-only">تفاصيل العمل وخيارات الطلب.</p>
+        {track.mediaType === "video" && track.videoUrl ? (
+          <video
+            className="track-detail-video"
+            src={track.videoUrl}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={`مشاهدة فيديو ${track.title}`}
+          />
+        ) : track.mediaType === "video" ? (
+          <div className="track-detail-video video-placeholder" role="status">الفيديو غير متاح حالياً</div>
+        ) : (
+          <img
+            src={detailCover}
+            alt={track.title}
+            style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, marginTop: 10 }}
+          />
+        )}
         <h2>{track.title}</h2>
         <p className="detail-artist">{track.artist}</p>
         <div className="detail-meta">
@@ -2375,10 +2408,12 @@ function TrackDetailsModal({
           ))}
         </div>
         <div className="detail-actions">
-          <button className="gold-btn" onClick={play}>
-            {playing ? <Pause size={15} /> : <Play size={15} />}
-            {playing ? "إيقاف المعاينة" : "استمع إلى المعاينة"}
-          </button>
+          {track.mediaType !== "video" && (
+            <button className="gold-btn" onClick={play}>
+              {playing ? <Pause size={15} /> : <Play size={15} />}
+              {playing ? "إيقاف المعاينة" : "استمع إلى المعاينة"}
+            </button>
+          )}
           <button
             className="gold-btn"
             onClick={() => {
