@@ -6,7 +6,7 @@ export const Route = createFileRoute("/")({
     links: [{ rel: "canonical", href: "https://studio-layl.vercel.app/" }],
     meta: [
       { title: "استوديو ليل | زفات وشيلات الخليج والسعودية" },
-      { name: "description", content: "استوديو ليل — زفات وشيلات بتفاصيل تصنع لحظتكم." },
+      { name: "description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
       { property: "og:title", content: "استوديو ليل | زفات وشيلات الخليج والسعودية" },
       { property: "og:description", content: "استوديو ليل — زفات وشيلات بتفاصيل تصنع لحظتكم." },
       { property: "og:type", content: "website" },
