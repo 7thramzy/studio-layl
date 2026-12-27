@@ -495,14 +495,14 @@ const greeting = () => {
     ? "صباح يحمل لكم بداية جميلة"
     : h < 17
       ? "مساء يليق بتفاصيلكم"
-      : "ليلتكم أجمل مع استوديو ليل";
+      : "ليلتكم أجمل مع استوديو ليل الأمسيات";
 };
 type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
 
 const HERO_FALLBACK: HeroSlideView[] = [
   {
     id: "fallback-luxury",
-    kicker: "زفات استوديو ليل",
+    kicker: "زفات استوديو ليل الأمسيات",
     title: "متجرك الأول للزفات الخاصة.",
     body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
     ctaLabel: "اكتشف الزفات",
@@ -539,7 +539,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
   },
   {
     id: "fallback-sheilat",
-    kicker: "شيلات استوديو ليل",
+    kicker: "شيلات استوديو ليل الأمسيات",
     title: "صمّم شيلتك بأجمل الأصوات.",
     body: "شيلات زواج، تخرج، مواليد، ترقية، وتقاعد تُنفّذ بالأسماء وبأعلى جودة.",
     ctaLabel: "استكشف الشيلات",
@@ -1042,12 +1042,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </DialogPrimitive.Content>}
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
-      <div className="newdesign-announcement">
-        <span>زفات وشيلات خاصة لأرقى مناسبات الخليج • الطلب عبر الموقع أو</span>
-        <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer" dir="ltr">
-          +966505174857 <MessageCircle size={13} />
-        </a>
-      </div>
       <header className="top">
         <button
           type="button"
@@ -1063,13 +1057,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <img
             className="brand-logo"
             src="/logo.webp"
-            alt="شعار استوديو ليل"
+            alt="شعار استوديو ليل الأمسيات"
             width={52}
             height={52}
           />
           <span>
-            <b>استوديو ليل</b>
-            <small>STUDIO LAYL</small>
+            <b>استوديو ليل الأمسيات</b>
           </span>
         </a>
         <nav id="primary-navigation" aria-label="التنقل الرئيسي" className={menu ? "nav open" : "nav"}>
@@ -1238,7 +1231,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           id="home"
           onMouseEnter={() => setHeroPaused(true)}
           onMouseLeave={() => setHeroPaused(false)}
-          aria-label="واجهة استوديو ليل"
+          aria-label="واجهة استوديو ليل الأمسيات"
         >
           <div className="hero-cinematic-backdrop" aria-hidden="true">
             <img
@@ -1316,9 +1309,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
 
             <div className="hero-cinematic-side">
               <div className="hero-cinematic-brand">
-                <img src="/logo.webp" alt="استوديو ليل" width={62} height={62} />
-                <span>STUDIO LAYL</span>
-                <small>YOUR MOMENT · OUR SOUND</small>
+                <img src="/logo.webp" alt="شعار استوديو ليل الأمسيات" width={62} height={62} />
+                <span>استوديو ليل الأمسيات</span>
               </div>
               {activeHeroTrack ? (
                 <div className="hero-audio-card">
@@ -1393,8 +1385,57 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
-        <section className="newdesign-intro" aria-label="عن استوديو ليل">
-          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل</div>
+        {tracks.length > 0 && (
+          <section className="section best-sellers motion-reveal" aria-label="أحدث الزفات والأكثر استماعاً" data-reveal>
+            <div className="section-head">
+              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>أحدث الزفات و<em>الأكثر استماعاً</em></h2></div>
+              <div className="section-head-actions">
+                <button
+                  type="button"
+                  className="pill-link-btn"
+                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all" })}
+                >
+                  عرض الكل
+                </button>
+                <button
+                  type="button"
+                  className="carousel-arrow-btn"
+                  onClick={() => scrollCarousel(bestSellerTrackRef, 320)}
+                  aria-label="الأعمال السابقة"
+                >
+                  <ChevronRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="carousel-arrow-btn"
+                  onClick={() => scrollCarousel(bestSellerTrackRef, -320)}
+                  aria-label="الأعمال التالية"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="best-seller-track" ref={bestSellerTrackRef}>
+              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track, index) => {
+                const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
+                return (
+                <article className="best-seller-card" key={track.id}>
+                  <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
+                    <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
+                    <span><Play size={14} fill="currentColor" /></span>
+                  </button>
+                  <b>{track.title}</b>
+                  <small>{track.artist} · {track.category}</small>
+                  <TrackPrice track={track} currency={currency} compact />
+                  <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
+                </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+        <section className="newdesign-intro" aria-label="عن استوديو ليل الأمسيات">
+          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل الأمسيات</div>
           <h1>ليلتك تستحق زفّة استثنائية</h1>
           <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
           <div className="newdesign-intro-actions">
@@ -1521,55 +1562,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
 
-        {tracks.length > 0 && (
-          <section className="section best-sellers motion-reveal" aria-label="الأكثر تميزاً ومبيعاً" data-reveal>
-            <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
-              <div className="section-head-actions">
-                <button
-                  type="button"
-                  className="pill-link-btn"
-                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all" })}
-                >
-                  عرض الكل
-                </button>
-                <button
-                  type="button"
-                  className="carousel-arrow-btn"
-                  onClick={() => scrollCarousel(bestSellerTrackRef, 320)}
-                  aria-label="الأعمال السابقة"
-                >
-                  <ChevronRight size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="carousel-arrow-btn"
-                  onClick={() => scrollCarousel(bestSellerTrackRef, -320)}
-                  aria-label="الأعمال التالية"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-              </div>
-            </div>
-            <div className="best-seller-track" ref={bestSellerTrackRef}>
-              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track, index) => {
-                const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
-                return (
-                <article className="best-seller-card" key={track.id}>
-                  <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
-                    <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
-                    <span><Play size={14} fill="currentColor" /></span>
-                  </button>
-                  <b>{track.title}</b>
-                  <small>{track.artist} · {track.category}</small>
-                  <TrackPrice track={track} currency={currency} compact />
-                  <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
-                </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
+
 
         <section className="promo-banner-wrap motion-reveal" aria-label="زفاتكم بدون توتر" data-reveal>
           <button
@@ -1591,7 +1584,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
               </div>
               <h2>
-                {initialCategory ? <> {initialCategory} <em>استوديو ليل</em></> : <>أعمال تلامس <em>الإحساس</em></>}
+                {initialCategory ? <> {initialCategory} <em>استوديو ليل الأمسيات</em></> : <>أعمال تلامس <em>الإحساس</em></>}
               </h2>
             </div>
             <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
@@ -1600,7 +1593,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
               <div className="discount-announcement-icon"><Sparkles size={21} /></div>
               <div className="discount-announcement-copy">
-                <strong>عروض وخصومات استوديو ليل</strong>
+                <strong>عروض وخصومات استوديو ليل الأمسيات</strong>
                 <span>خصومات فعلية على {discountedTracks.length.toLocaleString("en-US")} من الأعمال المختارة. اطّلع على السعر قبل وبعد التخفيض.</span>
               </div>
               <button
@@ -1718,16 +1711,35 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="cards motion-stagger">
             {visible.slice(0, visibleCount).map((t, i) => {
               const coverSrc = t.coverImageUrl || getFallbackTrackCover(t, i);
-              const primaryVersion = t.versions[0] ? VL[t.versions[0]] : null;
               const isLiked = favorites.includes(t.id);
               return (
               <article className="track motion-item" id={"w-" + t.id} key={t.id}>
-                <div className="cover">
-                  <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />
+                <div className={t.mediaType === "video" ? "cover track-video-cover" : "cover"}>
+                  {t.mediaType === "video" ? (
+                    t.videoUrl ? (
+                      <video
+                        className="track-card-video"
+                        src={t.videoUrl}
+                        controls
+                        playsInline
+                        preload="none"
+                        aria-label={`مشاهدة فيديو ${t.title}`}
+                      />
+                    ) : (
+                      <div className="track-video-unavailable" role="status">
+                        <Play size={24} />
+                        <span>الفيديو غير متاح حالياً</span>
+                      </div>
+                    )
+                  ) : (
+                    <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />
+                  )}
                   <span className="num">{String(i + 1).padStart(2, "0")}</span>
-                  <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
-                    {playing === t.id ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
-                  </button>
+                  {t.mediaType !== "video" && (
+                    <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
+                      {playing === t.id ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+                    </button>
+                  )}
                   <button
                     className={isLiked ? "heart liked" : "heart"}
                     onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
@@ -1736,7 +1748,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
                   </button>
                   {t.featured && <span className="featured">جديد</span>}
-                  {primaryVersion && <span className="track-version-pill">نسخة {primaryVersion}</span>}
                 </div>
                 <div className="track-info">
                   <div className="track-meta">
@@ -1749,7 +1760,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     <div className="track-chord-actions">
                       <div className="track-actions">
                         <button type="button" className="details-pill" onClick={() => setDetailsFor(t)}>
-                          عرض التفاصيل
+                          التفاصيل
                         </button>
                       </div>
                       <div className="track-chord-icon-row">
@@ -1866,7 +1877,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> المعاينات الموسيقية</div>
-              <h2>استمع لأجواء <em>استوديو ليل</em></h2>
+              <h2>استمع لأجواء <em>استوديو ليل الأمسيات</em></h2>
             </div>
             <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
           </div>
@@ -1947,7 +1958,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <br />
             كلما عادت الذاكرة إلى تلك الليلة.
           </p>
-          <small>استوديو ليل — نصنع صوت لحظتكم</small>
+          <small>استوديو ليل الأمسيات — نصنع صوت لحظتكم</small>
         </section>
         <Reviews />
         </>}
@@ -1958,13 +1969,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <img
               className="brand-logo"
               src="/logo.webp"
-              alt="شعار استوديو ليل"
+              alt="شعار استوديو ليل الأمسيات"
               width={48}
               height={48}
             />
             <span>
-              <b>استوديو ليل</b>
-              <small>STUDIO LAYL</small>
+              <b>استوديو ليل الأمسيات</b>
             </span>
           </a>
           <div className="footer-intro">
@@ -2011,7 +2021,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} استوديو ليل — جميع الحقوق محفوظة.</span>
+          <span>© {new Date().getFullYear()} استوديو ليل الأمسيات — جميع الحقوق محفوظة.</span>
           <span>الأسعار بالريال السعودي الأساس • العملات الأخرى للعرض التقريبي.</span>
         </div>
       </footer>
@@ -2552,7 +2562,7 @@ function RequestModal({
       }
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("en-US")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("en-US")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليل\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليل الأمسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
@@ -2800,7 +2810,7 @@ function Reviews() {
           <div className="eyebrow"><i /> تجارب العملاء</div>
           <h2 id="testimonials-title">كلمات <em>تبقى</em></h2>
         </div>
-        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليل.</p>
+        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع استوديو ليل الأمسيات.</p>
       </div>
       <div className="testimonial-grid">
         {reviews.map((review) => (

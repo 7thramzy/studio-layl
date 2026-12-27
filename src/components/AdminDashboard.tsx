@@ -241,7 +241,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
         <a href="/" className="admin-brand">
           <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
           <span>
-            STUDIO LAYL <small>ADMIN</small>
+            استوديو ليل الأمسيات <small>الإدارة</small>
           </span>
         </a>
         <a href="/" className="admin-back-link">
@@ -252,7 +252,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
         <a href="/" className="admin-brand">
           <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
           <span>
-            STUDIO LAYL <small>ADMIN CONSOLE</small>
+            استوديو ليل الأمسيات <small>لوحة الإدارة</small>
           </span>
         </a>
         <div className="admin-sidebar-rule" />
@@ -304,7 +304,7 @@ function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void 
       <div className="admin-login-mark">
         <ShieldCheck size={22} />
       </div>
-      <div className="admin-kicker">مساحة خاصة · STUDIO LAYL</div>
+      <div className="admin-kicker">مساحة خاصة · استوديو ليل الأمسيات</div>
       <h1>مرحبًا بك في لوحة الإدارة</h1>
       <p>أدر مكتبة الاستوديو والطلبات وآراء العملاء من مساحة واحدة هادئة وواضحة.</p>
       <div className="admin-login-form">
@@ -457,7 +457,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
       <section className="admin-content">
         <header className="admin-topbar">
           <div>
-            <span className="admin-kicker">STUDIO LAYL / ADMIN</span>
+            <span className="admin-kicker">استوديو ليل الأمسيات / الإدارة</span>
             <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
           </div>
           <button type="button" className="admin-mobile-menu-trigger" onClick={() => setMobileNavOpen(true)} aria-label="فتح قائمة أقسام الإدارة" aria-expanded={mobileNavOpen}>
