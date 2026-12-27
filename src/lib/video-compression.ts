@@ -1,9 +1,21 @@
 export type CompressedVideo = { file: File; duration: string; thumbnailDataUrl: string; originalSize: number };
+export type VideoCompressionProgress = { currentTime: number; duration: number; percent: number };
+export type VideoCompressionOptions = {
+  signal?: AbortSignal;
+  onProgress?: (progress: VideoCompressionProgress) => void;
+};
 
-export async function compressVideo(input: File): Promise<CompressedVideo> {
+function abortError(message = "تم إلغاء ضغط الفيديو."): DOMException {
+  return new DOMException(message, "AbortError");
+}
+
+export async function compressVideo(input: File, options: VideoCompressionOptions = {}): Promise<CompressedVideo> {
+  const { signal, onProgress } = options;
   if (!input.type.startsWith("video/")) throw new Error("اختر ملف فيديو صالحًا.");
   if (input.size > 300 * 1024 * 1024) throw new Error("حجم الفيديو الأصلي يتجاوز 300MB.");
   if (typeof MediaRecorder === "undefined") throw new Error("المتصفح لا يدعم ضغط الفيديو. استخدم Chrome أو Edge حديثًا.");
+  if (signal?.aborted) throw abortError();
+
   const sourceUrl = URL.createObjectURL(input);
   const video = document.createElement("video");
   video.preload = "auto";
@@ -14,10 +26,30 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
   let animationFrame = 0;
   let recorder: MediaRecorder | null = null;
   let stream: MediaStream | null = null;
+  let abortPlayback: (() => void) | null = null;
+  const reportProgress = () => {
+    if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+    const currentTime = Math.min(video.currentTime, video.duration);
+    onProgress?.({ currentTime, duration: video.duration, percent: Math.min(100, Math.max(0, currentTime / video.duration * 100)) });
+  };
+  const handleVisibility = () => {
+    if (document.visibilityState === "hidden") abortPlayback?.();
+  };
+
   try {
     await new Promise<void>((resolve, reject) => {
-      video.onloadedmetadata = () => resolve();
-      video.onerror = () => reject(new Error("تعذر قراءة الفيديو. تأكد من سلامة الملف."));
+      const cleanup = () => {
+        video.removeEventListener("loadedmetadata", loaded);
+        video.removeEventListener("error", failed);
+        signal?.removeEventListener("abort", aborted);
+      };
+      const loaded = () => { cleanup(); resolve(); };
+      const failed = () => { cleanup(); reject(new Error("تعذر قراءة الفيديو. تأكد من سلامة الملف.")); };
+      const aborted = () => { cleanup(); reject(abortError()); };
+      video.addEventListener("loadedmetadata", loaded, { once: true });
+      video.addEventListener("error", failed, { once: true });
+      signal?.addEventListener("abort", aborted, { once: true });
+      if (signal?.aborted) aborted();
     });
     if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error("تعذر تحديد مدة الفيديو.");
     if (video.duration > 15 * 60) throw new Error("الحد الأقصى لمدة الفيديو هو 15 دقيقة.");
@@ -31,8 +63,9 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
     if (!context) throw new Error("تعذر تجهيز مساحة ضغط الفيديو.");
     const seek = (time: number) => new Promise<void>((resolve, reject) => {
       const done = () => { video.removeEventListener("seeked", done); resolve(); };
+      const failed = () => reject(new Error("تعذر استخراج صورة الفيديو."));
       video.addEventListener("seeked", done, { once: true });
-      video.addEventListener("error", () => reject(new Error("تعذر استخراج صورة الفيديو.")), { once: true });
+      video.addEventListener("error", failed, { once: true });
       video.currentTime = Math.min(time, Math.max(0, video.duration - 0.1));
     });
     await seek(Math.min(1, video.duration / 3));
@@ -51,6 +84,18 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
     await audioContext.resume();
     const output = new MediaStream([...stream.getVideoTracks(), ...audioTracks]);
     const chunks: BlobPart[] = [];
+    let rejectAbort!: (reason: DOMException) => void;
+    const aborted = new Promise<never>((_, reject) => { rejectAbort = reject; });
+    const onAbort = () => {
+      video.pause();
+      if (recorder?.state === "recording") recorder.stop();
+      rejectAbort(abortError());
+    };
+    abortPlayback = onAbort;
+    signal?.addEventListener("abort", onAbort, { once: true });
+    document.addEventListener("visibilitychange", handleVisibility);
+    if (document.visibilityState === "hidden") onAbort();
+
     const result = new Promise<Blob>((resolve, reject) => {
       recorder = new MediaRecorder(output, { mimeType, videoBitsPerSecond: 1_200_000, audioBitsPerSecond: 96_000 });
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
@@ -61,24 +106,33 @@ export async function compressVideo(input: File): Promise<CompressedVideo> {
     const draw = () => {
       if (video.ended || video.paused) return;
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      reportProgress();
       animationFrame = requestAnimationFrame(draw);
     };
-    const playbackEnded = new Promise<void>((resolve) => { video.onended = () => resolve(); });
-    await video.play();
-    video.muted = false;
-    draw();
-    await playbackEnded;
-    const activeRecorder = recorder as MediaRecorder | null;
-    if (activeRecorder?.state === "recording") activeRecorder.stop();
+    const playbackEnded = new Promise<void>((resolve) => { video.onended = () => { reportProgress(); resolve(); }; });
+    video.addEventListener("timeupdate", reportProgress);
+    try {
+      video.muted = false;
+      await video.play();
+      draw();
+      await Promise.race([playbackEnded, aborted]);
+    } finally {
+      video.removeEventListener("timeupdate", reportProgress);
+      signal?.removeEventListener("abort", onAbort);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      abortPlayback = null;
+    }
+    if (recorder?.state === "recording") recorder.stop();
     const blob = await result;
     if (!blob.size) throw new Error("لم ينتج الضغط ملف فيديو صالحًا.");
     if (blob.size > 200 * 1024 * 1024) throw new Error("الفيديو بعد الضغط أكبر من الحد المسموح (200MB).");
     const file = new File([blob], input.name.replace(/\.[^.]+$/, "") + ".webm", { type: "video/webm" });
+    onProgress?.({ currentTime: video.duration, duration: video.duration, percent: 100 });
     return { file, duration, thumbnailDataUrl, originalSize: input.size };
   } finally {
+    abortPlayback = null;
     cancelAnimationFrame(animationFrame);
-    const finalRecorder = recorder as MediaRecorder | null;
-    if (finalRecorder?.state === "recording") finalRecorder.stop();
+    if (recorder?.state === "recording") recorder.stop();
     stream?.getTracks().forEach((track) => track.stop());
     audioContext?.close().catch(() => undefined);
     video.pause();
