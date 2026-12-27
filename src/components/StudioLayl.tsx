@@ -1042,12 +1042,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </DialogPrimitive.Content>}
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
-      <div className="newdesign-announcement">
-        <span>زفات وشيلات خاصة لأرقى مناسبات الخليج • الطلب عبر الموقع أو</span>
-        <a href="https://wa.me/966505174857" target="_blank" rel="noopener noreferrer" dir="ltr">
-          +966505174857 <MessageCircle size={13} />
-        </a>
-      </div>
       <header className="top">
         <button
           type="button"
@@ -1068,8 +1062,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             height={52}
           />
           <span>
-            <b>استوديو ليل</b>
-            <small>STUDIO LAYL</small>
+            <b>استوديو ليل الأمسيات</b>
           </span>
         </a>
         <nav id="primary-navigation" aria-label="التنقل الرئيسي" className={menu ? "nav open" : "nav"}>
@@ -1393,6 +1386,55 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
+        {tracks.length > 0 && (
+          <section className="section best-sellers motion-reveal" aria-label="الأكثر تميزاً ومبيعاً" data-reveal>
+            <div className="section-head">
+              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
+              <div className="section-head-actions">
+                <button
+                  type="button"
+                  className="pill-link-btn"
+                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all" })}
+                >
+                  عرض الكل
+                </button>
+                <button
+                  type="button"
+                  className="carousel-arrow-btn"
+                  onClick={() => scrollCarousel(bestSellerTrackRef, 320)}
+                  aria-label="الأعمال السابقة"
+                >
+                  <ChevronRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="carousel-arrow-btn"
+                  onClick={() => scrollCarousel(bestSellerTrackRef, -320)}
+                  aria-label="الأعمال التالية"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="best-seller-track" ref={bestSellerTrackRef}>
+              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track, index) => {
+                const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
+                return (
+                <article className="best-seller-card" key={track.id}>
+                  <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
+                    <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
+                    <span><Play size={14} fill="currentColor" /></span>
+                  </button>
+                  <b>{track.title}</b>
+                  <small>{track.artist} · {track.category}</small>
+                  <TrackPrice track={track} currency={currency} compact />
+                  <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
+                </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
         <section className="newdesign-intro" aria-label="عن استوديو ليل">
           <div className="eyebrow">أهلاً بكم في عالم استوديو ليل</div>
           <h1>ليلتك تستحق زفّة استثنائية</h1>
@@ -1521,55 +1563,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
 
-        {tracks.length > 0 && (
-          <section className="section best-sellers motion-reveal" aria-label="الأكثر تميزاً ومبيعاً" data-reveal>
-            <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
-              <div className="section-head-actions">
-                <button
-                  type="button"
-                  className="pill-link-btn"
-                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all" })}
-                >
-                  عرض الكل
-                </button>
-                <button
-                  type="button"
-                  className="carousel-arrow-btn"
-                  onClick={() => scrollCarousel(bestSellerTrackRef, 320)}
-                  aria-label="الأعمال السابقة"
-                >
-                  <ChevronRight size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="carousel-arrow-btn"
-                  onClick={() => scrollCarousel(bestSellerTrackRef, -320)}
-                  aria-label="الأعمال التالية"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-              </div>
-            </div>
-            <div className="best-seller-track" ref={bestSellerTrackRef}>
-              {[...tracks].sort((a, b) => Number(b.featured) - Number(a.featured) || b.plays - a.plays).slice(0, 8).map((track, index) => {
-                const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
-                return (
-                <article className="best-seller-card" key={track.id}>
-                  <button className="best-seller-art" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
-                    <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
-                    <span><Play size={14} fill="currentColor" /></span>
-                  </button>
-                  <b>{track.title}</b>
-                  <small>{track.artist} · {track.category}</small>
-                  <TrackPrice track={track} currency={currency} compact />
-                  <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
-                </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
+
 
         <section className="promo-banner-wrap motion-reveal" aria-label="زفاتكم بدون توتر" data-reveal>
           <button
@@ -1718,7 +1712,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="cards motion-stagger">
             {visible.slice(0, visibleCount).map((t, i) => {
               const coverSrc = t.coverImageUrl || getFallbackTrackCover(t, i);
-              const primaryVersion = t.versions[0] ? VL[t.versions[0]] : null;
               const isLiked = favorites.includes(t.id);
               return (
               <article className="track motion-item" id={"w-" + t.id} key={t.id}>
@@ -1736,7 +1729,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
                   </button>
                   {t.featured && <span className="featured">جديد</span>}
-                  {primaryVersion && <span className="track-version-pill">نسخة {primaryVersion}</span>}
                 </div>
                 <div className="track-info">
                   <div className="track-meta">
@@ -1749,7 +1741,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                     <div className="track-chord-actions">
                       <div className="track-actions">
                         <button type="button" className="details-pill" onClick={() => setDetailsFor(t)}>
-                          عرض التفاصيل
+                          التفاصيل
                         </button>
                       </div>
                       <div className="track-chord-icon-row">
