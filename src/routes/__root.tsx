@@ -79,7 +79,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "استوديو ليل الأمسيات | زفات وشيلات" },
       { name: "description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
-      { name: "author", content: "Studio Layl" },
+      { name: "author", content: "استوديو ليل الأمسيات" },
       { property: "og:title", content: "استوديو ليل الامسيات زفات و شيلات" },
       { property: "og:description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
       { name: "twitter:title", content: "استوديو ليل الامسيات زفات و شيلات" },
