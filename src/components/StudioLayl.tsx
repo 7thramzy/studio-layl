@@ -1399,8 +1399,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
-        {tracks.length > 0 && (
-          <section className="section best-sellers" aria-label="الأكثر استماعاً">
+        <section className="section best-sellers" aria-label="الأكثر استماعاً">
             <div className="section-head">
               <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>استماعاً</em></h2></div>
               <div className="section-head-actions">
@@ -1429,8 +1428,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 </button>
               </div>
             </div>
-            <div className="best-seller-track" ref={bestSellerTrackRef}>
-              {[...tracks].sort((a, b) => b.plays - a.plays).slice(0, 8).map((track, index) => {
+            <div className="best-seller-track" ref={bestSellerTrackRef} aria-busy={loadingTracks}>
+              {tracks.length === 0 ? (
+                <div className="empty best-seller-loading"><b>{loadingTracks ? "جارٍ تحميل الأعمال..." : "لا توجد أعمال متاحة حالياً"}</b></div>
+              ) : [...tracks].sort((a, b) => b.plays - a.plays).slice(0, 8).map((track, index) => {
                 const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
                 return (
                   <article className="best-seller-card" key={track.id}>
@@ -1455,7 +1456,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               })}
             </div>
           </section>
-        )}
         <section className="newdesign-intro" aria-label="عن استوديو ليل الأمسيات">
           <div className="eyebrow">أهلاً بكم في عالم استوديو ليل الأمسيات</div>
           <h1>ليلتك تستحق زفّة استثنائية</h1>
