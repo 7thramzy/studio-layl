@@ -1057,7 +1057,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <img
             className="brand-logo"
             src="/logo.webp"
-            alt="شعار استوديو ليل"
+            alt="شعار استوديو ليل الأمسيات"
             width={52}
             height={52}
           />
@@ -1309,9 +1309,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
 
             <div className="hero-cinematic-side">
               <div className="hero-cinematic-brand">
-                <img src="/logo.webp" alt="استوديو ليل" width={62} height={62} />
-                <span>STUDIO LAYL</span>
-                <small>YOUR MOMENT · OUR SOUND</small>
+                <img src="/logo.webp" alt="شعار استوديو ليل الأمسيات" width={62} height={62} />
+                <span>استوديو ليل الأمسيات</span>
               </div>
               {activeHeroTrack ? (
                 <div className="hero-audio-card">
@@ -1975,8 +1974,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               height={48}
             />
             <span>
-              <b>استوديو ليل</b>
-              <small>STUDIO LAYL</small>
+              <b>استوديو ليل الأمسيات</b>
             </span>
           </a>
           <div className="footer-intro">
