@@ -3083,3 +3083,154 @@ button, a, input, select, textarea {
   color: #fff;
   font: 700 12px Tajawal, sans-serif;
 }
+
+
+/* Studio Layl responsive fixes: card actions, video dialog, and admin showcase rows. */
+@media (min-width: 901px) {
+  .track-chord-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .track-chord-actions .details-pill {
+    min-width: 70px;
+  }
+}
+.admin-showcase-table-wrap { width: 100%; }
+@media (max-width: 900px) {
+  .admin-showcase-table-wrap { overflow: visible; }
+  .admin-showcase-table-wrap .admin-table,
+  .admin-showcase-table-wrap .admin-table tbody { display: block; width: 100%; }
+  .admin-showcase-table-wrap .admin-table thead { display: none; }
+  .admin-showcase-table-wrap .admin-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 14px;
+    margin: 0 0 12px;
+    padding: 14px;
+    border: 1px solid var(--line, #ded8cc);
+    border-radius: 12px;
+    background: var(--panel, #fff);
+  }
+  .admin-showcase-table-wrap .admin-table tbody td {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .admin-showcase-table-wrap .admin-table tbody td:first-child {
+    grid-column: 1 / -1;
+  }
+  .admin-showcase-table-wrap .admin-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-inline-end: 8px;
+    color: var(--muted, #777);
+    font-size: 12px;
+    font-weight: 700;
+    flex: 0 0 auto;
+  }
+  .admin-showcase-table-wrap .admin-table .admin-item-title {
+    min-width: 0;
+    flex: 1;
+  }
+  .admin-showcase-table-wrap .admin-table .admin-item-title strong,
+  .admin-showcase-table-wrap .admin-table .admin-item-title small {
+    overflow-wrap: anywhere;
+  }
+  .admin-showcase-table-wrap .admin-table td.admin-showcase-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .admin-showcase-table-wrap .admin-table td.admin-showcase-actions::before { margin-inline-end: 4px; }
+  .admin-showcase-table-wrap .admin-showcase-actions button {
+    min-width: 72px;
+    min-height: 40px;
+  }
+}
+.video-compression-progress {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.video-compression-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.video-compression-progress progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  accent-color: var(--gold);
+}
+.video-compression-cancel { justify-self: start; min-height: 40px; }
+.track-video-modal.dialog-content {
+  width: min(920px, calc(100vw - 24px));
+  max-width: 920px;
+  padding: 18px;
+}
+.track-video-player-frame {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 200px;
+  aspect-ratio: 16 / 9;
+  margin-top: 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #080808;
+  object-fit: contain;
+}
+@media (max-width: 600px) {
+  .track-video-modal.dialog-content {
+    width: calc(100vw - 20px);
+    max-width: none;
+    padding: 14px;
+  }
+  .track-video-player-frame { min-height: 200px; max-height: 70vh; }
+}
+.top-actions > .icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+:root:not(.__unused) .hero-cinematic-controls .hero-dot {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+}
+:root:not(.__unused) .hero-dot::after { width: 7px; height: 7px; }
+:root:not(.__unused) .hero-dot.active::after { width: 16px; }
+:root:not(.__unused) .track .track-info .track-meta,
+:root:not(.__unused) .track .track-info .track-description,
+:root:not(.__unused) .track .track-info .discount-pill,
+:root:not(.__unused) .track .track-info .track-price-old,
+:root:not(.__unused) .track .track-info .track-version-pill,
+:root:not(.__unused) .track .track-info small {
+  font-size: max(12px, 1em);
+}
+.track-video-launch {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: #080808;
+  overflow: hidden;
+}
+.track-video-launch .track-cover-image { width: 100%; height: 100%; object-fit: cover; }
