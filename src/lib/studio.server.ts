@@ -19,6 +19,7 @@ export type PublicTrack = {
   description: string;
   featured: boolean;
   sortOrder: number;
+  createdAt: string;
   audioUrl: string | null;
   hasAudioPreview: boolean;
   mediaType?: "audio" | "video";
@@ -56,7 +57,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
     const { data, error } = await client
       .from("tracks")
       .select(
-        "id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
+        "id,title,category,category_id,publication_status,duration,description,featured,sort_order,created_at,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
       )
       .order("sort_order")
       .order("created_at", { ascending: false });
@@ -75,6 +76,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       description: t.description,
       featured: t.featured,
       sortOrder: t.sort_order,
+      createdAt: t.created_at,
       artist: t.artist,
       versions: t.versions,
       youtubeUrl: t.youtube_url,
