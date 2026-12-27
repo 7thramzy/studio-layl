@@ -2141,7 +2141,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
-      {videoFor && <TrackVideoModal track={videoFor} close={() => setVideoFor(null)} />}\n      {detailsFor && (
+      {videoFor && <TrackVideoModal track={videoFor} close={() => setVideoFor(null)} />}
+      {detailsFor && (
         <TrackDetailsModal
           track={detailsFor}
           currency={currency}
