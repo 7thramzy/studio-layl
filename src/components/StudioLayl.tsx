@@ -41,6 +41,7 @@ import {
   ArrowUp,
   SlidersHorizontal,
   Check,
+  LoaderCircle,
 } from "lucide-react";
 type Track = PublicTrack;
 type CartLine = { trackId: string; quantity: number };
@@ -575,6 +576,42 @@ const HERO_FALLBACK: HeroSlideView[] = [
     sortOrder: 60,
   },
 ];
+function TrackCard({
+  track, index, currency, isLiked, isPlaying, isLoadingPreview,
+  onToggleFavorite, onPlay, onDetails, onAddToCart,
+}: {
+  track: Track; index: number; currency: CurrencyCode; isLiked: boolean;
+  isPlaying: boolean; isLoadingPreview: boolean; onToggleFavorite: () => void;
+  onPlay: () => void; onDetails: () => void; onAddToCart: () => void;
+}) {
+  const coverSrc = track.coverImageUrl || getFallbackTrackCover(track, index);
+  return (
+    <article className="track motion-item" id={"w-" + track.id} key={track.id}>
+      <div className={track.mediaType === "video" ? "cover track-video-cover" : "cover"}>
+        {track.mediaType === "video" ? (
+          track.videoUrl ? <video className="track-card-video" src={track.videoUrl} controls playsInline preload="none" aria-label={`مشاهدة فيديو ${track.title}`} /> :
+          <div className="track-video-unavailable" role="status"><Play size={24} /><span>الفيديو غير متاح حالياً</span></div>
+        ) : <img className="track-cover-image" src={coverSrc} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />}
+        <span className="num">{String(index + 1).padStart(2, "0")}</span>
+        {track.mediaType !== "video" && <button className={isLoadingPreview ? "play is-loading" : "play"} onClick={onPlay} disabled={isLoadingPreview} aria-label={isLoadingPreview ? "جارٍ تحميل المعاينة" : isPlaying ? "إيقاف المعاينة" : "تشغيل المعاينة"} aria-busy={isLoadingPreview}>
+          {isLoadingPreview ? <LoaderCircle size={17} className="preview-spinner" /> : isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+        </button>}
+        <button className={isLiked ? "heart liked" : "heart"} onClick={onToggleFavorite} aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}><Heart size={15} fill={isLiked ? "currentColor" : "none"} /></button>
+        {track.featured && <span className="featured">جديد</span>}
+      </div>
+      <div className="track-info">
+        <div className="track-meta"><span>{track.category}</span><span><Clock3 size={12} /> {track.duration}</span></div>
+        <h3>{track.title}</h3>
+        <p className="track-description">{track.description || `أداء: ${track.artist}`}</p>
+        <div className="track-chord-bottom"><div className="track-chord-actions">
+          <div className="track-actions"><button type="button" className="details-pill" onClick={onDetails}>التفاصيل</button></div>
+          <div className="track-chord-icon-row"><button type="button" className="icon-square-btn cart-add" onClick={onAddToCart} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null} aria-label="إضافة إلى السلة" title={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null ? "متاحة للاستفسار" : "إضافة إلى السلة"}><ShoppingCart size={15} /></button></div>
+        </div><div className="track-chord-price"><TrackPrice track={track} currency={currency} compact /></div></div>
+      </div>
+    </article>
+  );
+}
+
 export default function App({ initialCategory }: { initialCategory?: string } = {}) {
   const [theme, setTheme] = useState<"dark" | "light">("light");
   const themeLoaded = useRef(false);
@@ -585,6 +622,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const { data: fetchedTracks = [], isLoading: loadingTracks } = useQuery({
     queryKey: ["tracks"],
     queryFn: () => fetchTracks(),
+    staleTime: 2 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+    refetchOnWindowFocus: false,
   });
   const { data: fetchedCategories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
   const { data: managedArtists = [] } = useQuery({queryKey:["showcase-artists"],queryFn:()=>listShowcaseItems({data:{kind:"artist"}}),staleTime:60_000});
@@ -627,6 +668,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     [time, setTime] = useState(0),
     [dur, setDur] = useState(0),
     [detailsFor, setDetailsFor] = useState<Track | null>(null);
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   const cartLoaded = useRef(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -870,6 +912,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
       return;
     }
     setDock(t.id);
+    setPreviewLoadingId(t.id);
     try {
       const refreshed = await refreshAudio({ data: { trackId: t.id } });
       queryClient.setQueryData<Track[]>(["tracks"], (current) =>
@@ -884,6 +927,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     } catch {
       setPlaying(null);
       notify("تعذر تشغيل المعاينة الآن. حاول مرة أخرى لاحقًا.");
+    } finally {
+      setPreviewLoadingId((current) => current === t.id ? null : current);
     }
   };
   const pick = (t: Track) => {
@@ -1417,29 +1462,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <div className="best-seller-track" ref={bestSellerTrackRef} aria-busy={loadingTracks}>
               {tracks.length === 0 ? (
                 <div className="empty best-seller-loading"><b>{loadingTracks ? "جارٍ تحميل الأعمال..." : "لا توجد أعمال متاحة حالياً"}</b></div>
-              ) : [...tracks].sort((a, b) => b.plays - a.plays).slice(0, 8).map((track, index) => {
-                const artUrl = track.coverImageUrl || getFallbackTrackCover(track, index);
-                return (
-                  <article className="best-seller-card" key={track.id}>
-                    <div className={track.mediaType === "video" ? "best-seller-art has-video" : "best-seller-art"}>
-                      {track.mediaType === "video" && track.videoUrl ? (
-                        <video src={track.videoUrl} controls muted playsInline preload="none" aria-label={`مشاهدة فيديو ${track.title}`} />
-                      ) : track.mediaType === "video" ? (
-                        <span className="video-placeholder">الفيديو غير متاح حالياً</span>
-                      ) : (
-                        <button type="button" className="best-seller-art-image" onClick={() => setDetailsFor(track)} aria-label={`تفاصيل ${track.title}`}>
-                          <img src={artUrl} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 80vw, 320px" />
-                          <span className="best-seller-play"><Play size={14} fill="currentColor" /></span>
-                        </button>
-                      )}
-                    </div>
-                    <b>{track.title}</b>
-                    <small>{track.artist} · {track.category}</small>
-                    <TrackPrice track={track} currency={currency} compact />
-                    <button className="listen" onClick={() => addToCart(track)} disabled={getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) === null}><ShoppingCart size={13}/> أضف للسلة</button>
-                  </article>
-                );
-              })}
+              ) : [...tracks].sort((a, b) => b.plays - a.plays).slice(0, 8).map((track, index) => (
+                <TrackCard key={track.id} track={track} index={index} currency={currency}
+                  isLiked={favorites.includes(track.id)} isPlaying={playing === track.id} isLoadingPreview={previewLoadingId === track.id}
+                  onToggleFavorite={() => setFavorites((old) => old.includes(track.id) ? old.filter((id) => id !== track.id) : [...old, track.id])}
+                  onPlay={() => play(track)} onDetails={() => setDetailsFor(track)} onAddToCart={() => addToCart(track)} />
+              )}
             </div>
           </section>
         <section className="newdesign-intro" aria-label="عن استوديو ليل الأمسيات">
@@ -1717,81 +1745,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </div>
           )}
           <div className="cards motion-stagger">
-            {visible.slice(0, visibleCount).map((t, i) => {
-              const coverSrc = t.coverImageUrl || getFallbackTrackCover(t, i);
-              const isLiked = favorites.includes(t.id);
-              return (
-              <article className="track motion-item" id={"w-" + t.id} key={t.id}>
-                <div className={t.mediaType === "video" ? "cover track-video-cover" : "cover"}>
-                  {t.mediaType === "video" ? (
-                    t.videoUrl ? (
-                      <video
-                        className="track-card-video"
-                        src={t.videoUrl}
-                        controls
-                        playsInline
-                        preload="none"
-                        aria-label={`مشاهدة فيديو ${t.title}`}
-                      />
-                    ) : (
-                      <div className="track-video-unavailable" role="status">
-                        <Play size={24} />
-                        <span>الفيديو غير متاح حالياً</span>
-                      </div>
-                    )
-                  ) : (
-                    <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />
-                  )}
-                  <span className="num">{String(i + 1).padStart(2, "0")}</span>
-                  {t.mediaType !== "video" && (
-                    <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
-                      {playing === t.id ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
-                    </button>
-                  )}
-                  <button
-                    className={isLiked ? "heart liked" : "heart"}
-                    onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
-                    aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}
-                  >
-                    <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
-                  </button>
-                  {t.featured && <span className="featured">جديد</span>}
-                </div>
-                <div className="track-info">
-                  <div className="track-meta">
-                    <span>{t.category}</span>
-                    <span><Clock3 size={12} /> {t.duration}</span>
-                  </div>
-                  <h3>{t.title}</h3>
-                  <p className="track-description">{t.description || `أداء: ${t.artist}`}</p>
-                  <div className="track-chord-bottom">
-                    <div className="track-chord-actions">
-                      <div className="track-actions">
-                        <button type="button" className="details-pill" onClick={() => setDetailsFor(t)}>
-                          التفاصيل
-                        </button>
-                      </div>
-                      <div className="track-chord-icon-row">
-                        <button
-                          type="button"
-                          className="icon-square-btn cart-add"
-                          onClick={() => addToCart(t)}
-                          disabled={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null}
-                          aria-label="إضافة إلى السلة"
-                          title={getActiveTrackPrice(t.priceSAR, t.discountPriceSAR) === null ? "متاحة للاستفسار" : "إضافة إلى السلة"}
-                        >
-                          <ShoppingCart size={15} />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="track-chord-price">
-                      <TrackPrice track={t} currency={currency} compact />
-                    </div>
-                  </div>
-                </div>
-              </article>
-              );
-            })}
+            {visible.slice(0, visibleCount).map((t, i) => (
+              <TrackCard key={t.id} track={t} index={i} currency={currency}
+                isLiked={favorites.includes(t.id)} isPlaying={playing === t.id} isLoadingPreview={previewLoadingId === t.id}
+                onToggleFavorite={() => setFavorites((old) => old.includes(t.id) ? old.filter((id) => id !== t.id) : [...old, t.id])}
+                onPlay={() => play(t)} onDetails={() => setDetailsFor(t)} onAddToCart={() => addToCart(t)} />
+            ))}
             {loadingTracks && (
               <div className="empty">
                 <Music2 />
