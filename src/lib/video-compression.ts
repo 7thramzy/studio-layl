@@ -143,11 +143,9 @@ export async function compressVideo(input: File, options: VideoCompressionOption
     });
     video.addEventListener("timeupdate", reportProgress);
     try {
-      throwIfAborted();
       video.muted = false;
-      await video.play();
-      draw();
-      await Promise.race([playbackEnded, aborted, recorderFailed]);
+      const startPlayback = signal.aborted ? Promise.reject(abortError()) : video.play().then(() => { draw(); });
+      await Promise.race([startPlayback, playbackEnded, aborted, recorderFailed]);
     } finally {
       video.removeEventListener("timeupdate", reportProgress);
       rejectPlaybackAbort = null;
