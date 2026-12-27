@@ -78,7 +78,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "استوديو ليل" },
-      { name: "description", content: "استوديو ليل — متجر الزفات الخليجية والشيلات الخاصة" },
+      { name: "description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
       { name: "author", content: "Studio Layl" },
       { property: "og:title", content: "استوديو ليل" },
       { property: "og:description", content: "استوديو ليل — متجر الزفات الخليجية والشيلات الخاصة" },
