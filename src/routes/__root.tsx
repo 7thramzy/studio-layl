@@ -77,7 +77,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "استوديو ليل الامسيات زفات و شيلات" },
+      { title: "استوديو ليل الأمسيات | زفات وشيلات" },
       { name: "description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
       { name: "author", content: "Studio Layl" },
       { property: "og:title", content: "استوديو ليل الامسيات زفات و شيلات" },
@@ -86,7 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@StudioLayal" },
+      
       { name: "theme-color", content: "#c5a46d" },
     ],
     links: [
@@ -100,11 +100,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700&family=Amiri:wght@400;700&family=Tajawal:wght@400;500;600;700&display=swap",
       },
-      { rel: "icon", href: "/favicon.svg?v=2", type: "image/svg+xml" },
-      { rel: "icon", href: "/favicon.ico?v=2", type: "image/x-icon" },
-      { rel: "icon", href: "/favicon-64.png?v=2", type: "image/png", sizes: "64x64" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=2", sizes: "180x180" },
-      { rel: "manifest", href: "/site.webmanifest?v=2" },
+      { rel: "icon", href: "/favicon.svg?v=3", type: "image/svg+xml" },
+      { rel: "icon", href: "/logo.webp?v=3", type: "image/webp" },
+      { rel: "apple-touch-icon", href: "/logo.webp?v=3", sizes: "180x180" },
+      { rel: "manifest", href: "/site.webmanifest?v=3" },
     ],
   }),
   shellComponent: RootShell,
@@ -164,8 +163,8 @@ function RootShell({ children }: { children: ReactNode }) {
       <body>
         <div id="layl-splash" role="status" aria-label="جارٍ تحميل استوديو ليل">
           <div className="splash-inner">
-            <img src="/logo.webp" alt="استوديو ليل" width="92" height="92" />
-            <span>STUDIO LAYL</span>
+            <img src="/logo.webp" alt="شعار استوديو ليل الأمسيات" width="92" height="92" />
+            <span>استوديو ليل الأمسيات</span>
           </div>
         </div>
         {children}
