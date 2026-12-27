@@ -1715,12 +1715,32 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               const isLiked = favorites.includes(t.id);
               return (
               <article className="track motion-item" id={"w-" + t.id} key={t.id}>
-                <div className="cover">
-                  <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />
+                <div className={t.mediaType === "video" ? "cover track-video-cover" : "cover"}>
+                  {t.mediaType === "video" ? (
+                    t.videoUrl ? (
+                      <video
+                        className="track-card-video"
+                        src={t.videoUrl}
+                        controls
+                        playsInline
+                        preload="none"
+                        aria-label={`مشاهدة فيديو ${t.title}`}
+                      />
+                    ) : (
+                      <div className="track-video-unavailable" role="status">
+                        <Play size={24} />
+                        <span>الفيديو غير متاح حالياً</span>
+                      </div>
+                    )
+                  ) : (
+                    <img className="track-cover-image" src={coverSrc} alt={t.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />
+                  )}
                   <span className="num">{String(i + 1).padStart(2, "0")}</span>
-                  <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
-                    {playing === t.id ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
-                  </button>
+                  {t.mediaType !== "video" && (
+                    <button className="play" onClick={() => play(t)} aria-label={playing === t.id ? "إيقاف المعاينة" : "تشغيل المعاينة"}>
+                      {playing === t.id ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+                    </button>
+                  )}
                   <button
                     className={isLiked ? "heart liked" : "heart"}
                     onClick={() => setFavorites((old) => old.includes(t.id) ? old.filter((x) => x !== t.id) : [...old, t.id])}
