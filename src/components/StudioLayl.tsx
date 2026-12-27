@@ -917,7 +917,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
       setDock(null);
       if (!t.hasAudioPreview && t.youtubeUrl) {
         const embedUrl = getYouTubeEmbedUrl(t.youtubeUrl);
-        if (embedUrl) setYoutubeInlineId((current) => current === t.id ? null : t.id);
+        if (embedUrl) setVideoFor(t);
         else notify("هذا الرابط لا يشير إلى مقطع يوتيوب مباشر. أضف رابط فيديو محددًا لعرضه داخل الموقع.");
         return;
       }
