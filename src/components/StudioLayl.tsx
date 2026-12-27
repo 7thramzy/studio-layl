@@ -1387,9 +1387,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
         {tracks.length > 0 && (
-          <section className="section best-sellers motion-reveal" aria-label="الأكثر تميزاً ومبيعاً" data-reveal>
+          <section className="section best-sellers motion-reveal" aria-label="أحدث الزفات والأكثر استماعاً" data-reveal>
             <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>مبيعاً وتميزاً</em></h2></div>
+              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>أحدث الزفات و<em>الأكثر استماعاً</em></h2></div>
               <div className="section-head-actions">
                 <button
                   type="button"
