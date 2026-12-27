@@ -14,7 +14,7 @@ export const Route = createFileRoute("/")({
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "ar_SA" },
       { property: "og:url", content: "https://studio-layl.vercel.app/" },
-      { property: "og:site_name", content: "استوديو ليل" },
+      { property: "og:site_name", content: "استوديو ليل الأمسيات" },
       { property: "og:image", content: "https://studio-layl.vercel.app/logo.webp" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: "https://studio-layl.vercel.app/logo.webp" },
