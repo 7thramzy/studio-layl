@@ -2697,8 +2697,8 @@ button:disabled, select:disabled {
 
 
 .best-sellers{padding-top:8px}
-.best-seller-track{display:grid;grid-auto-columns:minmax(190px,230px);grid-auto-flow:column;gap:14px;overflow-x:auto;padding:5px 2px 18px;scroll-snap-type:x mandatory;scrollbar-width:thin}
-.best-seller-card{display:grid;align-content:start;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);scroll-snap-align:start}
+.best-seller-track{display:grid;grid-auto-columns:minmax(220px,280px);grid-auto-flow:column;gap:14px;overflow-x:auto;padding:5px 2px 18px;scroll-snap-type:x mandatory;scrollbar-width:thin;align-items:stretch}.best-seller-track>.track{width:100%;min-width:0;scroll-snap-align:start}.preview-spinner{animation:layl-preview-spin .8s linear infinite}@keyframes layl-preview-spin{to{transform:rotate(360deg)}}.play.is-loading{cursor:wait;opacity:.9}
+
 .best-seller-art{position:relative;display:grid;place-items:center;overflow:hidden;aspect-ratio:16/10;border:0;border-radius:8px;background:linear-gradient(135deg,rgba(180,145,63,.3),rgba(20,20,22,.9));color:var(--gold);cursor:pointer}
 .best-seller-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .best-seller-art>span{position:absolute;right:12px;bottom:12px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#171513}
