@@ -2987,7 +2987,7 @@ button, a, input, select, textarea {
 }
 
 
-/* Video works render in-place inside the same work-card media frame. */
+/* Video cards show a launch thumbnail; playback opens in a responsive dialog. */
 .track-video-cover {
   position: relative;
   overflow: hidden;
@@ -3022,7 +3022,7 @@ button, a, input, select, textarea {
 }
 
 
-/* Inline YouTube preview controls inside work cards */
+/* Video launch controls on work-card thumbnails */
 .track-card-youtube {
   border: 0;
   object-fit: cover;
@@ -3234,3 +3234,38 @@ button, a, input, select, textarea {
   overflow: hidden;
 }
 .track-video-launch .track-cover-image { width: 100%; height: 100%; object-fit: cover; }
+
+
+/* Final mobile card typography and header touch-target corrections. */
+.mobile-menu-start {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+}
+
+:root:not(.__unused) .track .track-info .track-price-current {
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+:root:not(.__unused) .track .track-info .track-price-old {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+:root:not(.__unused) .track .track-info .track-meta,
+:root:not(.__unused) .track .track-info .track-description,
+:root:not(.__unused) .track .track-info .track-version-pill,
+:root:not(.__unused) .track .track-info .discount-pill,
+:root:not(.__unused) .track .track-info .currency-hint,
+:root:not(.__unused) .track .track-info .track-rating-row,
+:root:not(.__unused) .track .track-info small,
+:root:not(.__unused) .track .track-info .details-pill,
+:root:not(.__unused) .track .cover .featured,
+:root:not(.__unused) .track .cover .num,
+:root:not(.__unused) .track-video-launch-label,
+:root:not(.__unused) .track-video-unavailable {
+  font-size: max(12px, 1em);
+}
