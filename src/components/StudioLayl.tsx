@@ -1222,7 +1222,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           >
             <Search size={17} />
           </button>
-/>
           <button
             ref={cartTriggerRef}
             className="icon-btn cart-trigger"
