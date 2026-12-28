@@ -1414,70 +1414,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
-        <section className="section category-showcase motion-reveal" aria-label="المناسبات الرئيسية" data-reveal>
-          <div className="section-head">
-            <div><div className="eyebrow"><i /> تصفّح حسب القسم</div><h2>تصفح <em>المناسبات</em></h2></div>
-            <div className="section-head-actions">
-              <button
-                type="button"
-                className="pill-link-btn"
-                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all", query: "" })}
-              >
-                عرض الكل
-              </button>
-            </div>
-          </div>
-          <div className="occasions-2col">
-            {categories.slice(0, 5).map((item, index) => {
-              const cover =
-                item.coverImageUrl ||
-                tracks.find((track) => track.category === item.name && track.coverImageUrl)?.coverImageUrl ||
-                FALLBACK_COVERS[index % FALLBACK_COVERS.length];
-              return (
-                <button
-                  type="button"
-                  className="occasion-tile"
-                  key={item.id}
-                  onClick={() => {
-                    if (isDemoCatalog) scrollToLibraryWithFilter({ cat: item.name, artist: "الكل", version: "all", query: "" });
-                    else window.location.assign(`/category/${encodeURIComponent(item.slug)}`);
-                  }}
-                >
-                  {cover && <img src={cover} alt="" loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 45vw, 30vw" />}
-                  <span className="occasion-tile-label">
-                    <b>{item.name}</b>
-                    <small>{item.subtitle || "استكشف الأعمال المتاحة في هذا القسم"}</small>
-                  </span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              className="occasion-tile"
-              onClick={() => order(undefined, "زفة")}
-            >
-              <img src="/banners/hero-luxury-studio.webp" alt="" loading="lazy" decoding="async" width={1280} height={720} sizes="(max-width: 760px) 100vw, 50vw" />
-              <span className="occasion-tile-label">
-                <b>أنشئ طلبك الخاص</b>
-                <small>زفة أو شيلة تُنفّذ بالأسماء حسب ذوقك</small>
-              </span>
-            </button>
-          </div>
-          <div className="sub-occasions-grid">
-            {(managedOccasions.length ? managedOccasions.map((item) => ({title:item.name,searchTerm:item.searchTerm || item.name,image:item.imageUrl || "/covers/aqbalat-bilhoun.webp",id:item.id})) : SUB_OCCASIONS.map((item) => ({...item,id:item.title}))).map((sub) => (
-              <button
-                type="button"
-                className="sub-occasion-tile"
-                key={sub.id}
-                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
-              >
-                <img src={sub.image} alt="" loading="lazy" decoding="async" width={640} height={420} sizes="(max-width: 760px) 90vw, 360px" />
-                <span>{sub.title}</span>
-              </button>
-            ))}
-          </div>
-
-        </section>
         <section className="section best-sellers" aria-label="الأكثر استماعاً">
             <div className="section-head">
               <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>استماعاً</em></h2></div>
@@ -1758,6 +1694,70 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
         {!initialCategory && <>
+        <section className="section category-showcase motion-reveal" aria-label="المناسبات الرئيسية" data-reveal>
+          <div className="section-head">
+            <div><div className="eyebrow"><i /> تصفّح حسب القسم</div><h2>تصفح <em>المناسبات</em></h2></div>
+            <div className="section-head-actions">
+              <button
+                type="button"
+                className="pill-link-btn"
+                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all", query: "" })}
+              >
+                عرض الكل
+              </button>
+            </div>
+          </div>
+          <div className="occasions-2col">
+            {categories.slice(0, 5).map((item, index) => {
+              const cover =
+                item.coverImageUrl ||
+                tracks.find((track) => track.category === item.name && track.coverImageUrl)?.coverImageUrl ||
+                FALLBACK_COVERS[index % FALLBACK_COVERS.length];
+              return (
+                <button
+                  type="button"
+                  className="occasion-tile"
+                  key={item.id}
+                  onClick={() => {
+                    if (isDemoCatalog) scrollToLibraryWithFilter({ cat: item.name, artist: "الكل", version: "all", query: "" });
+                    else window.location.assign(`/category/${encodeURIComponent(item.slug)}`);
+                  }}
+                >
+                  {cover && <img src={cover} alt="" loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 760px) 45vw, 30vw" />}
+                  <span className="occasion-tile-label">
+                    <b>{item.name}</b>
+                    <small>{item.subtitle || "استكشف الأعمال المتاحة في هذا القسم"}</small>
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="occasion-tile"
+              onClick={() => order(undefined, "زفة")}
+            >
+              <img src="/banners/hero-luxury-studio.webp" alt="" loading="lazy" decoding="async" width={1280} height={720} sizes="(max-width: 760px) 100vw, 50vw" />
+              <span className="occasion-tile-label">
+                <b>أنشئ طلبك الخاص</b>
+                <small>زفة أو شيلة تُنفّذ بالأسماء حسب ذوقك</small>
+              </span>
+            </button>
+          </div>
+          <div className="sub-occasions-grid">
+            {(managedOccasions.length ? managedOccasions.map((item) => ({title:item.name,searchTerm:item.searchTerm || item.name,image:item.imageUrl || "/covers/aqbalat-bilhoun.webp",id:item.id})) : SUB_OCCASIONS.map((item) => ({...item,id:item.title}))).map((sub) => (
+              <button
+                type="button"
+                className="sub-occasion-tile"
+                key={sub.id}
+                onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
+              >
+                <img src={sub.image} alt="" loading="lazy" decoding="async" width={640} height={420} sizes="(max-width: 760px) 90vw, 360px" />
+                <span>{sub.title}</span>
+              </button>
+            ))}
+          </div>
+
+        </section>
         <section className="promo-banner-wrap motion-reveal" aria-label="كتابة الأشعار والقصائد الخاصة" data-reveal>
           <button
             type="button"
