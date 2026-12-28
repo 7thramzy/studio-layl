@@ -1010,7 +1010,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             )}
             {videoNotice && <small role="status">{videoNotice}</small>}
           </label>}
-          {mediaType === "audio" && <label className="wide">
+          <label className="wide">
             روابط نسخ يوتيوب للعمل (رابط في كل سطر)
             <textarea
               dir="ltr"
@@ -1020,7 +1020,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
               placeholder={"الأصلية | https://youtu.be/VIDEO_ID\nبدون موسيقى | https://youtu.be/VIDEO_ID\nنسخة الدف | https://youtu.be/VIDEO_ID"}
             />
             <small>اكتب رابطًا واحدًا في كل سطر. يمكنك إضافة اسم النسخة ثم | ثم رابط يوتيوب. ستظهر المعاينات داخل تفاصيل العمل ولن ينتقل الزائر إلى يوتيوب.</small>
-          </label>}
+          </label>
           <label className="wide">
             كلمات العمل <small>(اختياري)</small>
             <textarea value={lyrics} onChange={(event) => setLyrics(event.target.value)} />
@@ -1119,7 +1119,7 @@ type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_
 function ImageUploadField({label,value,onChange,disabled=false}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const qc=useQueryClient();
- const dimensionHint = /جوال/i.test(label) ? "المقاس: 1080×1350 بكسل (4:5) — نسخة الجوال المستقلة." : /بنر|واجهة/i.test(label) ? "المقاس: 1920×650 بكسل للكمبيوتر (2.95:1)." : /فنان|مؤد/i.test(label) ? "المقاس: 800×800 بكسل (1:1)." : /تصنيف|قسم/i.test(label) ? "المقاس: 1200×750 بكسل (8:5)." : /عرض/i.test(label) ? "المقاس: 1200×600 بكسل (2:1)." : /شعار/i.test(label) ? "المقاس: 1000×1000 بكسل (1:1)." : /أيقونة/i.test(label) ? "المقاس: 512×512 بكسل (1:1)." : /فيديو/i.test(label) ? "المقاس: 1280×720 بكسل (16:9)، أو 1080×1920 للفيديو العمودي." : /عمل|منتج|غلاف/i.test(label) ? "المقاس: 1200×900 بكسل (4:3)." : "استخدم صورة واضحة بنسبة أبعاد مناسبة لموضع العرض؛ تُحوّل تلقائيًا إلى WebP مع الحفاظ على النسبة.";
+ const dimensionHint = /جوال/i.test(label) ? "المقاس: 1080×1350 بكسل (4:5) — نسخة الجوال المستقلة." : /بنر|واجهة/i.test(label) ? "المقاس: 1920×650 بكسل للكمبيوتر (2.95:1)." : /فنان|مؤد/i.test(label) ? "المقاس: 800×800 بكسل (1:1)." : /تصنيف|قسم|مناسبة/i.test(label) ? "المقاس: 1200×750 بكسل (8:5)." : /عرض/i.test(label) ? "المقاس: 1200×600 بكسل (2:1)." : /شعار/i.test(label) ? "المقاس: 1000×1000 بكسل (1:1)." : /أيقونة/i.test(label) ? "المقاس: 512×512 بكسل (1:1)." : /فيديو/i.test(label) ? "المقاس: 1280×720 بكسل (16:9)، أو 1080×1920 للفيديو العمودي." : /عمل|منتج|غلاف/i.test(label) ? "المقاس: 1200×900 بكسل (4:3)." : "استخدم صورة واضحة بنسبة أبعاد مناسبة لموضع العرض؛ تُحوّل تلقائيًا إلى WebP مع الحفاظ على النسبة.";
  const {data:assets=[]}=useQuery({queryKey:["admin-image-assets"],queryFn:()=>adminListImageAssets(),staleTime:60_000});
  const upload=async(file:File)=>{
   setError("");
