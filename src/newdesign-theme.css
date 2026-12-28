@@ -251,7 +251,7 @@
   margin: 0 calc(-1 * clamp(14px, 4.2vw, 58px));
   padding: 0;
   aspect-ratio: 1920 / 650;
-  max-height: 600px;
+  max-height: 650px;
   border: 0;
   border-radius: 0;
   background: var(--hero-bg);
