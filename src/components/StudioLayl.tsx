@@ -2344,11 +2344,11 @@ function TrackDetailsModal({
         </button>
         <DialogPrimitive.Title className="eyebrow"><i /> تفاصيل العمل</DialogPrimitive.Title>
         <p id="track-details-description" className="sr-only">تفاصيل العمل الصوتي وخيارات الطلب.</p>
-        <img
+        {track.mediaType !== "video" && <img
           src={detailCover}
           alt={track.title}
-          style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, marginTop: 10 }}
-        />
+          style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", borderRadius: 8, marginTop: 10 }}
+        />}
         <h2>{track.title}</h2>
         <p className="detail-artist">{track.artist}</p>
         <div className="detail-meta">
