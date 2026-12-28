@@ -71,6 +71,13 @@
       "when": 1795987000000,
       "tag": "0009_track_discounts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798485105608,
+      "tag": "0010_mobile_hero_images",
+      "breakpoints": true
     }
   ]
 }

@@ -1174,6 +1174,7 @@ type HeroSlideForm = {
   ctaAction: "category" | "request";
   targetCategoryId: string;
   imageUrl: string;
+  mobileImageUrl: string;
   previewTrackId: string;
   sortOrder: number;
   isActive: boolean;
@@ -1203,6 +1204,7 @@ function HeroSlidesAdmin({
     ctaAction: "category",
     targetCategoryId: categories[0]?.id ?? "",
     imageUrl: "",
+    mobileImageUrl: "",
     previewTrackId: "",
     sortOrder: slides.length * 10 + 10,
     isActive: true,
@@ -1227,6 +1229,7 @@ function HeroSlidesAdmin({
       ctaAction: slide.cta_action === "request" ? "request" : "category",
       targetCategoryId: slide.target_category_id ?? "",
       imageUrl: slide.image_url ?? "",
+      mobileImageUrl: slide.mobile_image_url ?? "",
       previewTrackId: slide.preview_track_id ?? "",
       sortOrder: slide.sort_order,
       isActive: slide.is_active,
@@ -1281,6 +1284,7 @@ function HeroSlidesAdmin({
             <label className="wide">العنوان الرئيسي<input value={form.title} maxLength={180} onChange={(e) => setForm((v) => ({ ...v, title: e.target.value }))} placeholder="لحظتكم تستحق صوتًا لا يُنسى." /></label>
             <label className="wide">الوصف<textarea value={form.body} maxLength={600} rows={3} onChange={(e) => setForm((v) => ({ ...v, body: e.target.value }))} placeholder="اكتب وصفًا موجزًا للخدمة أو المناسبة..." /></label>
             <div className="wide"><ImageUploadField label="صورة خلفية الشريحة" value={form.imageUrl} onChange={(imageUrl) => setForm((v) => ({ ...v, imageUrl }))} /></div>
+            <div className="wide"><ImageUploadField label="صورة البنر للجوال (1080×1350)" value={form.mobileImageUrl} onChange={(mobileImageUrl) => setForm((v) => ({ ...v, mobileImageUrl }))} /></div>
             <label>سلوك الزر الرئيسي
               <select value={form.ctaAction} onChange={(e) => setForm((v) => ({ ...v, ctaAction: e.target.value as HeroSlideForm["ctaAction"] }))}>
                 <option value="category">فتح تصنيف</option>

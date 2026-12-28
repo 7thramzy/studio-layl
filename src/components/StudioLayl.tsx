@@ -1252,7 +1252,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           aria-label="واجهة استوديو ليل الأمسيات"
         >
           <div className="hero-cinematic-backdrop" aria-hidden="true">
-            <img
+            <picture>
+              {activeHeroSlide.mobileImageUrl && <source media="(max-width: 760px)" srcSet={activeHeroSlide.mobileImageUrl} />}
+              <img
               key={activeHeroSlide.id}
               src={heroImage}
               alt={activeHeroSlide.title}
@@ -1261,7 +1263,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               width={1600}
               height={900}
               sizes="100vw"
-            />
+              />
+            </picture>
           </div>
           <button
             type="button"
