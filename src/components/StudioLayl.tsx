@@ -456,7 +456,7 @@ function getYouTubeVideos(rawValue: string | null | undefined): YouTubeVideoItem
       else if (parsed.pathname === "/watch") videoId = parsed.searchParams.get("v") ?? "";
       else videoId = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1] ?? "";
       if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-      return { title, url, videoId, isVertical: parsed.pathname.startsWith("/shorts/"), embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1` };
+      return { title, url, videoId, isVertical: parsed.pathname.startsWith("/shorts/") || /عمودي|vertical/i.test(title), embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1` };
     } catch { return null; }
   }).filter((item): item is YouTubeVideoItem => Boolean(item));
 }
