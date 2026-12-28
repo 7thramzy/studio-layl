@@ -43,7 +43,7 @@ function studioImagePath(url: string) {
 }
 async function cleanupImageIfUnused(db: Awaited<ReturnType<typeof requireAdmin>>,url: string|null|undefined) {
   if(!url)return; const path=studioImagePath(url); if(!path)return;
-  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+  const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("mobile_image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
   if(checks.some((r)=>r.error)||(checks.some((r)=>(r.count??0)>0)))return;
   await db.storage.from("studio-images").remove([path]);
 }
@@ -424,6 +424,7 @@ const heroSlideInput = z.object({
   ctaAction: z.enum(["category", "request"]),
   targetCategoryId: z.string().uuid().nullable(),
   imageUrl: z.string().trim().max(1000).default("").refine((value) => !value || value.startsWith("https://") || value.startsWith("http://"), "رابط الصورة يجب أن يبدأ بـ https:// أو http://"),
+  mobileImageUrl: z.string().trim().max(1000).default("").refine((value) => !value || value.startsWith("https://") || value.startsWith("http://"), "رابط صورة الجوال يجب أن يبدأ بـ https:// أو http://"),
   previewTrackId: z.string().uuid().nullable(),
   sortOrder: z.number().int().min(0).max(9999).default(0),
   isActive: z.boolean().default(true),
@@ -436,7 +437,7 @@ const heroSlideInput = z.object({
 export const adminListHeroSlides = createServerFn({ method: "GET" }).handler(async () => {
   const db = await requireAdmin(["admin", "editor", "viewer"]);
   const { data, error } = await db.from("hero_slides")
-    .select("id,kicker,title,body,cta_label,cta_action,target_category_id,image_url,preview_track_id,sort_order,is_active,created_at,updated_at")
+    .select("id,kicker,title,body,cta_label,cta_action,target_category_id,image_url,mobile_image_url,preview_track_id,sort_order,is_active,created_at,updated_at")
     .order("sort_order").order("created_at");
   if (error) throw new Error("تعذر تحميل شرائح الواجهة الرئيسية");
   return data ?? [];
@@ -454,6 +455,7 @@ export const adminAddHeroSlide = createServerFn({ method: "POST" })
       cta_action: data.ctaAction,
       target_category_id: data.ctaAction === "category" ? data.targetCategoryId : null,
       image_url: data.imageUrl || null,
+      mobile_image_url: data.mobileImageUrl || null,
       preview_track_id: data.previewTrackId,
       sort_order: data.sortOrder,
       is_active: data.isActive,
@@ -466,7 +468,7 @@ export const adminUpdateHeroSlide = createServerFn({ method: "POST" })
   .inputValidator(heroSlideInput.extend({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    const {data:previous,error:previousError}=await db.from("hero_slides").select("image_url").eq("id",data.id).maybeSingle();
+    const {data:previous,error:previousError}=await db.from("hero_slides").select("image_url,mobile_image_url").eq("id",data.id).maybeSingle();
     if(previousError||!previous)throw new Error("الشريحة غير موجودة");
     const { data: row, error } = await db.from("hero_slides").update({
       kicker: data.kicker,
@@ -476,6 +478,7 @@ export const adminUpdateHeroSlide = createServerFn({ method: "POST" })
       cta_action: data.ctaAction,
       target_category_id: data.ctaAction === "category" ? data.targetCategoryId : null,
       image_url: data.imageUrl || null,
+      mobile_image_url: data.mobileImageUrl || null,
       preview_track_id: data.previewTrackId,
       sort_order: data.sortOrder,
       is_active: data.isActive,
@@ -483,6 +486,7 @@ export const adminUpdateHeroSlide = createServerFn({ method: "POST" })
     }).eq("id", data.id).select("id").maybeSingle();
     if (error || !row) throw new Error("تعذر تحديث الشريحة");
     if(previous.image_url!==(data.imageUrl||null))await cleanupImageIfUnused(db,previous.image_url);
+    if(previous.mobile_image_url!==(data.mobileImageUrl||null))await cleanupImageIfUnused(db,previous.mobile_image_url);
     return { ok: true };
   });
 
@@ -490,11 +494,12 @@ export const adminDeleteHeroSlide = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin"]);
-    const {data:slide,error:readError}=await db.from("hero_slides").select("image_url").eq("id",data.id).maybeSingle();
+    const {data:slide,error:readError}=await db.from("hero_slides").select("image_url,mobile_image_url").eq("id",data.id).maybeSingle();
     if(readError||!slide)throw new Error("الشريحة غير موجودة");
     const { error } = await db.from("hero_slides").delete().eq("id", data.id);
     if (error) throw new Error("تعذر حذف الشريحة");
     await cleanupImageIfUnused(db,slide.image_url);
+    await cleanupImageIfUnused(db,slide.mobile_image_url);
     return { ok: true };
   });
 

@@ -45,15 +45,10 @@ import {
 } from "lucide-react";
 type Track = PublicTrack;
 type CartLine = { trackId: string; quantity: number };
-type CurrencyCode = "SAR" | "AED" | "KWD" | "QAR" | "OMR" | "BHD";
+type CurrencyCode = "SAR";
 
 const CURRENCIES: Record<CurrencyCode, { label: string; symbol: string; rate: number; digits: number }> = {
-  SAR: { label: "SAR ر.س", symbol: "ر.س", rate: 1, digits: 0 },
-  AED: { label: "AED د.إ", symbol: "د.إ", rate: 0.98, digits: 0 },
-  KWD: { label: "KWD د.ك", symbol: "د.ك", rate: 0.082, digits: 2 },
-  QAR: { label: "QAR ر.ق", symbol: "ر.ق", rate: 0.97, digits: 0 },
-  OMR: { label: "OMR ر.ع", symbol: "ر.ع", rate: 0.102, digits: 2 },
-  BHD: { label: "BHD د.ب", symbol: "د.ب", rate: 0.1, digits: 2 },
+  SAR: { label: "ر.س", symbol: "ر.س", rate: 1, digits: 0 },
 };
 
 type LaylSelectOption = { value: string; label: string };
@@ -442,17 +437,28 @@ const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: s
   { label: "معزوفة ناي وعود خاصة", workType: "معزوفة ناي وعود" },
 ];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+type YouTubeVideoItem = { title: string; url: string; embedUrl: string; videoId: string; isVertical: boolean };
 function getYouTubeEmbedUrl(rawUrl: string): string | null {
-  try {
-    const url = new URL(rawUrl);
-    const host = url.hostname.replace(/^www\./, "").replace(/^m\./, "");
-    if (!["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) return null;
-    let videoId = "";
-    if (host === "youtu.be") videoId = url.pathname.split("/").filter(Boolean)[0] ?? "";
-    else if (url.pathname === "/watch") videoId = url.searchParams.get("v") ?? "";
-    else videoId = url.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1] ?? "";
-    return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? "https://www.youtube-nocookie.com/embed/" + videoId + "?autoplay=1&rel=0" : null;
-  } catch { return null; }
+  return getYouTubeVideos(rawUrl)[0]?.embedUrl ?? null;
+}
+function getYouTubeVideos(rawValue: string | null | undefined): YouTubeVideoItem[] {
+  if (!rawValue) return [];
+  return rawValue.split(/[\n\r]+/).map((line, index) => {
+    const parts = line.split("|");
+    const url = (parts.length > 1 ? parts.slice(1).join("|") : parts[0] ?? "").trim();
+    const title = (parts.length > 1 ? (parts[0] ?? "") : "").trim() || ["النسخة الأصلية", "بدون موسيقى", "نسخة إضافية"][index] || `نسخة ${index + 1}`;
+    try {
+      const parsed = new URL(url);
+      const host = parsed.hostname.replace(/^www\./, "").replace(/^m\./, "");
+      if (!["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) return null;
+      let videoId = "";
+      if (host === "youtu.be") videoId = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
+      else if (parsed.pathname === "/watch") videoId = parsed.searchParams.get("v") ?? "";
+      else videoId = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1] ?? "";
+      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+      return { title, url, videoId, isVertical: parsed.pathname.startsWith("/shorts/") || /عمودي|vertical/i.test(title), embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1` };
+    } catch { return null; }
+  }).filter((item): item is YouTubeVideoItem => Boolean(item));
 }
 const waNum = (p: string) => {
   const d = p.replace(/\D/g, "");
@@ -510,7 +516,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
     ctaAction: "category",
     targetCategoryId: null,
     targetCategoryName: "زفات عرايس",
-    imageUrl: HERO_BANNERS[0]!,
+    imageUrl: "/banners/hero-luxury-studio.webp",
     previewTrackId: null,
     sortOrder: 10,
   },
@@ -522,7 +528,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
     ctaLabel: "احجز زفتك الآن",
     ctaAction: "request",
     targetCategoryId: null,
-    imageUrl: HERO_BANNERS[1]!,
+    imageUrl: "/banners/hero-celebration-hall.webp",
     previewTrackId: null,
     sortOrder: 20,
   },
@@ -534,7 +540,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
     ctaLabel: "اطلب زفّتك الخاصة",
     ctaAction: "request",
     targetCategoryId: null,
-    imageUrl: HERO_BANNERS[2]!,
+    imageUrl: "/banners/hero-floral-aisle.webp",
     previewTrackId: null,
     sortOrder: 30,
   },
@@ -547,7 +553,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
     ctaAction: "category",
     targetCategoryId: null,
     targetCategoryName: "شيلات",
-    imageUrl: HERO_BANNERS[3]!,
+    imageUrl: "/banners/hero-sheilat-gold.webp",
     previewTrackId: null,
     sortOrder: 40,
   },
@@ -559,7 +565,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
     ctaLabel: "اطلب قصيدة خاصة",
     ctaAction: "request",
     targetCategoryId: null,
-    imageUrl: HERO_BANNERS[4]!,
+    imageUrl: "/banners/hero-poetry-quill.webp",
     previewTrackId: null,
     sortOrder: 50,
   },
@@ -571,7 +577,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
     ctaLabel: "ابدأ إهداءك الآن",
     ctaAction: "request",
     targetCategoryId: null,
-    imageUrl: HERO_BANNERS[5]!,
+    imageUrl: "/banners/hero-gift-mic.webp",
     previewTrackId: null,
     sortOrder: 60,
   },
@@ -585,7 +591,8 @@ function TrackCard({
   onPlay: () => void; onVideoPlay: () => void; onDetails: () => void; onAddToCart: () => void;
 }) {
   const coverSrc = track.coverImageUrl || getFallbackTrackCover(track, index);
-  const youtubeEmbedUrl = track.youtubeUrl ? getYouTubeEmbedUrl(track.youtubeUrl) : null;
+  const youtubeVideos = getYouTubeVideos(track.youtubeUrl);
+  const youtubeEmbedUrl = youtubeVideos[0]?.embedUrl ?? null;
   const hasVideo = track.mediaType === "video" || !!youtubeEmbedUrl;
   return (
     <article className="track motion-item" id={"w-" + track.id} key={track.id}>
@@ -609,10 +616,12 @@ function TrackCard({
         {!hasVideo && <button className={isLoadingPreview ? "play is-loading" : "play"} onClick={onPlay} disabled={isLoadingPreview} aria-label={isLoadingPreview ? "جارٍ تحميل المعاينة" : isPlaying ? "إيقاف المعاينة" : "تشغيل المعاينة"} aria-busy={isLoadingPreview}>
           {isLoadingPreview ? <LoaderCircle size={17} className="preview-spinner" /> : isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
         </button>}
-        <button className={isLiked ? "heart liked" : "heart"} onClick={onToggleFavorite} aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}><Heart size={15} fill={isLiked ? "currentColor" : "none"} /></button>
-        {track.featured && <span className="featured">جديد</span>}
       </div>
       <div className="track-info">
+        <div className="track-card-flags">
+          {track.featured && <span className="track-new-badge">جديد</span>}
+          <button type="button" className={isLiked ? "track-favorite-button liked" : "track-favorite-button"} onClick={onToggleFavorite} aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}><Heart size={15} fill={isLiked ? "currentColor" : "none"} /> {isLiked ? "في المفضلة" : "أضف للمفضلة"}</button>
+        </div>
         <div className="track-meta"><span>{track.category}</span><span><Clock3 size={12} /> {track.duration}</span></div>
         <h3>{track.title}</h3>
         <p className="track-description">{track.description || `أداء: ${track.artist}`}</p>
@@ -694,7 +703,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const [requestWorkType, setRequestWorkType] = useState<WorkTypeOption>("زفة");
   const [requestAddon, setRequestAddon] = useState<string | undefined>(undefined);
   const [currency, setCurrency] = useState<CurrencyCode>("SAR");
-  const currencyLoaded = useRef(false);
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const audio = useRef<HTMLAudioElement>(null),
@@ -721,17 +729,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     document.documentElement.dataset["theme"] = theme;
     localStorage.setItem("layl-theme-v2", theme);
   }, [theme]);
-  useEffect(() => {
-    if (!currencyLoaded.current) {
-      currencyLoaded.current = true;
-      const saved = localStorage.getItem("layl-currency") as CurrencyCode | null;
-      if (saved && saved in CURRENCIES && saved !== currency) {
-        setCurrency(saved);
-        return;
-      }
-    }
-    localStorage.setItem("layl-currency", currency);
-  }, [currency]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -1033,7 +1030,19 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     return list.slice(0, 6);
   }, [tracks, quickQuery]);
   const activeHeroIndex = Math.min(heroSlide, heroSlides.length - 1);
-  const activeHeroSlide = heroSlides[activeHeroIndex] ?? HERO_FALLBACK[0]!;
+  const activeHeroSlide = heroSlides[activeHeroIndex] ?? {
+    id: "fallback-luxury",
+    kicker: "زفات استوديو ليل الأمسيات",
+    title: "متجرك الأول للزفات الخاصة.",
+    body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
+    ctaLabel: "اكتشف الزفات",
+    ctaAction: "category" as const,
+    targetCategoryId: null,
+    targetCategoryName: "زفات عرايس",
+    imageUrl: "/banners/hero-luxury-studio.webp",
+    previewTrackId: null,
+    sortOrder: 10,
+  };
   const activeHeroCategory =
     categories.find((item) => item.id === activeHeroSlide.targetCategoryId) ??
     categories.find((item) => item.name === activeHeroSlide.targetCategoryName);
@@ -1048,8 +1057,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     tracks[0];
   const heroImage =
     activeHeroSlide.imageUrl ||
-    HERO_BANNERS[activeHeroIndex % HERO_BANNERS.length] ||
-    "/banner-hero.webp";
+    (HERO_BANNERS[activeHeroIndex % HERO_BANNERS.length] ?? "/banners/hero-luxury-studio.webp");
   const handleHeroAction = () => {
     if (activeHeroSlide.ctaAction === "request") {
       order();
@@ -1111,17 +1119,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </a>
         <nav id="primary-navigation" aria-label="التنقل الرئيسي" className={menu ? "nav open" : "nav"}>
           <div className="mobile-nav-settings">
-            <LaylSelect
-              id="mobile-currency-select"
-              variant="currency"
-              ariaLabel="تحديد العملة"
-              value={currency}
-              onChange={(val) => setCurrency(val as CurrencyCode)}
-              options={(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => ({
-                value: code,
-                label: CURRENCIES[code].label,
-              }))}
-            />
             <button
               type="button"
               className="icon-btn"
@@ -1239,17 +1236,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           >
             <Search size={17} />
           </button>
-          <LaylSelect
-            id="currency-select"
-            variant="currency"
-            ariaLabel="تحديد العملة"
-            value={currency}
-            onChange={(val) => setCurrency(val as CurrencyCode)}
-            options={(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => ({
-              value: code,
-              label: CURRENCIES[code].label,
-            }))}
-          />
           <button
             ref={cartTriggerRef}
             className="icon-btn cart-trigger"
@@ -1278,7 +1264,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           aria-label="واجهة استوديو ليل الأمسيات"
         >
           <div className="hero-cinematic-backdrop" aria-hidden="true">
-            <img
+            <picture>
+              {activeHeroSlide.mobileImageUrl && <source media="(max-width: 760px)" srcSet={activeHeroSlide.mobileImageUrl} />}
+              <img
               key={activeHeroSlide.id}
               src={heroImage}
               alt={activeHeroSlide.title}
@@ -1287,7 +1275,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
               width={1600}
               height={900}
               sizes="100vw"
-            />
+              />
+            </picture>
           </div>
           <button
             type="button"
@@ -2290,7 +2279,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   );
 }
 function TrackVideoModal({ track, close }: { track: Track; close: () => void }) {
-  const embedUrl = track.youtubeUrl ? getYouTubeEmbedUrl(track.youtubeUrl) : null;
+  const embedUrl = getYouTubeVideos(track.youtubeUrl)[0]?.embedUrl ?? null;
   const hasHostedVideo = track.mediaType === "video" && Boolean(track.videoUrl);
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && close()}>
@@ -2310,6 +2299,32 @@ function TrackVideoModal({ track, close }: { track: Track; close: () => void }) 
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+function ProductYouTubeVideos({ videos }: { videos: YouTubeVideoItem[] }) {
+  const [activeId, setActiveId] = useState<string | null>(null);
+  return (
+    <section className="product-youtube-section" aria-label="مشاهدة نسخ العمل">
+      <div className="product-youtube-heading"><h3>شاهد نسخ العمل</h3><p>شغّل النسخة التي تناسب مناسبتك دون مغادرة المتجر.</p></div>
+      <div className="product-youtube-list">
+        {videos.map((video) => (
+          <article className="product-youtube-item" data-orientation={video.isVertical ? "vertical" : "landscape"} key={video.videoId}>
+            <div className="product-youtube-preview">
+              {activeId === video.videoId ? (
+                <iframe src={video.embedUrl} title={video.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+              ) : (
+                <button type="button" onClick={() => setActiveId(video.videoId)} aria-label={`تشغيل ${video.title}`}>
+                  <img src={`https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`} alt={`معاينة ${video.title}`} loading="lazy" onError={(event) => { event.currentTarget.src = `https://i.ytimg.com/vi/${video.videoId}/mqdefault.jpg`; }} />
+                  <span className="product-youtube-play"><Play size={25} fill="currentColor" /></span>
+                </button>
+              )}
+            </div>
+            <div className="product-youtube-caption"><strong>{video.title}</strong>{activeId === video.videoId && <button type="button" onClick={() => setActiveId(null)}>إيقاف المشغل</button>}</div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -2343,11 +2358,11 @@ function TrackDetailsModal({
         </button>
         <DialogPrimitive.Title className="eyebrow"><i /> تفاصيل العمل</DialogPrimitive.Title>
         <p id="track-details-description" className="sr-only">تفاصيل العمل الصوتي وخيارات الطلب.</p>
-        <img
+        {track.mediaType !== "video" && <img
           src={detailCover}
           alt={track.title}
-          style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, marginTop: 10 }}
-        />
+          style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", borderRadius: 8, marginTop: 10 }}
+        />}
         <h2>{track.title}</h2>
         <p className="detail-artist">{track.artist}</p>
         <div className="detail-meta">
@@ -2363,6 +2378,7 @@ function TrackDetailsModal({
             <span key={version}>{VL[version]}</span>
           ))}
         </div>
+        {getYouTubeVideos(track.youtubeUrl).length > 0 && <ProductYouTubeVideos videos={getYouTubeVideos(track.youtubeUrl)} />}
         <div className="detail-actions">
           <button className="gold-btn" onClick={play}>
             {playing ? <Pause size={15} /> : <Play size={15} />}
@@ -2384,11 +2400,6 @@ function TrackDetailsModal({
           <button className="listen" onClick={share}>
             <Share2 size={14} /> مشاركة
           </button>
-          {track.youtubeUrl && (
-            <a className="listen" href={track.youtubeUrl} target="_blank" rel="noopener noreferrer">
-              <Youtube size={14} /> يوتيوب
-            </a>
-          )}
         </div>
         {track.lyrics && (
           <div className="detail-lyrics">
@@ -2423,7 +2434,7 @@ function RequestModal({
   const [name, setName] = useState(""),
     [brideName, setBrideName] = useState(""),
     [groomName, setGroomName] = useState(""),
-    [country, setCountry] = useState(""),
+    [country, setCountry] = useState("السعودية"),
     [executionMode, setExecutionMode] = useState<"تنفيذ حسب الطلب" | "جاهز مع تخصيص" | "استشارة قبل التنفيذ">("تنفيذ حسب الطلب"),
     [type, setType] = useState<WorkTypeOption>(initialWorkType),
     [occasion, setOccasion] = useState(""),
@@ -2433,15 +2444,15 @@ function RequestModal({
     [website, setWebsite] = useState(""),
     [ver, setVer] = useState(""),
     [adds, setAdds] = useState<string[]>(initialAddon ? [initialAddon] : []),
+    [deliveryWindow, setDeliveryWindow] = useState(""),
+    [otherDelivery, setOtherDelivery] = useState(""),
     [showAdvanced, setShowAdvanced] = useState(Boolean(initialAddon));
-  const isRushDelivery = adds.includes("تسليم مستعجل VIP");
   const selectedCart = cartItems.map((item) => ({ ...item, track: tracks.find((track) => track.id === item.trackId) })).filter((item): item is CartLine & { track: Track } => !!item.track);
   const selectedTotal = selectedCart.reduce((sum, item) => sum + (getActiveTrackPrice(item.track.priceSAR, item.track.discountPriceSAR) ?? 0) * item.quantity, 0);
   const [saving, setSaving] = useState(false),
     [error, setError] = useState(""),
     [savedCode, setSavedCode] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [currentStep, setCurrentStep] = useState<1 | 2>(1);
   const draftLoaded = useRef(false);
   useEffect(() => {
     try {
@@ -2457,6 +2468,8 @@ function RequestModal({
         if (typeof draft["details"] === "string") setDetails(draft["details"]);
         if (typeof draft["phone"] === "string") setPhone(draft["phone"]);
         if (typeof draft["ver"] === "string") setVer(draft["ver"]);
+        if (typeof draft["deliveryWindow"] === "string") setDeliveryWindow(draft["deliveryWindow"]);
+        if (typeof draft["otherDelivery"] === "string") setOtherDelivery(draft["otherDelivery"]);
         if (typeof draft["executionMode"] === "string") setExecutionMode(draft["executionMode"] as typeof executionMode);
         if (typeof draft["type"] === "string") setType(draft["type"] as WorkTypeOption);
         if (Array.isArray(draft["adds"])) setAdds(draft["adds"].filter((value): value is string => typeof value === "string"));
@@ -2467,21 +2480,8 @@ function RequestModal({
   }, []);
   useEffect(() => {
     if (!draftLoaded.current) return;
-    sessionStorage.setItem("layal-order-draft-v1", JSON.stringify({name,brideName,groomName,country,executionMode,type,occasion,date,details,phone,ver,adds,showAdvanced}));
-  }, [name,brideName,groomName,country,executionMode,type,occasion,date,details,phone,ver,adds,showAdvanced]);
-  const continueToDetails = () => {
-    const nextErrors: Record<string, string> = {};
-    if (!name.trim()) nextErrors["name"] = "يرجى إدخال اسمك.";
-    if (!brideName.trim()) nextErrors["brideName"] = "يرجى إدخال اسم العروس.";
-    if (!groomName.trim()) nextErrors["groomName"] = "يرجى إدخال اسم المعرس.";
-    if (!country) nextErrors["country"] = "يرجى اختيار الدولة.";
-    setFieldErrors(nextErrors);
-    if (Object.keys(nextErrors).length) {
-      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[name='customerName']")?.focus());
-      return;
-    }
-    setCurrentStep(2);
-  };
+    sessionStorage.setItem("layal-order-draft-v1", JSON.stringify({name,brideName,groomName,country,executionMode,type,occasion,date,details,phone,ver,adds,deliveryWindow,otherDelivery,showAdvanced}));
+  }, [name,brideName,groomName,country,executionMode,type,occasion,date,details,phone,ver,adds,deliveryWindow,otherDelivery,showAdvanced]);
   const send = async () => {
     if (saving) return;
     const nextErrors: Record<string, string> = {};
@@ -2509,7 +2509,7 @@ function RequestModal({
         return `• ${track.title} — ${quantity} × ${unit.toLocaleString("en-US")} ر.س`;
       })
       .join("\n");
-    const combinedDetails = [details, demoCartDetails ? `أعمال مختارة (معاينة):\n${demoCartDetails}` : ""]
+    const combinedDetails = [`موعد التسليم المطلوب: ${deliveryWindow === "أخرى" ? otherDelivery : deliveryWindow}`, details, demoCartDetails ? `أعمال مختارة (معاينة):\n${demoCartDetails}` : ""]
       .filter(Boolean)
       .join("\n");
     try {
@@ -2551,7 +2551,7 @@ function RequestModal({
       }
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("en-US")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("en-US")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليل الأمسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليل الأمسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nموعد التسليم: ${deliveryWindow === "أخرى" ? otherDelivery : deliveryWindow || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
@@ -2578,7 +2578,7 @@ function RequestModal({
             <div className="checkout-total"><span>الإجمالي</span><strong>{selectedTotal.toLocaleString("en-US")} ر.س</strong></div>
           </div>
         )}
-        <div className="request-step-indicator" aria-label={`الخطوة ${currentStep} من 2`}><span className={currentStep === 1 ? "active" : "done"}>1. بياناتك</span><i /><span className={currentStep === 2 ? "active" : ""}>2. تفاصيل الطلب</span></div>
+        <div className="request-step-indicator"><span className="active">بيانات الطلب</span><small>نموذج واحد مختصر — التفاصيل الإضافية اختيارية</small></div>
         <div className="form">
           <label className="website-field" aria-hidden="true">
             Website
@@ -2589,7 +2589,7 @@ function RequestModal({
               onChange={(e) => setWebsite(e.target.value)}
             />
           </label>
-          {currentStep === 1 && <>
+          <>
           <label>
             الاسم
             <input name="customerName" autoComplete="name" required aria-invalid={!!fieldErrors["name"]} aria-describedby={fieldErrors["name"] ? "customer-name-error" : undefined} value={name} onChange={(e) => {setName(e.target.value);setFieldErrors((old) => ({...old,name:""}));}} placeholder="اسمك الكريم" />
@@ -2605,6 +2605,30 @@ function RequestModal({
             <input required aria-invalid={!!fieldErrors["groomName"]} aria-describedby={fieldErrors["groomName"] ? "groom-name-error" : undefined} value={groomName} onChange={(e) => {setGroomName(e.target.value);setFieldErrors((old) => ({...old,groomName:""}));}} placeholder="اسم المعرس" />
             {fieldErrors["groomName"] && <small id="groom-name-error" className="field-error">{fieldErrors["groomName"]}</small>}
           </label>
+
+          </>
+          <div className="wide delivery-window-field">
+            <span className="form-field-title">موعد التسليم المطلوب <b>*</b></span>
+            <div className="delivery-options delivery-options-grid">
+              {["من 3 أيام إلى أسبوع", "من 10 إلى 15 يومًا", "مستعجل", "أخرى"].map((option) => (
+                <button key={option} type="button" className={deliveryWindow === option ? "delivery-opt-btn active" : "delivery-opt-btn"} aria-pressed={deliveryWindow === option} onClick={() => setDeliveryWindow(option)}>{option}</button>
+              ))}
+            </div>
+            {deliveryWindow === "أخرى" && <input className="other-delivery-input" value={otherDelivery} onChange={(event) => setOtherDelivery(event.target.value)} placeholder="اكتب موعد التسليم المناسب" aria-label="موعد تسليم آخر" />}
+          </div>
+          <button
+            type="button"
+            className="advanced-toggle-btn"
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((v) => !v)}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+              <SlidersHorizontal size={15} /> خيارات متقدمة وإضافات (قصيدة، مونتاج، تفاصيل إضافية)
+            </span>
+            {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+          {showAdvanced && (
+            <>
           <div className="form-select-field">
             <span>الدولة</span>
             <LaylSelect
@@ -2623,8 +2647,6 @@ function RequestModal({
             />
             {fieldErrors["country"] && <small className="field-error" role="alert">{fieldErrors["country"]}</small>}
           </div>
-          </>}
-          {currentStep === 2 && <>
           <div className="form-select-field">
             <span>طريقة التنفيذ</span>
             <LaylSelect
@@ -2691,40 +2713,7 @@ function RequestModal({
               ]}
             />
           </div>
-          <div className="wide">
-            <span style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 7 }}>
-              موعد التسليم المرغوب
-            </span>
-            <div className="delivery-options">
-              <button
-                type="button"
-                className={!isRushDelivery ? "delivery-opt-btn active" : "delivery-opt-btn"}
-                onClick={() => setAdds((old) => old.filter((x) => x !== "تسليم مستعجل VIP"))}
-              >
-                تسليم قياسي (خلال 15 يوم)
-              </button>
-              <button
-                type="button"
-                className={isRushDelivery ? "delivery-opt-btn active" : "delivery-opt-btn"}
-                onClick={() =>
-                  setAdds((old) => (old.includes("تسليم مستعجل VIP") ? old : [...old, "تسليم مستعجل VIP"]))
-                }
-              >
-                تسليم مستعجل VIP (خلال 3 أيام)
-              </button>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="advanced-toggle-btn"
-            aria-expanded={showAdvanced}
-            onClick={() => setShowAdvanced((v) => !v)}
-          >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-              <SlidersHorizontal size={15} /> خيارات متقدمة وإضافات (قصيدة، مونتاج، تفاصيل إضافية)
-            </span>
-            {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
+
           {showAdvanced && (
             <>
               <div className="wide adds">
@@ -2749,20 +2738,15 @@ function RequestModal({
                   placeholder="الأسماء، الأسلوب، المدة المطلوبة، الإيقاع، وأي تفاصيل تحب إضافتها..."
                 />
               </label>
+              <small className="request-note-guidance">تُنفّذ الملاحظات والطلبات الإضافية حسب الإمكانية، وسيتم تأكيدها معكم قبل التنفيذ.</small>
             </>
           )}
-          </>}
+            </>
+          )}
         </div>
-        {currentStep === 1 ? (
-          <button type="button" className="gold-btn submit" onClick={continueToDetails}>متابعة إلى تفاصيل الطلب <ArrowUpLeft size={17}/></button>
-        ) : (
-          <div className="request-step-actions">
-            <button type="button" className="listen" onClick={() => setCurrentStep(1)}>رجوع</button>
-            <button className="gold-btn submit" disabled={saving || !!savedCode} onClick={() => void send()}>
-              {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"} <MessageCircle />
-            </button>
-          </div>
-        )}
+        <button className="gold-btn submit" disabled={saving || !!savedCode || !deliveryWindow || (deliveryWindow === "أخرى" && !otherDelivery.trim())} onClick={() => void send()}>
+          {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"} <MessageCircle />
+        </button>
         {savedCode && (
           <div className="order-confirmation" role="status">
             <CheckCircle2 size={18} />

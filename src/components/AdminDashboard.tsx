@@ -923,7 +923,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
               <option value="audio">عمل صوتي</option>
               <option value="video">عمل فيديو (الصوت مدمج داخل الفيديو)</option>
             </select>
-            <small>الفيديو لا يحتاج غلافًا أو ملفًا صوتيًا منفصلًا؛ سيُنشأ الغلاف تلقائيًا.</small>
+            <small>الفيديو لا يحتاج غلافًا يدويًا أو ملفًا صوتيًا منفصلًا؛ سيُعرض بمشغل الفيديو داخل الموقع.</small>
           </label>
           <label>
             التصنيف
@@ -1010,15 +1010,17 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             )}
             {videoNotice && <small role="status">{videoNotice}</small>}
           </label>}
-          {mediaType === "audio" && <label className="wide">
-            رابط يوتيوب
-            <input
+          <label className="wide">
+            روابط نسخ يوتيوب للعمل (رابط في كل سطر)
+            <textarea
               dir="ltr"
+              rows={4}
               value={yt}
               onChange={(event) => setYt(event.target.value)}
-              placeholder="https://www.youtube.com/watch?v=..."
+              placeholder={"الأصلية | https://youtu.be/VIDEO_ID\nبدون موسيقى | https://youtu.be/VIDEO_ID\nنسخة الدف | https://youtu.be/VIDEO_ID"}
             />
-          </label>}
+            <small>اكتب رابطًا واحدًا في كل سطر. يمكنك إضافة اسم النسخة ثم | ثم رابط يوتيوب. ستظهر المعاينات داخل تفاصيل العمل ولن ينتقل الزائر إلى يوتيوب.</small>
+          </label>
           <label className="wide">
             كلمات العمل <small>(اختياري)</small>
             <textarea value={lyrics} onChange={(event) => setLyrics(event.target.value)} />
@@ -1117,6 +1119,7 @@ type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_
 function ImageUploadField({label,value,onChange,disabled=false}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const qc=useQueryClient();
+ const dimensionHint = /جوال/i.test(label) ? "المقاس: 1080×1350 بكسل (4:5) — نسخة الجوال المستقلة." : /بنر|واجهة/i.test(label) ? "المقاس: 1920×650 بكسل للكمبيوتر (2.95:1)." : /فنان|مؤد/i.test(label) ? "المقاس: 800×800 بكسل (1:1)." : /تصنيف|قسم|مناسبة/i.test(label) ? "المقاس: 1200×750 بكسل (8:5)." : /عرض/i.test(label) ? "المقاس: 1200×600 بكسل (2:1)." : /شعار/i.test(label) ? "المقاس: 1000×1000 بكسل (1:1)." : /أيقونة/i.test(label) ? "المقاس: 512×512 بكسل (1:1)." : /فيديو/i.test(label) ? "المقاس: 1280×720 بكسل (16:9)، أو 1080×1920 للفيديو العمودي." : /عمل|منتج|غلاف/i.test(label) ? "المقاس: 1200×900 بكسل (4:3)." : "استخدم صورة واضحة بنسبة أبعاد مناسبة لموضع العرض؛ تُحوّل تلقائيًا إلى WebP مع الحفاظ على النسبة.";
  const {data:assets=[]}=useQuery({queryKey:["admin-image-assets"],queryFn:()=>adminListImageAssets(),staleTime:60_000});
  const upload=async(file:File)=>{
   setError("");
@@ -1150,7 +1153,7 @@ function ImageUploadField({label,value,onChange,disabled=false}:{label:string;va
    await upload(new File([blob],"linked-image",{type:blob.type}));
   }catch(e){setBusy(false);setError((e instanceof Error?e.message:"تعذر استيراد الصورة")+" يمكنك إبقاء الرابط كما هو أو رفع الصورة من جهازك.");}
  };
- return <div className="admin-image-field"><span className="admin-image-label">{label}</span><div className="admin-image-control">
+ return <div className="admin-image-field"><span className="admin-image-label">{label}</span><small className="admin-image-dimensions">{dimensionHint}</small><div className="admin-image-control">
   {value?<img className="admin-image-preview" src={value} alt={"معاينة "+label}/>:<div className="admin-image-placeholder"><PanelsTopLeft size={22}/><span>لا توجد صورة مضافة</span></div>}
   <div className="admin-image-actions">
    <label className={"admin-image-pick "+(disabled||busy?"disabled":"")}><Plus size={15}/>{busy?"جارٍ التحويل والرفع...":value?"استبدال الصورة":"اختيار صورة"}<input type="file" accept="image/*" disabled={disabled||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value="";}}/></label>
@@ -1171,6 +1174,7 @@ type HeroSlideForm = {
   ctaAction: "category" | "request";
   targetCategoryId: string;
   imageUrl: string;
+  mobileImageUrl: string;
   previewTrackId: string;
   sortOrder: number;
   isActive: boolean;
@@ -1200,6 +1204,7 @@ function HeroSlidesAdmin({
     ctaAction: "category",
     targetCategoryId: categories[0]?.id ?? "",
     imageUrl: "",
+    mobileImageUrl: "",
     previewTrackId: "",
     sortOrder: slides.length * 10 + 10,
     isActive: true,
@@ -1224,6 +1229,7 @@ function HeroSlidesAdmin({
       ctaAction: slide.cta_action === "request" ? "request" : "category",
       targetCategoryId: slide.target_category_id ?? "",
       imageUrl: slide.image_url ?? "",
+      mobileImageUrl: slide.mobile_image_url ?? "",
       previewTrackId: slide.preview_track_id ?? "",
       sortOrder: slide.sort_order,
       isActive: slide.is_active,
@@ -1277,7 +1283,8 @@ function HeroSlidesAdmin({
             <label>عنوان الزر<input value={form.ctaLabel} maxLength={80} onChange={(e) => setForm((v) => ({ ...v, ctaLabel: e.target.value }))} placeholder="اكتشف الأعمال" /></label>
             <label className="wide">العنوان الرئيسي<input value={form.title} maxLength={180} onChange={(e) => setForm((v) => ({ ...v, title: e.target.value }))} placeholder="لحظتكم تستحق صوتًا لا يُنسى." /></label>
             <label className="wide">الوصف<textarea value={form.body} maxLength={600} rows={3} onChange={(e) => setForm((v) => ({ ...v, body: e.target.value }))} placeholder="اكتب وصفًا موجزًا للخدمة أو المناسبة..." /></label>
-            <div className="wide"><ImageUploadField label="صورة خلفية الشريحة" value={form.imageUrl} onChange={(imageUrl) => setForm((v) => ({ ...v, imageUrl }))} /></div>
+            <div className="wide"><ImageUploadField label="صورة البنر للكمبيوتر (1920×650)" value={form.imageUrl} onChange={(imageUrl) => setForm((v) => ({ ...v, imageUrl }))} /></div>
+            <div className="wide"><ImageUploadField label="صورة البنر للجوال (1080×1350)" value={form.mobileImageUrl} onChange={(mobileImageUrl) => setForm((v) => ({ ...v, mobileImageUrl }))} /></div>
             <label>سلوك الزر الرئيسي
               <select value={form.ctaAction} onChange={(e) => setForm((v) => ({ ...v, ctaAction: e.target.value as HeroSlideForm["ctaAction"] }))}>
                 <option value="category">فتح تصنيف</option>
