@@ -1045,7 +1045,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     tracks[0];
   const heroImage =
     activeHeroSlide.imageUrl ||
-    HERO_BANNERS[activeHeroIndex % HERO_BANNERS.length] ||
+    HERO_BANNERS[activeHeroIndex % HERO_BANNERS.length] ?? "/banners/hero-luxury-studio.webp" ||
     "/banner-hero.webp";
   const handleHeroAction = () => {
     if (activeHeroSlide.ctaAction === "request") {
