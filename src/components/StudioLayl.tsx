@@ -1030,7 +1030,19 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     return list.slice(0, 6);
   }, [tracks, quickQuery]);
   const activeHeroIndex = Math.min(heroSlide, heroSlides.length - 1);
-  const activeHeroSlide = heroSlides[activeHeroIndex] ?? HERO_FALLBACK[0]!;
+  const activeHeroSlide = heroSlides[activeHeroIndex] ?? {
+    id: "fallback-luxury",
+    kicker: "زفات استوديو ليل الأمسيات",
+    title: "متجرك الأول للزفات الخاصة.",
+    body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
+    ctaLabel: "اكتشف الزفات",
+    ctaAction: "category" as const,
+    targetCategoryId: null,
+    targetCategoryName: "زفات عرايس",
+    imageUrl: "/banners/hero-luxury-studio.webp",
+    previewTrackId: null,
+    sortOrder: 10,
+  };
   const activeHeroCategory =
     categories.find((item) => item.id === activeHeroSlide.targetCategoryId) ??
     categories.find((item) => item.name === activeHeroSlide.targetCategoryName);
