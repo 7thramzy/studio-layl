@@ -1105,7 +1105,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </a>
         <nav id="primary-navigation" aria-label="التنقل الرئيسي" className={menu ? "nav open" : "nav"}>
           <div className="mobile-nav-settings">
-/>
             <button
               type="button"
               className="icon-btn"
