@@ -1283,7 +1283,7 @@ function HeroSlidesAdmin({
             <label>عنوان الزر<input value={form.ctaLabel} maxLength={80} onChange={(e) => setForm((v) => ({ ...v, ctaLabel: e.target.value }))} placeholder="اكتشف الأعمال" /></label>
             <label className="wide">العنوان الرئيسي<input value={form.title} maxLength={180} onChange={(e) => setForm((v) => ({ ...v, title: e.target.value }))} placeholder="لحظتكم تستحق صوتًا لا يُنسى." /></label>
             <label className="wide">الوصف<textarea value={form.body} maxLength={600} rows={3} onChange={(e) => setForm((v) => ({ ...v, body: e.target.value }))} placeholder="اكتب وصفًا موجزًا للخدمة أو المناسبة..." /></label>
-            <div className="wide"><ImageUploadField label="صورة خلفية الشريحة" value={form.imageUrl} onChange={(imageUrl) => setForm((v) => ({ ...v, imageUrl }))} /></div>
+            <div className="wide"><ImageUploadField label="صورة البنر للكمبيوتر (1920×650)" value={form.imageUrl} onChange={(imageUrl) => setForm((v) => ({ ...v, imageUrl }))} /></div>
             <div className="wide"><ImageUploadField label="صورة البنر للجوال (1080×1350)" value={form.mobileImageUrl} onChange={(mobileImageUrl) => setForm((v) => ({ ...v, mobileImageUrl }))} /></div>
             <label>سلوك الزر الرئيسي
               <select value={form.ctaAction} onChange={(e) => setForm((v) => ({ ...v, ctaAction: e.target.value as HeroSlideForm["ctaAction"] }))}>
