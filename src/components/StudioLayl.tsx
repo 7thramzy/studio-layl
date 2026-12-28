@@ -446,7 +446,7 @@ function getYouTubeVideos(rawValue: string | null | undefined): YouTubeVideoItem
   return rawValue.split(/[\n\r]+/).map((line, index) => {
     const parts = line.split("|");
     const url = (parts.length > 1 ? parts.slice(1).join("|") : parts[0] ?? "").trim();
-    const title = (parts.length > 1 ? parts[0] : "").trim() || ["النسخة الأصلية", "بدون موسيقى", "نسخة إضافية"][index] || `نسخة ${index + 1}`;
+    const title = (parts.length > 1 ? (parts[0] ?? "") : "").trim() || ["النسخة الأصلية", "بدون موسيقى", "نسخة إضافية"][index] || `نسخة ${index + 1}`;
     try {
       const parsed = new URL(url);
       const host = parsed.hostname.replace(/^www\./, "").replace(/^m\./, "");
