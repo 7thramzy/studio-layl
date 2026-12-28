@@ -613,15 +613,13 @@ function TrackCard({
           <div className="track-video-unavailable" role="status"><Play size={24} /><span>الفيديو غير متاح حالياً</span></div>
         ) : <img className="track-cover-image" src={coverSrc} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />}
         <span className="num">{String(index + 1).padStart(2, "0")}</span>
+        <button type="button" className={isLiked ? "track-favorite-button track-favorite-overlay liked" : "track-favorite-button track-favorite-overlay"} onClick={onToggleFavorite} aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} title={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}><Heart size={17} fill={isLiked ? "currentColor" : "none"} /></button>
         {!hasVideo && <button className={isLoadingPreview ? "play is-loading" : "play"} onClick={onPlay} disabled={isLoadingPreview} aria-label={isLoadingPreview ? "جارٍ تحميل المعاينة" : isPlaying ? "إيقاف المعاينة" : "تشغيل المعاينة"} aria-busy={isLoadingPreview}>
           {isLoadingPreview ? <LoaderCircle size={17} className="preview-spinner" /> : isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
         </button>}
       </div>
       <div className="track-info">
-        <div className="track-card-flags">
-          {track.featured && <span className="track-new-badge">جديد</span>}
-          <button type="button" className={isLiked ? "track-favorite-button liked" : "track-favorite-button"} onClick={onToggleFavorite} aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}><Heart size={15} fill={isLiked ? "currentColor" : "none"} /> {isLiked ? "في المفضلة" : "أضف للمفضلة"}</button>
-        </div>
+        {track.featured && <div className="track-card-flags"><span className="track-new-badge">جديد</span></div>}
         <div className="track-meta"><span>{track.category}</span><span><Clock3 size={12} /> {track.duration}</span></div>
         <h3>{track.title}</h3>
         <p className="track-description">{track.description || `أداء: ${track.artist}`}</p>
@@ -1416,55 +1414,6 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
         </section>
-        <section className="section best-sellers" aria-label="الأكثر استماعاً">
-            <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>استماعاً</em></h2></div>
-              <div className="section-head-actions">
-                <button
-                  type="button"
-                  className="pill-link-btn"
-                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all" })}
-                >
-                  عرض الكل
-                </button>
-                <button
-                  type="button"
-                  className="carousel-arrow-btn"
-                  onClick={() => scrollCarousel(bestSellerTrackRef, 320)}
-                  aria-label="الأعمال التالية"
-                >
-                  <ChevronRight size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="carousel-arrow-btn"
-                  onClick={() => scrollCarousel(bestSellerTrackRef, -320)}
-                  aria-label="الأعمال السابقة"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-              </div>
-            </div>
-            <div className="best-seller-track" ref={bestSellerTrackRef} aria-busy={loadingTracks}>
-              {tracks.length === 0 ? (
-                <div className="empty best-seller-loading"><b>{loadingTracks ? "جارٍ تحميل الأعمال..." : "لا توجد أعمال متاحة حالياً"}</b></div>
-              ) : [...tracks].sort((a, b) => b.plays - a.plays).slice(0, 8).map((track, index) => (
-                <TrackCard key={track.id} track={track} index={index} currency={currency}
-                  isLiked={favorites.includes(track.id)} isPlaying={playing === track.id} isLoadingPreview={previewLoadingId === track.id}
-                  onToggleFavorite={() => setFavorites((old) => old.includes(track.id) ? old.filter((id) => id !== track.id) : [...old, track.id])}
-                  onPlay={() => play(track)} onVideoPlay={() => { stop(); setVideoFor(track); }} onDetails={() => setDetailsFor(track)} onAddToCart={() => addToCart(track)} />
-              ))}
-            </div>
-          </section>
-        <section className="newdesign-intro" aria-label="عن استوديو ليل الأمسيات">
-          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل الأمسيات</div>
-          <h2>ليلتك تستحق زفّة استثنائية</h2>
-          <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
-          <div className="newdesign-intro-actions">
-            <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشف الزفات</button>
-            <button type="button" className="secondary" onClick={() => order()}>اطلب زفّتك الخاصة</button>
-          </div>
-        </section>
         <section className="section category-showcase motion-reveal" aria-label="المناسبات الرئيسية" data-reveal>
           <div className="section-head">
             <div><div className="eyebrow"><i /> تصفّح حسب القسم</div><h2>تصفح <em>المناسبات</em></h2></div>
@@ -1529,18 +1478,46 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
 
         </section>
-
-        <section className="promo-banner-wrap motion-reveal" aria-label="بطاقة إهداء صوتي" data-reveal>
-          <button
-            type="button"
-            className="promo-banner-btn"
-            onClick={() => order(undefined, "إهداء صوتي")}
-            aria-label="أهدِ لأحبابك لحظة ما توصف — اطلب إهداءً صوتياً"
-          >
-            <img src="/banners/hero-gift-mic.webp" alt="أهدِ لأحبابك لحظة ما توصف" loading="lazy" decoding="async" width={1280} height={420} sizes="(max-width: 760px) 100vw, 80vw" />
-          </button>
-        </section>
-
+        <section className="section best-sellers" aria-label="الأكثر استماعاً">
+            <div className="section-head">
+              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>استماعاً</em></h2></div>
+              <div className="section-head-actions">
+                <button
+                  type="button"
+                  className="pill-link-btn"
+                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", artist: "الكل", version: "all" })}
+                >
+                  عرض الكل
+                </button>
+                <button
+                  type="button"
+                  className="carousel-arrow-btn"
+                  onClick={() => scrollCarousel(bestSellerTrackRef, 320)}
+                  aria-label="الأعمال التالية"
+                >
+                  <ChevronRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="carousel-arrow-btn"
+                  onClick={() => scrollCarousel(bestSellerTrackRef, -320)}
+                  aria-label="الأعمال السابقة"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="best-seller-track" ref={bestSellerTrackRef} aria-busy={loadingTracks}>
+              {tracks.length === 0 ? (
+                <div className="empty best-seller-loading"><b>{loadingTracks ? "جارٍ تحميل الأعمال..." : "لا توجد أعمال متاحة حالياً"}</b></div>
+              ) : [...tracks].sort((a, b) => b.plays - a.plays).slice(0, 8).map((track, index) => (
+                <TrackCard key={track.id} track={track} index={index} currency={currency}
+                  isLiked={favorites.includes(track.id)} isPlaying={playing === track.id} isLoadingPreview={previewLoadingId === track.id}
+                  onToggleFavorite={() => setFavorites((old) => old.includes(track.id) ? old.filter((id) => id !== track.id) : [...old, track.id])}
+                  onPlay={() => play(track)} onVideoPlay={() => { stop(); setVideoFor(track); }} onDetails={() => setDetailsFor(track)} onAddToCart={() => addToCart(track)} />
+              ))}
+            </div>
+          </section>
         <section className="section motion-reveal" aria-label="كبار الفنانين" data-reveal>
           <div className="section-head">
             <div><div className="eyebrow"><i /> أصوات الخليج</div><h2>كبار <em>الفنانين</em></h2></div>
@@ -1583,6 +1560,29 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             ))}
           </div>
         </section>
+        <section className="newdesign-intro" aria-label="عن استوديو ليل الأمسيات">
+          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل الأمسيات</div>
+          <h2>ليلتك تستحق زفّة استثنائية</h2>
+          <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
+          <div className="newdesign-intro-actions">
+            <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشف الزفات</button>
+            <button type="button" className="secondary" onClick={() => order()}>اطلب زفّتك الخاصة</button>
+          </div>
+        </section>
+
+
+        <section className="promo-banner-wrap motion-reveal" aria-label="بطاقة إهداء صوتي" data-reveal>
+          <button
+            type="button"
+            className="promo-banner-btn"
+            onClick={() => order(undefined, "إهداء صوتي")}
+            aria-label="أهدِ لأحبابك لحظة ما توصف — اطلب إهداءً صوتياً"
+          >
+            <img src="/banners/hero-gift-mic.webp" alt="أهدِ لأحبابك لحظة ما توصف" loading="lazy" decoding="async" width={1280} height={420} sizes="(max-width: 760px) 100vw, 80vw" />
+          </button>
+        </section>
+
+
 
 
 
