@@ -250,7 +250,7 @@
   max-width: none;
   margin: 0 calc(-1 * clamp(14px, 4.2vw, 58px));
   padding: 0;
-  aspect-ratio: 2006 / 784;
+  aspect-ratio: 1920 / 650;
   max-height: 600px;
   border: 0;
   border-radius: 0;
@@ -602,7 +602,7 @@
 :root:not(.__unused) .track .cover {
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 4 / 3;
   min-height: 0;
   background: #171719;
   position: relative;
@@ -3269,3 +3269,17 @@ button, a, input, select, textarea {
 :root:not(.__unused) .track-video-unavailable {
   font-size: max(12px, 1em);
 }
+
+/* Client feedback: "جديد" and favorite action now live below the artwork, not on top of it. */
+:root:not(.__unused) .track .cover .heart,:root:not(.__unused) .track .cover .featured{display:none!important;}
+:root:not(.__unused) .track-card-flags{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;margin:0 0 8px;}
+:root:not(.__unused) .track-new-badge{display:inline-flex;align-items:center;padding:4px 10px;border:1px solid var(--gold);border-radius:999px;color:var(--gold-deep);font-size:10px;font-weight:800;background:color-mix(in srgb,var(--gold) 10%,var(--panel));}
+:root:not(.__unused) .track-favorite-button{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted-strong);font:600 10px Tajawal,sans-serif;cursor:pointer;}
+:root:not(.__unused) .track-favorite-button.liked{border-color:var(--gold);color:var(--gold-deep);}
+
+@media(max-width:760px){
+  :root:not(.__unused) .hero.hero-cinematic{aspect-ratio:4/5;max-height:none;}
+  :root:not(.__unused) .hero-cinematic-backdrop img{object-position:center;}
+}
+.product-youtube-item[data-orientation="vertical"] .product-youtube-preview{aspect-ratio:9/16;max-width:420px;margin-inline:auto;}
+.product-youtube-item[data-orientation="vertical"] .product-youtube-preview iframe{aspect-ratio:9/16;}
