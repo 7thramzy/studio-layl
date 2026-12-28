@@ -29,7 +29,7 @@ export default function ShowcaseAdmin({kind,readOnly,canDelete,ImageField,tracks
     {kind==="occasion"&&<label className="admin-form-wide">اختيار عمل منشور (اختياري)<select value={trackId} onChange={e=>chooseTrack(e.target.value)}><option value="">إنشاء مناسبة بدون ربط بعمل</option>{tracks.map(work=><option key={work.id} value={work.id}>{work.title} · {work.artist} · {work.category}</option>)}</select><small>عند اختيار العمل تُسحب بياناته تلقائيًا لتجنب إعادة كتابة العنوان والصورة وكلمات البحث.</small></label>}
     <label>الاسم<input value={name} onChange={e=>{setName(e.target.value);if(!slugTouched)setSlug(makeSlug(e.target.value));}} placeholder={kind==="artist"?"اسم الفنان":"مثال: زفات طلة"}/></label>
     <label>الرابط المختصر (تلقائي)<input dir="ltr" value={slug} onChange={e=>{setSlug(makeSlug(e.target.value));setSlugTouched(true);}} placeholder="artist-name"/><small>يُنشأ من الاسم ويمكنك تعديله عند الحاجة.</small></label>
-    <ImageField label="صورة العنصر" value={imageUrl} onChange={setImageUrl}/>
+    <ImageField label={kind === "artist" ? "صورة الفنان (800×800)" : "صورة المناسبة (1200×750)"} value={imageUrl} onChange={setImageUrl}/>
     <label>كلمة البحث المرتبطة<input value={searchTerm} onChange={e=>setSearchTerm(e.target.value)} placeholder="تُستخدم لتصفية الأعمال"/></label>
     <label>ترتيب العرض<input type="number" min="0" max="9999" value={sortOrder} onChange={e=>setSortOrder(e.target.value)}/></label>
     <label className="admin-checkbox"><input type="checkbox" checked={isActive} onChange={e=>setIsActive(e.target.checked)}/> ظاهر في الموقع</label>
