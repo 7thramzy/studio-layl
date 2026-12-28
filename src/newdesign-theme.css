@@ -3283,3 +3283,5 @@ button, a, input, select, textarea {
 }
 .product-youtube-item[data-orientation="vertical"] .product-youtube-preview{aspect-ratio:9/16;max-width:420px;margin-inline:auto;}
 .product-youtube-item[data-orientation="vertical"] .product-youtube-preview iframe{aspect-ratio:9/16;}
+
+:root:not(.__unused) .hero-cinematic-backdrop picture{position:absolute;inset:0;display:block;width:100%;height:100%;}
