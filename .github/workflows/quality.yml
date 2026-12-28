@@ -27,6 +27,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Lint
         run: npm run lint -- --fix
+      - name: Debug formatted StudioLayl source
+        run: nl -ba src/components/StudioLayl.tsx | sed -n '515,525p'
       - name: Type check
         run: npm run typecheck
       - name: Unit tests
