@@ -438,6 +438,9 @@ const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: s
 ];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 type YouTubeVideoItem = { title: string; url: string; embedUrl: string; videoId: string; isVertical: boolean };
+function getYouTubeEmbedUrl(rawUrl: string): string | null {
+  return getYouTubeVideos(rawUrl)[0]?.embedUrl ?? null;
+}
 function getYouTubeVideos(rawValue: string | null | undefined): YouTubeVideoItem[] {
   if (!rawValue) return [];
   return rawValue.split(/[\n\r]+/).map((line, index) => {
