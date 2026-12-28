@@ -74,6 +74,7 @@ export type Database = {
           cta_action?: string;
           target_category_id?: string | null;
           image_url?: string | null;
+          mobile_image_url?: string | null;
           preview_track_id?: string | null;
           sort_order?: number;
           is_active?: boolean;
