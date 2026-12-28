@@ -4817,3 +4817,9 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
 
 .admin-image-dimensions{display:block;margin:4px 0 9px;color:var(--muted);font-size:11px;line-height:1.7;}
 .artist-avatar-btn img,.artist-avatar-btn .artist-avatar-ring{aspect-ratio:1/1;object-fit:cover;}
+
+/* Restore the favorite control to its original top-corner position on each work cover. */
+.track .cover{position:relative;}
+.track-favorite-overlay{position:absolute;top:12px;inset-inline-end:12px;z-index:4;display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(18,18,18,.68);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.22);backdrop-filter:blur(8px);}
+.track-favorite-overlay:hover,.track-favorite-overlay.liked{border-color:var(--gold);background:var(--gold);color:#17120a;}
+.track-card-flags{justify-content:flex-start;min-height:0;margin:0 0 5px;}
