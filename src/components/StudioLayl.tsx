@@ -2591,6 +2591,30 @@ function RequestModal({
             <input required aria-invalid={!!fieldErrors["groomName"]} aria-describedby={fieldErrors["groomName"] ? "groom-name-error" : undefined} value={groomName} onChange={(e) => {setGroomName(e.target.value);setFieldErrors((old) => ({...old,groomName:""}));}} placeholder="اسم المعرس" />
             {fieldErrors["groomName"] && <small id="groom-name-error" className="field-error">{fieldErrors["groomName"]}</small>}
           </label>
+
+          </>
+          <div className="wide delivery-window-field">
+            <span className="form-field-title">موعد التسليم المطلوب <b>*</b></span>
+            <div className="delivery-options delivery-options-grid">
+              {["من 3 أيام إلى أسبوع", "من 10 إلى 15 يومًا", "مستعجل", "أخرى"].map((option) => (
+                <button key={option} type="button" className={deliveryWindow === option ? "delivery-opt-btn active" : "delivery-opt-btn"} aria-pressed={deliveryWindow === option} onClick={() => setDeliveryWindow(option)}>{option}</button>
+              ))}
+            </div>
+            {deliveryWindow === "أخرى" && <input className="other-delivery-input" value={otherDelivery} onChange={(event) => setOtherDelivery(event.target.value)} placeholder="اكتب موعد التسليم المناسب" aria-label="موعد تسليم آخر" />}
+          </div>
+          <button
+            type="button"
+            className="advanced-toggle-btn"
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((v) => !v)}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+              <SlidersHorizontal size={15} /> خيارات متقدمة وإضافات (قصيدة، مونتاج، تفاصيل إضافية)
+            </span>
+            {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+          {showAdvanced && (
+            <>
           <div className="form-select-field">
             <span>الدولة</span>
             <LaylSelect
@@ -2609,8 +2633,6 @@ function RequestModal({
             />
             {fieldErrors["country"] && <small className="field-error" role="alert">{fieldErrors["country"]}</small>}
           </div>
-          </>
-          <>
           <div className="form-select-field">
             <span>طريقة التنفيذ</span>
             <LaylSelect
@@ -2677,26 +2699,7 @@ function RequestModal({
               ]}
             />
           </div>
-          <div className="wide delivery-window-field">
-            <span className="form-field-title">موعد التسليم المطلوب <b>*</b></span>
-            <div className="delivery-options delivery-options-grid">
-              {["من 3 أيام إلى أسبوع", "من 10 إلى 15 يومًا", "مستعجل", "أخرى"].map((option) => (
-                <button key={option} type="button" className={deliveryWindow === option ? "delivery-opt-btn active" : "delivery-opt-btn"} aria-pressed={deliveryWindow === option} onClick={() => setDeliveryWindow(option)}>{option}</button>
-              ))}
-            </div>
-            {deliveryWindow === "أخرى" && <input className="other-delivery-input" value={otherDelivery} onChange={(event) => setOtherDelivery(event.target.value)} placeholder="اكتب موعد التسليم المناسب" aria-label="موعد تسليم آخر" />}
-          </div>
-          <button
-            type="button"
-            className="advanced-toggle-btn"
-            aria-expanded={showAdvanced}
-            onClick={() => setShowAdvanced((v) => !v)}
-          >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-              <SlidersHorizontal size={15} /> خيارات متقدمة وإضافات (قصيدة، مونتاج، تفاصيل إضافية)
-            </span>
-            {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
+
           {showAdvanced && (
             <>
               <div className="wide adds">
@@ -2724,7 +2727,8 @@ function RequestModal({
               <small className="request-note-guidance">تُنفّذ الملاحظات والطلبات الإضافية حسب الإمكانية، وسيتم تأكيدها معكم قبل التنفيذ.</small>
             </>
           )}
-          </>
+            </>
+          )}
         </div>
         <button className="gold-btn submit" disabled={saving || !!savedCode || !deliveryWindow || (deliveryWindow === "أخرى" && !otherDelivery.trim())} onClick={() => void send()}>
           {saving ? "جارٍ حفظ الطلب..." : savedCode ? "تم حفظ الطلب" : "إرسال الطلب عبر واتساب"} <MessageCircle />
