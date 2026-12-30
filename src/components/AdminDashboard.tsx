@@ -70,6 +70,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { PublicTrack } from "@/lib/studio.server";
 import { getTrackDiscountPercent } from "@/lib/pricing";
 import { compressVideo } from "@/lib/video-compression";
+import { parseExternalVideoLinks } from "@/lib/external-video-embeds";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
 import ShowcaseAdmin from "@/components/ShowcaseAdmin";
 import AdminHelpAssistant from "@/components/AdminHelpAssistant";
@@ -1205,6 +1206,7 @@ function MediaLibraryAdmin({tracks,categories,heroSlides,readOnly}:{tracks:Track
   ...artists.concat(occasions).filter(item=>item.image_url).map(item=>({url:item.image_url,label:item.name,kind:item.kind==="artist"?"صورة فنان":"صورة مناسبة"}))
  ];
  const videos=tracks.filter(track=>track.mediaType==="video");
+ const externalVideos=tracks.flatMap(track=>parseExternalVideoLinks(track.youtubeUrl).map(video=>({track,video})));
  const removeAsset=async(path:string)=>{
   if(!window.confirm("حذف هذه الصورة من مكتبة التخزين؟ لن تُحذف الصور المرتبطة بمحتوى الموقع."))return;
   try{await adminDeleteImageAsset({data:{path}});await qc.invalidateQueries({queryKey:["admin-image-assets"]});toast.success("تم حذف الصورة غير المستخدمة");}
@@ -1226,6 +1228,13 @@ function MediaLibraryAdmin({tracks,categories,heroSlides,readOnly}:{tracks:Track
     <div><strong>{track.title}</strong><small>{track.artist} · {track.category}</small><small>{track.publicationStatus==="published"?"منشور":track.publicationStatus==="draft"?"مسودة":"مؤرشف"}</small></div>
    </article>)}</div>}
    <p className="admin-form-hint">تعديل بيانات الفيديو أو استبداله أو حذف العمل يتم من تبويب «الأعمال الصوتية» لتجنب حذف ملف مرتبط بسجل آخر بالخطأ.</p>
+  </section>
+  <section className="admin-panel-card">
+   <div className="admin-card-heading"><div><span className="admin-kicker">روابط خارجية</span><h3>فيديوهات YouTube وInstagram وTikTok ({externalVideos.length})</h3><p>معاينة الروابط الخارجية المسجلة في الأعمال. قد يمنع المصدر التضمين إذا كان الفيديو خاصاً أو لا يسمح بعرضه.</p></div></div>
+   {externalVideos.length===0?<div className="admin-empty">لا توجد روابط فيديو خارجية.</div>:<div className="admin-media-grid">{externalVideos.map(({track,video})=><article className="admin-media-card" key={track.id+"-"+video.url}>
+    <iframe src={video.embedUrl.replace("?autoplay=1&rel=0&playsinline=1","")} title={video.title+" · "+track.title} loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/>
+    <div><strong>{video.title}</strong><small>{track.title} · {video.provider}</small><a href={video.url} target="_blank" rel="noreferrer">فتح الرابط الأصلي</a></div>
+   </article>)}</div>}
   </section>
   <section className="admin-panel-card">
    <div className="admin-card-heading"><div><span className="admin-kicker">المراجع المستخدمة</span><h3>صور الموقع ({references.length})</h3></div></div>
