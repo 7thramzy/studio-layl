@@ -119,3 +119,13 @@ NITRO_PRESET=vercel npm run build
 - `tracks` حيث `media_type='video'` أو `video_path` غير فارغ: صفر.
 - عمود `tracks.artist_id`: غير موجود بعد اختبار transaction rollback.
 - سجل Supabase migrations: 26 إصداراً كما كان.
+
+
+## جدول نصوص الموقع القابلة للتحرير (فرع feat/studio-layl-social-media-cms)
+- أضيف ملف migration: `supabase/migrations/20261231000200_manageable_site_copy.sql`.
+- الجدول `public.site_content` يخزن `content_key`, `label`, `section`, `content_value`, `is_public`, `sort_order`, و`updated_at`.
+- RLS مفعّل. سياسة SELECT العامة تسمح فقط بالصفوف التي `is_public=true` لـ `anon, authenticated`. لا توجد سياسات كتابة عامة؛ تم سحب INSERT/UPDATE/DELETE من الأدوار العامة ومنح صلاحيات الجدول لـ `service_role` لاستخدام Server Functions بعد التحقق من جلسة الإدارة المخصصة.
+- مفاتيح seed تغطي العناوين والأوصاف التحريرية الرئيسية للصفحة الرئيسية والتذييل. لا تشمل بعد كل نصوص الواجهات التشغيلية أو إنشاء أقسام CMS حرة.
+- واجهة الزوار تعود للنصوص الافتراضية المدمجة إذا لم يكن الجدول متاحاً، لتجنب تعطيل الموقع قبل تطبيق migration.
+- اختبار SQL rollback-safe في `supabase/tests/site_content.sql`.
+- **الحالة:** migration غير مطبقة. لا تنفذها على الإنتاج قبل مصالحة سجل migrations وموافقة المالك.
