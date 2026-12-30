@@ -658,7 +658,6 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   const qc = useQueryClient();
   const { data: artistItems = [] } = useQuery({ queryKey: ["showcase-admin", "artist"], queryFn: () => adminListShowcaseItems({ data: { kind: "artist" } }), staleTime: 60_000 });
   const [title, setTitle] = useState("");
-  const [title, setTitle] = useState("");
   const [category, setCategory] = useState("زفات عرايس");
   const [description, setDescription] = useState("");
   const [artistId, setArtistId] = useState("");
