@@ -63,6 +63,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       .select(
         "id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,artist_id,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
       )
+      .eq("publication_status", "published")
       .order("sort_order")
       .order("created_at", { ascending: false });
     if (error) throw new Error(`TRACKS_QUERY_FAILED: ${error.message}`);
