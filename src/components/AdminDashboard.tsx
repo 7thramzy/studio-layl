@@ -845,6 +845,8 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setMessage("");
     let createdTrackId: string | undefined;
     let targetTrackId = editingId;
+    let uploadedVideoPath: string | undefined;
+    let uploadedThumbnailUrl: string | undefined;
     try {
       const parsedPrice = priceSAR.trim() === "" ? null : Number(priceSAR);
       const parsedDiscountPrice = discountPriceSAR.trim() === "" ? null : Number(discountPriceSAR);
@@ -902,16 +904,27 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
       }
       if (mediaType === "video" && videoFile && targetTrackId) {
         const signed = await adminCreateTrackVideoUpload({ data: { trackId: targetTrackId, extension: "webm", contentType: "video/webm" } });
+        uploadedVideoPath = signed.path;
         const { error: uploadError } = await supabase.storage.from("track-videos").uploadToSignedUrl(signed.path, signed.token, videoFile, { contentType: "video/webm", upsert: false });
         if (uploadError) throw uploadError;
         const thumbnail = await adminUploadImage({ data: { dataUrl: videoThumbnail, originalName: "video-thumbnail.webp" } });
+        uploadedThumbnailUrl = thumbnail.url;
         await adminAttachTrackVideo({ data: { trackId: targetTrackId, path: signed.path, duration, thumbnailUrl: thumbnail.url } });
+        uploadedVideoPath = undefined;
+        uploadedThumbnailUrl = undefined;
       }
       resetForm();
       setMessage(editingId ? "تم تحديث بيانات العمل." : "تمت إضافة العمل إلى المكتبة.");
       await qc.invalidateQueries({ queryKey: ["tracks"] });
     } catch {
-      if (createdTrackId) await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
+      if (createdTrackId) {
+        await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
+      } else if (uploadedVideoPath) {
+        await supabase.storage.from("track-videos").remove([uploadedVideoPath]).catch(() => undefined);
+      }
+      if (uploadedThumbnailUrl) {
+        await adminDeleteImageAsset({ data: { path: uploadedThumbnailUrl.split("/storage/v1/object/public/studio-images/")[1] ? decodeURIComponent(uploadedThumbnailUrl.split("/storage/v1/object/public/studio-images/")[1]!) : "" } }).catch(() => undefined);
+      }
       setMessage("تعذر حفظ بيانات العمل أو رفع ملف الوسائط.");
     } finally {
       setBusy(false);
