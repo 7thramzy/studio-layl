@@ -103,17 +103,17 @@ export async function loadTracks(): Promise<PublicTrack[]> {
   }
 }
 
-export type PublicSiteContent = { contentKey: string; contentValue: string };
+export type PublicSiteContent = { contentKey: string; label: string; section: string; contentValue: string; sortOrder: number };
 export async function loadSiteContent(): Promise<PublicSiteContent[]> {
   const { data, error } = await publicClient().from("site_content")
-    .select("content_key,content_value")
+    .select("content_key,label,section,content_value,sort_order")
     .eq("is_public", true)
     .order("sort_order");
   if (error) {
     console.warn("[Studio] Editable site copy is unavailable; using built-in defaults.", error);
     return [];
   }
-  return (data ?? []).map((item) => ({ contentKey: item.content_key, contentValue: item.content_value }));
+  return (data ?? []).map((item) => ({ contentKey: item.content_key, label: item.label, section: item.section, contentValue: item.content_value, sortOrder: item.sort_order }));
 }
 
 export async function loadTestimonials(): Promise<PublicTestimonial[]> {
