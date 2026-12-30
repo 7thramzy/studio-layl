@@ -9,6 +9,10 @@ export type PublicTestimonial = {
   createdAt: string;
 };
 
+function displayArtistName(value: string): string {
+  return value === "استوديو ليل الأمسيات" ? "استوديو ليل" : value;
+}
+
 export type PublicTrack = {
   id: string;
   title: string;
@@ -76,7 +80,7 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       description: t.description,
       featured: t.featured,
       sortOrder: t.sort_order,
-      artist: t.artist,
+      artist: displayArtistName(t.artist),
       artistId: t.artist_id,
       versions: t.versions,
       youtubeUrl: t.youtube_url,
