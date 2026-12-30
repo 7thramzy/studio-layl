@@ -59,6 +59,8 @@ import {
   adminUploadImage,
   adminListImageAssets,
   adminDeleteImageAsset,
+  adminListSiteContent,
+  adminUpdateSiteContent,
   adminMoveTrack,
   adminMoveCategory,
   adminMoveHeroSlide,
@@ -80,7 +82,7 @@ import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
-type Tab = "overview" | "tracks" | "categories" | "artists" | "occasions" | "hero" | "media" | "orders" | "reviews" | "users";
+type Tab = "overview" | "tracks" | "categories" | "artists" | "occasions" | "hero" | "media" | "content" | "orders" | "reviews" | "users";
 
 type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
 const STATUS: Record<OrderStatus, string> = {
@@ -399,6 +401,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
     { id: "occasions", label: "الزفات والمناسبات المتخصصة", icon: PanelsTopLeft },
     { id: "hero", label: "واجهة الموقع", icon: PanelsTopLeft, count: heroSlides.length },
     { id: "media", label: "مكتبة الوسائط", icon: FileVideo },
+    { id: "content", label: "نصوص الموقع", icon: Settings2 },
     { id: "orders", label: "الطلبات", icon: MessageCircle, count: orders.length },
     { id: "reviews", label: "آراء العملاء", icon: Users, count: reviews.length },
     ...(session.role === "admin" ? [{ id: "users" as const, label: "حسابات الإدارة", icon: ShieldCheck }] : []),
@@ -494,6 +497,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           {tab === "occasions" && <ShowcaseAdmin kind="occasion" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} ImageField={ImageUploadField} tracks={tracks.filter((track) => track.publicationStatus === "published")} />}
           {tab === "hero" && <HeroSlidesAdmin slides={heroSlides} categories={categories} tracks={tracks} loading={heroSlidesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
           {tab === "media" && <MediaLibraryAdmin tracks={tracks} categories={categories} heroSlides={heroSlides} readOnly={session.role === "viewer"} />}
+          {tab === "content" && <SiteContentAdmin readOnly={session.role === "viewer"} />}
           {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
           {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
           {tab === "users" && session.role === "admin" && <AdminUsersPanel session={session} onLogout={onLogout} />}
@@ -1150,6 +1154,38 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
 type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean};
 
 
+
+
+type SiteContentRow = {content_key:string;label:string;section:string;content_value:string;is_public:boolean;sort_order:number;updated_at:string};
+function SiteContentAdmin({readOnly}:{readOnly:boolean}) {
+ const {data:items=[],isLoading}=useQuery({queryKey:["site-content-admin"],queryFn:()=>adminListSiteContent()});
+ return <div className="admin-section-stack">
+  <section className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">تحرير المحتوى النصي</span><h3>نصوص الصفحات الرئيسية</h3><p>تعديل النصوص المرتبطة بمفاتيح المحتوى دون تغيير الشيفرة. النصوص غير المنشورة لا تظهر للزوار.</p></div></div>
+   {isLoading?<div className="admin-empty">جارٍ تحميل نصوص الموقع...</div>:items.length===0?<div className="admin-empty">لا توجد نصوص قابلة للتحرير. تأكد من تطبيق ترحيل site_content بعد مراجعة سجل الترحيلات.</div>:<div className="admin-site-content-list">{items.map(item=><SiteContentEditor key={item.content_key} item={item} readOnly={readOnly}/>)}</div>}
+  </section>
+ </div>;
+}
+function SiteContentEditor({item,readOnly}:{item:SiteContentRow;readOnly:boolean}) {
+ const qc=useQueryClient();
+ const [value,setValue]=useState(item.content_value);
+ const [isPublic,setIsPublic]=useState(item.is_public);
+ const [busy,setBusy]=useState(false);
+ useEffect(()=>{setValue(item.content_value);setIsPublic(item.is_public);},[item.content_value,item.is_public]);
+ const save=async()=>{
+  setBusy(true);
+  try{await adminUpdateSiteContent({data:{contentKey:item.content_key,contentValue:value,isPublic}});await qc.invalidateQueries({queryKey:["site-content-admin"]});await qc.invalidateQueries({queryKey:["site-content"]});toast.success("تم حفظ النص");}
+  catch(error){toast.error(error instanceof Error?error.message:"تعذر حفظ النص");}
+  finally{setBusy(false);}
+ };
+ return <article className="admin-site-content-row">
+  <div className="admin-site-content-meta"><strong>{item.label}</strong><small>{item.section} · <code dir="ltr">{item.content_key}</code></small></div>
+  <textarea value={value} onChange={event=>setValue(event.target.value)} maxLength={5000} rows={Math.min(5,Math.max(2,Math.ceil(value.length/75)))} disabled={readOnly}/>
+  <div className="admin-form-actions">
+   <label className="admin-checkbox"><input type="checkbox" checked={isPublic} onChange={event=>setIsPublic(event.target.checked)} disabled={readOnly}/> ظاهر للزوار</label>
+   {!readOnly&&<button type="button" className="admin-primary" disabled={busy||value===item.content_value&&isPublic===item.is_public} onClick={()=>void save()}>{busy?"جارٍ الحفظ...":"حفظ النص"}</button>}
+  </div>
+ </article>;
+}
 
 function MediaLibraryAdmin({tracks,categories,heroSlides,readOnly}:{tracks:Track[];categories:CategoryRow[];heroSlides:HeroSlideRow[];readOnly:boolean}) {
  const qc=useQueryClient();
