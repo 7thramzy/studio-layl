@@ -1315,13 +1315,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head parallax-target" data-parallax="0.035">
             <div>
               <div className="eyebrow">
-                <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
+                <i /> {initialCategory ? "القسم المختار" : (siteCopy["home.library.eyebrow"] || "مكتبة الاستوديو")}
               </div>
               <h2>
-                {initialCategory ? <> {initialCategory} <em>استوديو ليل</em></> : <>أعمال تلامس <em>الإحساس</em></>}
+                {initialCategory ? <> {initialCategory} <em>استوديو ليل</em></> : (siteCopy["home.library.title"] || "أعمال تلامس الإحساس")}
               </h2>
             </div>
-            <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
+            <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : (siteCopy["home.library.description"] || "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة.")}</p>
           </div>
           {discountedTracks.length > 0 && (
             <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
@@ -1467,7 +1467,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         {!initialCategory && <>
         <section className="section category-showcase motion-reveal" aria-label="المناسبات الرئيسية" data-reveal>
           <div className="section-head">
-            <div><div className="eyebrow"><i /> تصفّح حسب القسم</div><h2>تصفح <em>المناسبات</em></h2></div>
+            <div><div className="eyebrow"><i /> {siteCopy["home.categories.eyebrow"] || "تصفح حسب القسم"}</div><h2>{siteCopy["home.categories.title"] || "تصفح المناسبات"}</h2></div>
             <div className="section-head-actions">
               <button
                 type="button"
@@ -1541,10 +1541,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         <section className="section motion-reveal" id="browse-versions" data-reveal>
           <div className="section-head">
             <div>
-              <div className="eyebrow"><i /> تصفّح حسب النسخة</div>
-              <h2>تصفح حسب <em>النسخة الصوتية</em></h2>
+              <div className="eyebrow"><i /> {siteCopy["home.versions.eyebrow"] || "تصفح حسب النسخة"}</div>
+              <h2>{siteCopy["home.versions.title"] || "تصفح حسب النسخة الصوتية"}</h2>
             </div>
-            <p>موسيقى كاملة، إيقاع ودف، مؤثرات بدون موسيقى، أو صوت صافي.</p>
+            <p>{siteCopy["home.versions.description"] || "موسيقى كاملة، إيقاع ودف، مؤثرات بدون موسيقى، أو صوت صافي."}</p>
           </div>
           <div className="version-browse-top">
             <button
@@ -1637,23 +1637,23 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </div>
             <div>
               <div className="eyebrow">
-                <i /> زفّتك الخاصة
+                <i /> {siteCopy["home.special.eyebrow"] || "زفّتك الخاصة"}
               </div>
-              <h2>زفّتك الخاصة تبدأ من هنا</h2>
-              <p>تحديد العمل المناسب، وتدوين اسم العروس واسم المعرس، مع ترك تفاصيل التنفيذ والتجهيز علينا.</p>
+              <h2>{siteCopy["home.special.title"] || "زفّتك الخاصة تبدأ من هنا"}</h2>
+              <p>{siteCopy["home.special.description"] || "تحديد العمل المناسب، وتدوين اسم العروس واسم المعرس، مع ترك تفاصيل التنفيذ والتجهيز علينا."}</p>
             </div>
             <button className="gold-btn" onClick={() => order()}>
-              اطلب زفّتك الخاصة <ArrowUpLeft />
+              {siteCopy["home.special.cta"] || "اطلب زفّتك الخاصة"} <ArrowUpLeft />
             </button>
           </div>
         </section>
         <section className="section motion-reveal" aria-label="خطوات طلب الزفة" data-reveal>
           <div className="section-head">
             <div>
-              <div className="eyebrow"><i /> خطوات واضحة</div>
-              <h2>كيف تطلب <em>زفّتك؟</em></h2>
+              <div className="eyebrow"><i /> {siteCopy["home.steps.eyebrow"] || "خطوات واضحة"}</div>
+              <h2>{siteCopy["home.steps.title"] || "كيف تطلب زفّتك؟"}</h2>
             </div>
-            <p>رحلة سلسة من اختيار العمل حتى استلام النسخة النهائية.</p>
+            <p>{siteCopy["home.steps.description"] || "رحلة سلسة من اختيار العمل حتى استلام النسخة النهائية."}</p>
           </div>
           <div className="steps-grid">
             <div className="step-card">
@@ -1676,12 +1676,11 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </section>
         <section className="quote motion-reveal" id="about" data-reveal>
           <div>“</div>
-          <p className="parallax-target" data-parallax="0.055">
-            ليست مجرد زفة؛ إنها نغمة تبقى
-            <br />
-            كلما عادت الذاكرة إلى تلك الليلة.
+          <p className="parallax-target" data-parallax="0.055" style={{ whiteSpace: "pre-line" }}>
+            {siteCopy["home.quote.text"] || "ليست مجرد زفة؛ إنها نغمة تبقى
+كلما عادت الذاكرة إلى تلك الليلة."}
           </p>
-          <small>استوديو ليل — نصنع صوت لحظتكم</small>
+          <small>{siteCopy["home.quote.signature"] || "استوديو ليل — نصنع صوت لحظتكم"}</small>
         </section>
         <Reviews />
         </>}
@@ -1701,8 +1700,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </span>
           </a>
           <div className="footer-intro">
-            <b>زفات خاصة، كورال، شيلات ومعزوفات</b>
-            <span>بكل حب لأجمل لياليكم • تواصلوا معنا مباشرة عبر القناة الأنسب لكم.</span>
+            <b>{siteCopy["footer.description.title"] || "زفات خاصة، كورال، شيلات ومعزوفات"}</b>
+            <span>{siteCopy["footer.description.body"] || "بكل حب لأجمل لياليكم • تواصلوا معنا مباشرة عبر القناة الأنسب لكم."}</span>
           </div>
           <div className="footer-links">
             <a href="#library">الأعمال</a>
