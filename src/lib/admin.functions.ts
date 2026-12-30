@@ -562,6 +562,18 @@ export const adminListSiteContent = createServerFn({ method: "GET" }).handler(as
   return data ?? [];
 });
 
+export const adminDeleteSiteContent = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ contentKey: z.string().trim().min(2).max(120) }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const { data: row, error } = await db.from("site_content").delete()
+      .eq("content_key", data.contentKey)
+      .select("content_key")
+      .maybeSingle();
+    if (error || !row) throw new Error("تعذر حذف نص الموقع");
+    return { ok: true };
+  });
+
 export const adminUpdateSiteContent = createServerFn({ method: "POST" })
   .inputValidator(z.object({
     contentKey: z.string().trim().min(2).max(120),
