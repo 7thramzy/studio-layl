@@ -5,7 +5,7 @@
 - الفرع المرجعي عند إنشاء هذه الوثيقة: `main`.
 - commit الأساس: `606cdf1cb2a8dd1ac91d1038df1bd19f44ffa985`.
 - التقنية: React 19 + TypeScript + TanStack Start/Router + Vite، Supabase PostgreSQL/Storage، والنشر عبر Vercel/Nitro.
-- الوثيقة تفرق بين ما تم التحقق منه في الشيفرة وما هو تصميم مستهدف لم ينفذ بعد.
+- الوثيقة تفرق بين ما تم التحقق منه في الشيفرة وما هو تصميم مستهدف لم ينفذ بعد. جرد قاعدة الإنتاج وتفاصيل اختلاف سجل migrations في `docs/database.md`.
 
 ## 2. بنية المجلدات الحالية
 - `src/components/`: الواجهات الأساسية؛ `StudioLayl.tsx` واجهة المتجر، `AdminDashboard.tsx` لوحة الإدارة، `ShowcaseAdmin.tsx` إدارة أقسام العرض، ومكونات مساعدة.
@@ -18,7 +18,7 @@
 - `public/`: الشعارات والصور والبنرات وأصول الموقع.
 - `supabase/migrations/`: سجل migrations الخاص بقاعدة Supabase الإنتاجية.
 - `drizzle/schema.ts` و`drizzle/migrations/`: مسار Drizzle موجود في المستودع؛ يلزم تحديد استخدامه الفعلي قبل توسيعه أو اعتباره مرجع الإنتاج.
-- `docs/`: الذاكرة الدائمة للمشروع.
+- `docs/`: الذاكرة الدائمة للمشروع، ويشرح `docs/database.md` إعداد Supabase وجرد الإنتاج واختلاف سجل migrations.
 
 ## 3. الواجهات ومسارات البيانات
 - واجهة الزوار: `src/components/StudioLayl.tsx` و`src/studio-layl.css`، مع routes في `src/routes/`.
