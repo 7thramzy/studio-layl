@@ -80,7 +80,7 @@ import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 
 type Track = PublicTrack;
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
-type Tab = "overview" | "tracks" | "categories" | "artists" | "occasions" | "hero" | "orders" | "reviews" | "users";
+type Tab = "overview" | "tracks" | "categories" | "artists" | "occasions" | "hero" | "media" | "orders" | "reviews" | "users";
 
 type OrderStatus = "new" | "contacted" | "in_progress" | "awaiting_review" | "revision_requested" | "ready" | "delivered" | "cancelled";
 const STATUS: Record<OrderStatus, string> = {
@@ -398,6 +398,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
     { id: "artists", label: "كبار الفنانين", icon: Users },
     { id: "occasions", label: "الزفات والمناسبات المتخصصة", icon: PanelsTopLeft },
     { id: "hero", label: "واجهة الموقع", icon: PanelsTopLeft, count: heroSlides.length },
+    { id: "media", label: "مكتبة الوسائط", icon: FileVideo },
     { id: "orders", label: "الطلبات", icon: MessageCircle, count: orders.length },
     { id: "reviews", label: "آراء العملاء", icon: Users, count: reviews.length },
     ...(session.role === "admin" ? [{ id: "users" as const, label: "حسابات الإدارة", icon: ShieldCheck }] : []),
@@ -492,6 +493,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
           {tab === "artists" && <ShowcaseAdmin kind="artist" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} ImageField={ImageUploadField} />}
           {tab === "occasions" && <ShowcaseAdmin kind="occasion" readOnly={session.role === "viewer"} canDelete={session.role === "admin"} ImageField={ImageUploadField} tracks={tracks.filter((track) => track.publicationStatus === "published")} />}
           {tab === "hero" && <HeroSlidesAdmin slides={heroSlides} categories={categories} tracks={tracks} loading={heroSlidesLoading} readOnly={session.role === "viewer"} canDelete={session.role === "admin"} />}
+          {tab === "media" && <MediaLibraryAdmin tracks={tracks} categories={categories} heroSlides={heroSlides} readOnly={session.role === "viewer"} />}
           {tab === "orders" && <OrdersBoard orders={orders} readOnly={session.role !== "admin"} />}
           {tab === "reviews" && <ReviewsAdmin reviews={reviews} readOnly={session.role === "viewer"} />}
           {tab === "users" && session.role === "admin" && <AdminUsersPanel session={session} onLogout={onLogout} />}
@@ -1147,6 +1149,64 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
 
 type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean};
 
+
+
+function MediaLibraryAdmin({tracks,categories,heroSlides,readOnly}:{tracks:Track[];categories:CategoryRow[];heroSlides:HeroSlideRow[];readOnly:boolean}) {
+ const qc=useQueryClient();
+ const {data:artists=[]}=useQuery({queryKey:["showcase-admin","artist"],queryFn:()=>adminListShowcaseItems({data:{kind:"artist"}})});
+ const {data:occasions=[]}=useQuery({queryKey:["showcase-admin","occasion"],queryFn:()=>adminListShowcaseItems({data:{kind:"occasion"}})});
+ const {data:assets=[],isLoading}=useQuery({queryKey:["admin-image-assets"],queryFn:()=>adminListImageAssets()});
+ const references=[
+  ...tracks.flatMap(track=>[
+   ...(track.coverImageUrl?[{url:track.coverImageUrl,label:track.title,kind:track.mediaType==="video"?"معاينة فيديو":"غلاف عمل"}]:[]),
+   ...(track.videoThumbnailUrl&&track.videoThumbnailUrl!==track.coverImageUrl?[{url:track.videoThumbnailUrl,label:track.title,kind:"صورة مصغرة للفيديو"}]:[])
+  ]),
+  ...categories.filter(item=>item.cover_image_url).map(item=>({url:item.cover_image_url,label:item.name,kind:"صورة تصنيف"})),
+  ...heroSlides.flatMap(item=>[
+   ...(item.image_url?[{url:item.image_url,label:item.title,kind:"بنر رئيسي"}]:[]),
+   ...(item.mobile_image_url?[{url:item.mobile_image_url,label:item.title,kind:"بنر جوال"}]:[])
+  ]),
+  ...artists.concat(occasions).filter(item=>item.image_url).map(item=>({url:item.image_url,label:item.name,kind:item.kind==="artist"?"صورة فنان":"صورة مناسبة"}))
+ ];
+ const videos=tracks.filter(track=>track.mediaType==="video");
+ const removeAsset=async(path:string)=>{
+  if(!window.confirm("حذف هذه الصورة من مكتبة التخزين؟ لن تُحذف الصور المرتبطة بمحتوى الموقع."))return;
+  try{await adminDeleteImageAsset({data:{path}});await qc.invalidateQueries({queryKey:["admin-image-assets"]});toast.success("تم حذف الصورة غير المستخدمة");}
+  catch(error){toast.error(error instanceof Error?error.message:"تعذر حذف الصورة");}
+ };
+ return <div className="admin-section-stack">
+  <section className="admin-panel-card">
+   <div className="admin-card-heading"><div><span className="admin-kicker">مركز الملفات</span><h3>ملفات الصور والفيديوهات</h3><p>استعراض الملفات المرتبطة بمحتوى الموقع والملفات المرفوعة إلى مكتبة الإدارة.</p></div></div>
+   <div className="admin-kpi-grid">
+    <KpiCard icon={FileVideo} label="أعمال فيديو" value={videos.length.toLocaleString("en-US")} note="مرتبطة بسجلات الأعمال" tone="blue"/>
+    <KpiCard icon={PanelsTopLeft} label="صور مستخدمة" value={references.length.toLocaleString("en-US")} note="أغلفة وبنرات وفنانين وتصنيفات" tone="gold"/>
+    <KpiCard icon={Download} label="ملفات مكتبة الإدارة" value={assets.length.toLocaleString("en-US")} note="ملفات WebP المرفوعة" tone="green"/>
+   </div>
+  </section>
+  <section className="admin-panel-card">
+   <div className="admin-card-heading"><div><span className="admin-kicker">معاينة المحتوى المنشور والمسودات</span><h3>فيديوهات الأعمال ({videos.length})</h3></div></div>
+   {videos.length===0?<div className="admin-empty">لا توجد أعمال فيديو في المكتبة بعد.</div>:<div className="admin-media-grid">{videos.map(track=><article className="admin-media-card" key={track.id}>
+    {track.videoUrl?<video src={track.videoUrl} poster={track.videoThumbnailUrl||undefined} controls preload="none" playsInline/>:<div className="admin-media-placeholder"><FileVideo/><span>ملف الفيديو غير متاح للمعاينة</span></div>}
+    <div><strong>{track.title}</strong><small>{track.artist} · {track.category}</small><small>{track.publicationStatus==="published"?"منشور":track.publicationStatus==="draft"?"مسودة":"مؤرشف"}</small></div>
+   </article>)}</div>}
+   <p className="admin-form-hint">تعديل بيانات الفيديو أو استبداله أو حذف العمل يتم من تبويب «الأعمال الصوتية» لتجنب حذف ملف مرتبط بسجل آخر بالخطأ.</p>
+  </section>
+  <section className="admin-panel-card">
+   <div className="admin-card-heading"><div><span className="admin-kicker">المراجع المستخدمة</span><h3>صور الموقع ({references.length})</h3></div></div>
+   <div className="admin-media-grid">{references.map((item,index)=><article className="admin-media-card" key={item.url+"-"+index}>
+    <img src={item.url} alt="" loading="lazy"/><div><strong>{item.label}</strong><small>{item.kind}</small></div>
+   </article>)}</div>
+   {!references.length&&<div className="admin-empty">لا توجد صور مرتبطة حالياً.</div>}
+  </section>
+  <section className="admin-panel-card">
+   <div className="admin-card-heading"><div><span className="admin-kicker">ملفات التخزين</span><h3>مكتبة الصور المرفوعة ({assets.length})</h3></div></div>
+   {isLoading?<div className="admin-empty">جارٍ تحميل الصور...</div>:assets.length===0?<div className="admin-empty">لا توجد ملفات مرفوعة في مجلد الإدارة.</div>:<div className="admin-media-grid">{assets.map(asset=><article className="admin-media-card" key={asset.path}>
+    <img src={asset.url} alt="" loading="lazy"/><div><strong>{asset.path.split("/").pop()}</strong><small>{asset.size?Math.round(asset.size/1024)+" KB":"الحجم غير متاح"}</small><small>{asset.createdAt?new Date(asset.createdAt).toLocaleDateString("ar-SA"):""}</small>
+    {!readOnly&&<button type="button" className="admin-danger" onClick={()=>void removeAsset(asset.path)}>حذف من التخزين</button>}
+    </div></article>)}</div>}
+  </section>
+ </div>;
+}
 
 function ImageUploadField({label,value,onChange,disabled=false}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
