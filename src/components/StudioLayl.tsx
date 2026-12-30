@@ -225,29 +225,6 @@ function getFallbackTrackCover(track: Pick<Track, "title" | "artist" | "category
 
 type WorkTypeOption = "زفة" | "زفة كورال" | "زفة موسيقية" | "زفة بدون موسيقى" | "معزوفة ناي وعود" | "شيلة" | "إهداء صوتي" | "موسيقى خاصة";
 
-const FEATURED_ARTISTS: { name: string; image?: string }[] = [
-  { name: "عبدالمجيد عبدالله", image: "/covers/khadhak-ya-hath-qalbah.webp" },
-  { name: "حسين الجسمي", image: "/covers/aldar-althameen.webp" },
-  { name: "ديانا كرزون", image: "/covers/badr-altamam.webp" },
-  { name: "محمد عبده" },
-  { name: "راشد الماجد" },
-  { name: "ماجد المهندس" },
-  { name: "إسماعيل مبارك" },
-  { name: "غناء المجموعة", image: "/covers/mzoon-alteeb.webp" },
-];
-
-const SUB_OCCASIONS: { title: string; searchTerm: string; image: string }[] = [
-  { title: "زفات طلة", searchTerm: "طلة", image: "/covers/aqbalat-bilhoun.webp" },
-  { title: "زفات مسار", searchTerm: "مسار", image: "/covers/khadhak-ya-hath-qalbah.webp" },
-  { title: "زفات كوشة", searchTerm: "كوشة", image: "/covers/ya-hathi-maak.webp" },
-  { title: "زفات عريس", searchTerm: "عريس", image: "/covers/aldar-althameen.webp" },
-  { title: "زفات وداعية", searchTerm: "وداع", image: "/covers/badr-altamam.webp" },
-  { title: "زفات ملكة", searchTerm: "ملكة", image: "/covers/mzoon-alteeb.webp" },
-  { title: "زفات بدون موسيقى", searchTerm: "بدون موسيقى", image: "/covers/mahrouz-bilrahman.webp" },
-  { title: "شيلات أفراح", searchTerm: "شيلة", image: "/banners/hero-sheilat-gold.webp" },
-  { title: "معزوفات خاصة", searchTerm: "معزوف", image: "/banners/hero-poetry-quill.webp" },
-];
-
 const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: string }[] = [
   { label: "زفة باسم العروسين", workType: "زفة" },
   { label: "شيلة خاصة بالأسماء", workType: "شيلة" },
@@ -828,10 +805,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const artistShowcase = useMemo(() => {
     if (managedArtists.length) return managedArtists.map((artist) => ({name:artist.name,image:artist.imageUrl || undefined}));
     const byName = new Map<string, string | undefined>();
-    FEATURED_ARTISTS.forEach((a) => byName.set(a.name, a.image));
-    tracks.forEach((t, idx) => {
-      if (!t.artist) return;
-      if (!byName.has(t.artist) || !byName.get(t.artist)) byName.set(t.artist, t.coverImageUrl || getFallbackTrackCover(t, idx));
+    tracks.forEach((track, index) => {
+      if (!track.artist) return;
+      if (!byName.has(track.artist)) byName.set(track.artist, track.coverImageUrl || getFallbackTrackCover(track, index));
     });
     return Array.from(byName.entries()).map(([name, image]) => ({ name, image }));
   }, [tracks, managedArtists]);
@@ -1553,7 +1529,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </button>
           </div>
           <div className="sub-occasions-grid">
-            {(managedOccasions.length ? managedOccasions.map((item) => ({title:item.name,searchTerm:item.searchTerm || item.name,image:item.imageUrl || "/covers/aqbalat-bilhoun.webp",id:item.id})) : SUB_OCCASIONS.map((item) => ({...item,id:item.title}))).map((sub) => (
+            {managedOccasions.map((item) => ({title:item.name,searchTerm:item.searchTerm || item.name,image:item.imageUrl || "/covers/aqbalat-bilhoun.webp",id:item.id})).map((sub) => (
               <button
                 type="button"
                 className="sub-occasion-tile"
