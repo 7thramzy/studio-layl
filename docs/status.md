@@ -154,3 +154,11 @@
 - تم تحديث اختبار SQL ليغطي إدراج كتلة مخصصة وتعديل نص seeded داخل transaction تنتهي بـ ROLLBACK.
 - آخر commit برمجي: `96390c0be2f5f85745b4de5ff8fb79e730ae089f`. آخر commit توثيق/تجميع نهائي سيصبح commit هذا التحديث.
 - هذه الدفعة لم تُدمج ولم تُنشر. لا تغيير على قاعدة Supabase الإنتاج.
+
+
+## تحقق نهائي للكود — 2026-12-31
+- تم إصلاح خطأ lint الذي كشفه CI في النص الاحتياطي للاقتباس (newline غير مهرب داخل string).
+- GitHub Actions run `52857680472` على PR #36 وcommit `a82b1b3b409bf223c09600e8bdc188bcbaf8a21a` اكتمل بنجاح: Install dependencies، Lint، Type check، Unit tests، Production build جميعها success.
+- PR #36 ما زال Draft ومفتوحاً وغير مدمج.
+- Vercel لم ينشئ Preview للـ commits الأحدث؛ حالة check فشلت بسبب `build-rate-limit` وتعرض دعوة لترقية الخطة. لا تتم ترقية الخطة. آخر Preview READY لا يزال commit `b495d9c` ولا يتضمن كل تغييرات CMS اللاحقة.
+- لا يزال اختبار المتصفح الفعلي لروابط Instagram/TikTok وCRUD بعد تطبيق migration متبقياً. لا تغيير على Supabase production.
