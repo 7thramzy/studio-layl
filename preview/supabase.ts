@@ -38,7 +38,7 @@ type Order = JsonRecord & {
 type Testimonial = JsonRecord & { city?: string };
 type Database = { tracks: Track[]; orders: Order[]; testimonials: Testimonial[] };
 
-const S = "استوديو ليل الأمسيات",
+const S = "استوديو ليل",
   CH = "https://www.youtube.com/@studio-layl",
   yt = (i: string) => "https://www.youtube.com/watch?v=" + i;
 
