@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { PublicTrack } from "./studio.server";
+import { isSupportedExternalVideoLinks } from "./external-video-embeds";
 
 type AdminRole = "admin" | "editor" | "viewer";
 const displayArtistName = (value: string) => value === "استوديو ليل الأمسيات" ? "استوديو ليل" : value;
@@ -75,25 +76,6 @@ export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValida
  if(checks.some((r)=>r.error))throw new Error("تعذر التحقق من ارتباط الصورة"); if(checks.some((r)=>(r.count??0)>0))throw new Error("لا يمكن حذف الصورة لأنها مستخدمة في الموقع");
  const {error}=await db.storage.from("studio-images").remove([data.path]); if(error)throw new Error("تعذر حذف الصورة"); return {ok:true};
 });
-function isSupportedExternalVideoLinks(value: string) {
-  return value.split(/[\n\r]+/).every((line) => {
-    const raw = line.includes("|") ? line.slice(line.indexOf("|") + 1).trim() : line.trim();
-    if (!raw) return true;
-    try {
-      const url = new URL(raw);
-      const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
-      if (["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) {
-        if (host === "youtu.be") return /^[A-Za-z0-9_-]{11}$/.test(url.pathname.split("/").filter(Boolean)[0] ?? "");
-        if (url.pathname === "/watch") return /^[A-Za-z0-9_-]{11}$/.test(url.searchParams.get("v") ?? "");
-        return /^\/(?:embed|shorts|live)\/[A-Za-z0-9_-]{11}(?:\/|$)/.test(url.pathname);
-      }
-      if (host === "instagram.com") return /^\/(?:p|reel|tv)\/[A-Za-z0-9_-]+\/?$/.test(url.pathname);
-      if (host === "tiktok.com") return /\/(?:@[^/]+\/)?video\/\d+/.test(url.pathname);
-      return false;
-    } catch { return false; }
-  });
-}
-
 const trackInput = z.object({
   title: z.string().trim().min(1).max(160),
   mediaType: z.enum(["audio", "video"]).default("audio"),
