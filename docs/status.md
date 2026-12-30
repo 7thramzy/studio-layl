@@ -3,7 +3,7 @@
 ## الوضع الحالي الآن (Resume Point)
 - **الفرع:** `work/studio-layl-project-memory-and-delivery`
 - **commit الأساس:** `606cdf1cb2a8dd1ac91d1038df1bd19f44ffa985` (أحدث main وقت إنشاء الفرع؛ main لم يتغير عند آخر تحقق).
-- **آخر commit برمجي قبل تحديث هذه الوثيقة:** `3595acec67a3b8b6d2074afb43199f131a04b85e`.
+- **آخر commit برمجي مختبر:** `3595acec67a3b8b6d2074afb43199f131a04b85e` (نجح CI). آخر تحديثات التوثيق: `14f2d7b4ff8562fd101b9077acd3b43cad44eeb6` و`da8065d45a427949b29cdd291d8229923bd971bb`.
 - **آخر ملف عُدّل:** `src/components/StudioLayl.tsx`؛ أزيل مرجع أخير لقائمة المناسبات التجريبية واستبدل بقائمة المناسبات المدارة من قاعدة البيانات.
 - **آخر إنجاز:** نجح GitHub Actions Quality Checks بالكامل: lint، TypeScript، 15 اختباراً، وProduction build.
 - **الخطوة التالية:** اختبار ما يمكن بأمان على مشروع Supabase المجاني الحالي دون إنشاء فرع أو تعديل دائم للإنتاج. اختبار ترحيل الفنانين نُفذ داخل transaction وانتهى بـ ROLLBACK؛ رفع فيديو حقيقي ما زال يحتاج قناة رفع تفاعلية/Storage غير متاحة عبر أدوات الجلسة.
@@ -37,7 +37,7 @@
 - `docs/agent.md`, `docs/architecture.md`, `docs/tasks.md`, `docs/status.md`: ذاكرة المشروع.
 - `docs/database.md`: توثيق Supabase وجرد الإنتاج واختلاف migrations.
 - `supabase/migrations/20261231000100_link_tracks_to_artists.sql`: artist_id FK وbackfill محافظ وtriggers.
-- `supabase/tests/artist_linking.sql`: اختبار تكاملي rollback-safe، لم يُشغّل بعد.
+- `supabase/tests/artist_linking.sql`: اختبار تكاملي rollback-safe؛ شُغّل مع migration داخل معاملة انتهت بـ ROLLBACK على مشروع Free.
 - تحديث Supabase types وPublicTrack وعمليات الإدارة واختيار الفنان بالـ ID؛ النص يبقى fallback.
 - حماية حذف الفنان المرتبط من لوحة الإدارة.
 - إزالة fallback بيانات DEMO للأعمال والتصنيفات والفنانين والمناسبات من واجهة الزوار، وإزالة DEMO-PREVIEW من الطلبات.
@@ -68,3 +68,5 @@
 - فحص Storage قراءة فقط أكد `track-videos` خاص بحد 200 MiB وMIME: WebM/MP4/QuickTime، وسياسة SELECT تسمح بقراءة ملفات الأعمال المنشورة ذات `media_type='video'` فقط.
 - لم يتم رفع ملف فيديو أو اختبار مشغل المتصفح فعلياً؛ أدوات Storage upload غير متاحة في الاتصال الحالي. لم تُغيّر أي بيانات إنتاج أو كائنات Storage.
 - فحص Supabase Issues أظهر تحذيرين متعلقين بتعدد سياسات INSERT على `orders` (أداء)، وتحذيراً لتعطيل حماية كلمات المرور المسربة في Supabase Auth. لا نستخدم Supabase Auth في دخول لوحة الإدارة المخصص؛ لم تُجرَ أي تغييرات على الإعدادات.
+
+- آخر مقارنة للفروع: `work/studio-layl-project-memory-and-delivery` متقدم عن `main` بـ 45 commit ولا يتأخر عنه؛ `main` بقي على commit الأساس `606cdf1cb2a8dd1ac91d1038df1bd19f44ffa985` أثناء التحقق. لم يتم الدمج أو نشر Production.
