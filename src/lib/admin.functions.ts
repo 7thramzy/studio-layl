@@ -82,7 +82,7 @@ const trackInput = z.object({
   description: z.string().trim().max(500),
   artistId: z.string().uuid().nullable().default(null),
   artist: z.string().trim().max(120).default(""),
-  youtubeUrl: z.string().trim().max(500),
+  youtubeUrl: z.string().trim().max(5000).default("").refine((value) => value.split(/[\\n\\r]+/).every((line) => { const raw = line.includes("|") ? line.slice(line.indexOf("|") + 1).trim() : line.trim(); if (!raw) return true; try { const url = new URL(raw); const host = url.hostname.toLowerCase().replace(/^www\\./, "").replace(/^m\\./, ""); if (["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) return Boolean(url.pathname === "/watch" ? url.searchParams.get("v") : host === "youtu.be" ? url.pathname.split("/").filter(Boolean)[0] : url.pathname.match(/^\\/(?:embed|shorts|live)\\/[A-Za-z0-9_-]{11}(?:\\/|$)/)); if (host === "instagram.com") return /^\\/(?:p|reel|tv)\\/[A-Za-z0-9_-]+\\/?$/.test(url.pathname); if (host === "tiktok.com") return /\\/(?:@[^/]+\\/)?video\\/\\d+/.test(url.pathname); return false; } catch { return false; } }), "استخدم روابط YouTube أو Instagram أو TikTok العامة المدعومة."),
   lyrics: z.string().trim().max(5000),
   featured: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(9999).default(0),
