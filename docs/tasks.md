@@ -127,7 +127,7 @@ Dependencies: إكمال المحاور 1–5؛ فحوص الشيفرة يمكن
 - [ ] `npm run lint`.
 - [x] بناء Vercel Preview للفرع: READY على commit `f8536689dc8bee4ce9d6c19aaac8bd97df33de80` (قبل تحديث workflow الأخير؛ يلزم انتظار البناء الأحدث).
 - [ ] `NITRO_PRESET=vercel npm run build` محلياً؛ لم تتوفر بيئة clone محلية.
-- [ ] CI على الفرع الجديد؛ أُضيف `work/**` إلى push trigger، ولم تظهر نتيجة workflow بعد.
+- [x] CI على الفرع الجديد نجح على commit `3595acec67a3b8b6d2074afb43199f131a04b85e`: Lint وTypeScript وUnit tests وProduction build كلها Passed.
 - [ ] مراجعة responsive على 320/390/768/1024/1440px.
 - [x] مقارنة migration list الفعلي مع main/repo؛ تم اكتشاف اختلاف يستلزم مصالحة قبل الدفع.
 - [ ] تقرير نهائي بعد اختبار Supabase branch ورفع الفيديو ومصالحة migration ledger.
