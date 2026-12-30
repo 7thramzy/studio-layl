@@ -611,6 +611,13 @@ export const adminUpdateShowcaseItem = createServerFn({method:"POST"}).inputVali
 });
 export const adminDeleteShowcaseItem = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
   const db=await requireAdmin(["admin"]);
+  const {data:item,error:itemError}=await db.from("showcase_items").select("id,kind").eq("id",data.id).maybeSingle();
+  if(itemError||!item)throw new Error("العنصر غير موجود");
+  if(item.kind==="artist"){
+    const {count,error:linkedError}=await db.from("tracks").select("id",{count:"exact",head:true}).eq("artist_id",data.id);
+    if(linkedError)throw new Error("تعذر التحقق من الأعمال المرتبطة بالفنان");
+    if((count??0)>0)throw new Error("لا يمكن حذف فنان مرتبط بأعمال. عطّل سجل الفنان بدلاً من حذفه حتى لا تفقد العلاقة.");
+  }
   const {data:row,error}=await db.from("showcase_items").delete().eq("id",data.id).select("id").maybeSingle();
   if(error||!row)throw new Error("تعذر حذف العنصر");
   return {ok:true};
