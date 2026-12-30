@@ -45,6 +45,7 @@ import {
   adminAttachTrackAudio,
   adminCreateTrackVideoUpload,
   adminAttachTrackVideo,
+  adminCleanupUnattachedTrackVideo,
   adminDeleteOrder,
   adminArchiveOrder,
   adminListOrderHistory,
@@ -228,7 +229,7 @@ export default function AdminDashboard() {
 function AdminLoading() {
   return (
     <div className="admin-loading">
-      <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
+      <img src="/logo.webp" alt="استوديو ليل" />
       <span>جارٍ تجهيز مساحة الإدارة</span>
     </div>
   );
@@ -239,9 +240,9 @@ function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="admin-portal">
       <header className="admin-mobile-head">
         <a href="/" className="admin-brand">
-          <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
+          <img src="/logo.webp" alt="استوديو ليل" />
           <span>
-            استوديو ليل الأمسيات <small>الإدارة</small>
+            استوديو ليل <small>الإدارة</small>
           </span>
         </a>
         <a href="/" className="admin-back-link">
@@ -250,9 +251,9 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       </header>
       <aside className="admin-sidebar">
         <a href="/" className="admin-brand">
-          <img src="/logo.webp" alt="استوديو ليل الأمسيات" />
+          <img src="/logo.webp" alt="استوديو ليل" />
           <span>
-            استوديو ليل الأمسيات <small>لوحة الإدارة</small>
+            استوديو ليل <small>لوحة الإدارة</small>
           </span>
         </a>
         <div className="admin-sidebar-rule" />
@@ -304,7 +305,7 @@ function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void 
       <div className="admin-login-mark">
         <ShieldCheck size={22} />
       </div>
-      <div className="admin-kicker">مساحة خاصة · استوديو ليل الأمسيات</div>
+      <div className="admin-kicker">مساحة خاصة · استوديو ليل</div>
       <h1>مرحبًا بك في لوحة الإدارة</h1>
       <p>أدر مكتبة الاستوديو والطلبات وآراء العملاء من مساحة واحدة هادئة وواضحة.</p>
       <div className="admin-login-form">
@@ -457,7 +458,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
       <section className="admin-content">
         <header className="admin-topbar">
           <div>
-            <span className="admin-kicker">استوديو ليل الأمسيات / الإدارة</span>
+            <span className="admin-kicker">استوديو ليل / الإدارة</span>
             <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
           </div>
           <button type="button" className="admin-mobile-menu-trigger" onClick={() => setMobileNavOpen(true)} aria-label="فتح قائمة أقسام الإدارة" aria-expanded={mobileNavOpen}>
@@ -657,11 +658,10 @@ type TrackVersionCode = (typeof TRACK_VERSION_OPTIONS)[number]["id"];
 function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]; categories:{id:string;name:string}[]; loading:boolean; readOnly:boolean }) {
   const qc = useQueryClient();
   const { data: artistItems = [] } = useQuery({ queryKey: ["showcase-admin", "artist"], queryFn: () => adminListShowcaseItems({ data: { kind: "artist" } }), staleTime: 60_000 });
-  const artistOptions = useMemo(() => Array.from(new Set(["استوديو ليل الأمسيات", ...artistItems.map((item) => item.name)])), [artistItems]);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("زفات عرايس");
   const [description, setDescription] = useState("");
-  const [artist, setArtist] = useState("استوديو ليل الأمسيات");
+  const [artistId, setArtistId] = useState("");
   const [customArtist, setCustomArtist] = useState(false);
   const [customArtistName, setCustomArtistName] = useState("");
   const [duration, setDuration] = useState("03:30");
@@ -687,11 +687,14 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   const [lyrics, setLyrics] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (!customArtist && !artistId && artistItems.length) setArtistId(artistItems[0]!.id);
+  }, [artistItems, customArtist, artistId]);
   const resetForm = () => {
     setTitle("");
     setCategory(categories[0]?.name ?? "");
     setDescription("");
-    setArtist("استوديو ليل الأمسيات");
+    setArtistId(artistItems[0]?.id ?? "");
     setCustomArtist(false);
     setCustomArtistName("");
     setDuration("03:30");
@@ -731,8 +734,21 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setCoverImageUrl(track.coverImageUrl);
     setPublicationStatus(track.publicationStatus);
     setDescription(track.description);
-    if (artistOptions.includes(track.artist)) { setArtist(track.artist); setCustomArtist(false); setCustomArtistName(""); }
-    else { setArtist(artistOptions[0] ?? "استوديو ليل الأمسيات"); setCustomArtist(true); setCustomArtistName(track.artist); }
+    const linkedArtist = artistItems.find((item) => item.id === track.artistId);
+    const legacyMatches = artistItems.filter((item) => item.name.trim().toLocaleLowerCase() === track.artist.trim().toLocaleLowerCase());
+    if (linkedArtist) {
+      setArtistId(linkedArtist.id);
+      setCustomArtist(false);
+      setCustomArtistName("");
+    } else if (legacyMatches.length === 1) {
+      setArtistId(legacyMatches[0]!.id);
+      setCustomArtist(false);
+      setCustomArtistName("");
+    } else {
+      setArtistId("");
+      setCustomArtist(true);
+      setCustomArtistName(track.artist);
+    }
     setDuration(track.duration || "03:30");
     setAudioDurationNotice("");
     const validVersions = track.versions.filter((v): v is TrackVersionCode =>
@@ -808,8 +824,12 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     }
   };
   const save = async () => {
+    if (customArtist ? !customArtistName.trim() : !artistId) {
+      setMessage("اختر فناناً مسجلاً أو أدخل اسم المؤدي للحالة الاستثنائية.");
+      return;
+    }
     const durationParts = duration.trim().match(/^(\d{1,2}):([0-5]\d)$/);
-    if (durationParts && Number(durationParts[1]) * 60 + Number(durationParts[2]) > 15 * 60) { setMessage("الحد الأقصى لمدة العمل الصوتي هو 15:00 دقيقة."); return; }
+    if (durationParts && Number(durationParts[1]) * 60 + Number(durationParts[2]) > 15 * 60) { setMessage("الحد الأقصى لمدة العمل هو 15:00 دقيقة."); return; }
     if (mediaType === "video" && !videoFile && !existingVideoUrl) { setMessage("اختر ملف الفيديو أولاً."); return; }
     if (mediaType === "audio" && audioFile && audioFile.size > 50 * 1024 * 1024) {
       setMessage("حجم الملف يتجاوز الحد المسموح (50MB).");
@@ -826,6 +846,8 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setMessage("");
     let createdTrackId: string | undefined;
     let targetTrackId = editingId;
+    let uploadedVideoPath: string | undefined;
+    let uploadedThumbnailUrl: string | undefined;
     try {
       const parsedPrice = priceSAR.trim() === "" ? null : Number(priceSAR);
       const parsedDiscountPrice = discountPriceSAR.trim() === "" ? null : Number(discountPriceSAR);
@@ -849,7 +871,8 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         mediaType,
         category,
         description: description.trim(),
-        artist: (customArtist ? customArtistName : artist).trim() || "استوديو ليل الأمسيات",
+        artistId: customArtist ? null : artistId,
+        artist: customArtist ? customArtistName.trim() : (artistItems.find((item) => item.id === artistId)?.name ?? ""),
         duration: duration.trim() || "03:30",
         versions,
         youtubeUrl: yt.trim(),
@@ -882,16 +905,25 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
       }
       if (mediaType === "video" && videoFile && targetTrackId) {
         const signed = await adminCreateTrackVideoUpload({ data: { trackId: targetTrackId, extension: "webm", contentType: "video/webm" } });
+        uploadedVideoPath = signed.path;
         const { error: uploadError } = await supabase.storage.from("track-videos").uploadToSignedUrl(signed.path, signed.token, videoFile, { contentType: "video/webm", upsert: false });
         if (uploadError) throw uploadError;
         const thumbnail = await adminUploadImage({ data: { dataUrl: videoThumbnail, originalName: "video-thumbnail.webp" } });
+        uploadedThumbnailUrl = thumbnail.url;
         await adminAttachTrackVideo({ data: { trackId: targetTrackId, path: signed.path, duration, thumbnailUrl: thumbnail.url } });
+        uploadedVideoPath = undefined;
+        uploadedThumbnailUrl = undefined;
       }
       resetForm();
       setMessage(editingId ? "تم تحديث بيانات العمل." : "تمت إضافة العمل إلى المكتبة.");
       await qc.invalidateQueries({ queryKey: ["tracks"] });
     } catch {
       if (createdTrackId) await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
+      if (uploadedVideoPath && targetTrackId) {
+        await adminCleanupUnattachedTrackVideo({
+          data: { trackId: targetTrackId, path: uploadedVideoPath, ...(uploadedThumbnailUrl ? { thumbnailUrl: uploadedThumbnailUrl } : {}) },
+        }).catch(() => undefined);
+      }
       setMessage("تعذر حفظ بيانات العمل أو رفع ملف الوسائط.");
     } finally {
       setBusy(false);
@@ -932,8 +964,8 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             </select>
           </label>
           <div className="admin-artist-picker">
-            {customArtist ? <label>اسم المؤدي (حالة استثنائية)<input value={customArtistName} onChange={(event) => setCustomArtistName(event.target.value)} placeholder="اسم غير موجود بالقائمة" /></label> : <label>الفنان / المؤدي<select value={artist} onChange={(event) => setArtist(event.target.value)}>{artistOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>}
-            <button type="button" className="admin-secondary" onClick={() => { if (!customArtist) setCustomArtistName(artist); setCustomArtist((value) => !value); }}>{customArtist ? "الاختيار من قائمة الفنانين" : "إدخال اسم آخر (للحالات النادرة)"}</button>
+            {customArtist ? <label>اسم المؤدي (حالة استثنائية)<input value={customArtistName} onChange={(event) => setCustomArtistName(event.target.value)} placeholder="اسم غير موجود بالقائمة" /></label> : <label>الفنان / المؤدي<select value={artistId} onChange={(event) => setArtistId(event.target.value)} required><option value="">اختر فناناً مسجلاً</option>{artistItems.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_active ? "" : " (غير نشط)"}</option>)}</select></label>}
+            <button type="button" className="admin-secondary" onClick={() => { if (!customArtist) setCustomArtistName(artistItems.find((item) => item.id === artistId)?.name ?? ""); else setArtistId(artistItems[0]?.id ?? ""); setCustomArtist((value) => !value); }}>{customArtist ? "الاختيار من قائمة الفنانين" : "إدخال اسم آخر (للحالات النادرة)"}</button>
           </div>
           <label>
             المدة التقريبية
@@ -1588,7 +1620,7 @@ function ReviewsAdmin({reviews:initialReviews,readOnly}:{reviews:{id:string;name
 function ReviewAdminRow({review,readOnly,onChange}:{review:{id:string;name:string;body:string;city:string|null;status:string};readOnly:boolean;onChange:()=>void}) {
  const update=async(status:"approved"|"rejected")=>{await adminUpdateReviewStatus({data:{id:review.id,status}});onChange();};
  const remove=async()=>{if(!window.confirm("حذف هذا الرأي؟"))return;await adminDeleteReview({data:{id:review.id}});onChange();};
- return <div className="admin-review-row"><div className="admin-review-mark">“</div><div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city||"عميل استوديو ليل الأمسيات"} · {review.status==="approved"?"منشور":review.status==="rejected"?"مرفوض":"بانتظار الموافقة"}</span></div>
+ return <div className="admin-review-row"><div className="admin-review-mark">“</div><div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city||"عميل استوديو ليل"} · {review.status==="approved"?"منشور":review.status==="rejected"?"مرفوض":"بانتظار الموافقة"}</span></div>
   <div className="admin-review-actions"><button className="admin-secondary" disabled={readOnly||review.status==="rejected"} onClick={()=>void update("rejected")}>رفض النشر</button><button className="admin-primary" disabled={readOnly||review.status==="approved"} onClick={()=>void update("approved")}><CheckCircle2 size={15}/> موافقة</button><button className="admin-icon-danger" disabled={readOnly} onClick={()=>void remove()} aria-label="حذف الرأي"><Trash2 size={16}/></button></div>
  </div>;
 }

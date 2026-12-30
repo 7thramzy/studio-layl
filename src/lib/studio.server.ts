@@ -9,6 +9,10 @@ export type PublicTestimonial = {
   createdAt: string;
 };
 
+function displayArtistName(value: string): string {
+  return value === "استوديو ليل الأمسيات" ? "استوديو ليل" : value;
+}
+
 export type PublicTrack = {
   id: string;
   title: string;
@@ -25,6 +29,7 @@ export type PublicTrack = {
   videoUrl?: string | null;
   videoThumbnailUrl?: string | null;
   artist: string;
+  artistId: string | null;
   versions: string[];
   youtubeUrl: string | null;
   lyrics: string;
@@ -56,8 +61,9 @@ export async function loadTracks(): Promise<PublicTrack[]> {
     const { data, error } = await client
       .from("tracks")
       .select(
-        "id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
+        "id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,artist_id,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url",
       )
+      .eq("publication_status", "published")
       .order("sort_order")
       .order("created_at", { ascending: false });
     if (error) throw new Error(`TRACKS_QUERY_FAILED: ${error.message}`);
@@ -75,7 +81,8 @@ export async function loadTracks(): Promise<PublicTrack[]> {
       description: t.description,
       featured: t.featured,
       sortOrder: t.sort_order,
-      artist: t.artist,
+      artist: displayArtistName(t.artist),
+      artistId: t.artist_id,
       versions: t.versions,
       youtubeUrl: t.youtube_url,
       lyrics: t.lyrics,

@@ -209,6 +209,7 @@ export type Database = {
           publication_status: "draft" | "published" | "archived";
           artist_image_url: string | null;
           artist: string;
+          artist_id: string | null;
           lyrics: string;
           plays: number;
           price_sar: number | null;
@@ -236,6 +237,7 @@ export type Database = {
           publication_status?: "draft" | "published" | "archived";
           artist_image_url?: string | null;
           artist?: string;
+          artist_id?: string | null;
           lyrics?: string;
           plays?: number;
           price_sar?: number | null;
@@ -263,6 +265,7 @@ export type Database = {
           publication_status?: "draft" | "published" | "archived";
           artist_image_url?: string | null;
           artist?: string;
+          artist_id?: string | null;
           lyrics?: string;
           plays?: number;
           price_sar?: number | null;
@@ -285,6 +288,13 @@ export type Database = {
             columns: ["category_id"];
             isOneToOne: false;
             referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tracks_artist_id_fkey";
+            columns: ["artist_id"];
+            isOneToOne: false;
+            referencedRelation: "showcase_items";
             referencedColumns: ["id"];
           }
         ];

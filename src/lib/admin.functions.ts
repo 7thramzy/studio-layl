@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { PublicTrack } from "./studio.server";
 
 type AdminRole = "admin" | "editor" | "viewer";
+const displayArtistName = (value: string) => value === "استوديو ليل الأمسيات" ? "استوديو ليل" : value;
 async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
   const { getAdminSession } = await import("./admin-auth.server");
   const session = await getAdminSession();
@@ -15,7 +16,7 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
   const db = await requireAdmin(["admin", "editor", "viewer"]);
   const { data, error } = await db
     .from("tracks")
-    .select("id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url")
+    .select("id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,artist_id,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url")
     .order("sort_order")
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل مكتبة الأعمال");
@@ -25,7 +26,7 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
     id: t.id, title: t.title, category: t.category, categoryId: t.category_id,
     publicationStatus: t.publication_status, duration: t.duration, description: t.description,
     featured: t.featured, sortOrder: t.sort_order, audioUrl: null,
-    hasAudioPreview: Boolean(t.audio_path), artist: t.artist, versions: t.versions,
+    hasAudioPreview: Boolean(t.audio_path), artist: displayArtistName(t.artist), artistId: t.artist_id, versions: t.versions,
     youtubeUrl: t.youtube_url, lyrics: t.lyrics, plays: t.plays,
     priceSAR: t.price_sar === null ? null : Number(t.price_sar),
     discountPriceSAR: t.discount_price_sar === null ? null : Number(t.discount_price_sar),
@@ -79,7 +80,8 @@ const trackInput = z.object({
   mediaType: z.enum(["audio", "video"]).default("audio"),
   category: z.string().trim().min(1).max(80),
   description: z.string().trim().max(500),
-  artist: z.string().trim().max(120),
+  artistId: z.string().uuid().nullable().default(null),
+  artist: z.string().trim().max(120).default(""),
   youtubeUrl: z.string().trim().max(500),
   lyrics: z.string().trim().max(5000),
   featured: z.boolean().default(false),
@@ -92,7 +94,7 @@ const trackInput = z.object({
     if (value === "—") return true;
     const match = value.match(/^(\d{1,2}):([0-5]\d)$/);
     return Boolean(match && Number(match[1]) * 60 + Number(match[2]) <= 15 * 60);
-  }, "الحد الأقصى لمدة العمل الصوتي هو 15:00 دقيقة."),
+  }, "الحد الأقصى لمدة العمل هو 15:00 دقيقة."),
   versions: z.array(z.enum(["full", "daf", "fx", "pure"])).min(1).default(["full", "daf", "fx"]),
 });
 const validateTrackPricing = (
@@ -113,6 +115,14 @@ export const adminAddTrack = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
     const { data: categoryRow } = await db.from("categories").select("id").eq("name", data.category).maybeSingle();
+    let artistName = data.artist.trim();
+    if (data.artistId) {
+      const { data: linkedArtist, error: artistError } = await db.from("showcase_items").select("id,name,kind").eq("id", data.artistId).maybeSingle();
+      if (artistError || !linkedArtist || linkedArtist.kind !== "artist") throw new Error("اختر فناناً مسجلاً من قائمة الفنانين.");
+      artistName = linkedArtist.name;
+    } else if (!artistName) {
+      throw new Error("اختر فناناً مسجلاً أو أدخل اسم المؤدي للحالة الاستثنائية.");
+    }
     const { data: track, error } = await db
       .from("tracks")
       .insert({
@@ -122,7 +132,8 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         publication_status: data.publicationStatus,
         media_type: data.mediaType,
         description: data.description,
-        artist: data.artist || "استوديو ليل الأمسيات",
+        artist_id: data.artistId,
+        artist: artistName,
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
         featured: data.featured,
@@ -144,6 +155,14 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
     const { data: categoryRow } = await db.from("categories").select("id").eq("name", data.category).maybeSingle();
+    let artistName = data.artist.trim();
+    if (data.artistId) {
+      const { data: linkedArtist, error: artistError } = await db.from("showcase_items").select("id,name,kind").eq("id", data.artistId).maybeSingle();
+      if (artistError || !linkedArtist || linkedArtist.kind !== "artist") throw new Error("اختر فناناً مسجلاً من قائمة الفنانين.");
+      artistName = linkedArtist.name;
+    } else if (!artistName) {
+      throw new Error("اختر فناناً مسجلاً أو أدخل اسم المؤدي للحالة الاستثنائية.");
+    }
     const { data: previousTrack, error: previousTrackError } = await db.from("tracks").select("cover_image_url,video_path,video_thumbnail_url").eq("id", data.id).maybeSingle();
     if (previousTrackError || !previousTrack) throw new Error("العمل غير موجود");
     const { data: track, error } = await db
@@ -156,7 +175,8 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         media_type: data.mediaType,
         ...(data.mediaType === "audio" ? { video_path: null, video_thumbnail_url: null, video_uid: null } : {}),
         description: data.description,
-        artist: data.artist || "استوديو ليل الأمسيات",
+        artist_id: data.artistId,
+        artist: artistName,
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
         featured: data.featured,
@@ -266,6 +286,29 @@ export const adminAttachTrackVideo = createServerFn({ method: "POST" })
     if (previous.video_path && previous.video_path !== data.path) await db.storage.from("track-videos").remove([previous.video_path]);
     if (previous.video_thumbnail_url && previous.video_thumbnail_url !== data.thumbnailUrl) await cleanupImageIfUnused(db, previous.video_thumbnail_url);
     if (previous.audio_path) await db.storage.from("track-audio").remove([previous.audio_path]);
+    return { ok: true };
+  });
+
+export const adminCleanupUnattachedTrackVideo = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    trackId: z.string().uuid(),
+    path: z.string().min(1).max(500),
+    thumbnailUrl: z.string().url().max(1000).optional(),
+  }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes("..") || data.path.includes("\\")) {
+      throw new Error("مسار الفيديو غير صالح");
+    }
+    const { data: track, error } = await db.from("tracks").select("video_path").eq("id", data.trackId).maybeSingle();
+    if (error) throw new Error("تعذر التحقق من ارتباط الفيديو");
+    // The attach request may have succeeded even if the browser lost its response.
+    // Never delete an object that the database already references.
+    if (track?.video_path !== data.path) {
+      const { error: removeError } = await db.storage.from("track-videos").remove([data.path]);
+      if (removeError) throw new Error("تعذر تنظيف ملف الفيديو غير المرتبط");
+    }
+    if (data.thumbnailUrl) await cleanupImageIfUnused(db, data.thumbnailUrl);
     return { ok: true };
   });
 
@@ -592,6 +635,13 @@ export const adminUpdateShowcaseItem = createServerFn({method:"POST"}).inputVali
 });
 export const adminDeleteShowcaseItem = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
   const db=await requireAdmin(["admin"]);
+  const {data:item,error:itemError}=await db.from("showcase_items").select("id,kind").eq("id",data.id).maybeSingle();
+  if(itemError||!item)throw new Error("العنصر غير موجود");
+  if(item.kind==="artist"){
+    const {count,error:linkedError}=await db.from("tracks").select("id",{count:"exact",head:true}).eq("artist_id",data.id);
+    if(linkedError)throw new Error("تعذر التحقق من الأعمال المرتبطة بالفنان");
+    if((count??0)>0)throw new Error("لا يمكن حذف فنان مرتبط بأعمال. عطّل سجل الفنان بدلاً من حذفه حتى لا تفقد العلاقة.");
+  }
   const {data:row,error}=await db.from("showcase_items").delete().eq("id",data.id).select("id").maybeSingle();
   if(error||!row)throw new Error("تعذر حذف العنصر");
   return {ok:true};

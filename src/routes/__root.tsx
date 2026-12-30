@@ -77,12 +77,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "استوديو ليل الأمسيات | زفات وشيلات" },
+      { title: "استوديو ليل | زفات وشيلات" },
       { name: "description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
-      { name: "author", content: "استوديو ليل الأمسيات" },
-      { property: "og:title", content: "استوديو ليل الأمسيات | زفات وشيلات" },
+      { name: "author", content: "استوديو ليل" },
+      { property: "og:title", content: "استوديو ليل | زفات وشيلات" },
       { property: "og:description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
-      { name: "twitter:title", content: "استوديو ليل الأمسيات | زفات وشيلات" },
+      { name: "twitter:title", content: "استوديو ليل | زفات وشيلات" },
       { name: "twitter:description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -161,10 +161,10 @@ function RootShell({ children }: { children: ReactNode }) {
         `}</style>
       </head>
       <body>
-        <div id="layl-splash" role="status" aria-label="جارٍ تحميل استوديو ليل الأمسيات">
+        <div id="layl-splash" role="status" aria-label="جارٍ تحميل استوديو ليل">
           <div className="splash-inner">
-            <img src="/logo.webp" alt="شعار استوديو ليل الأمسيات" width="92" height="92" />
-            <span>استوديو ليل الأمسيات</span>
+            <img src="/logo.webp" alt="شعار استوديو ليل" width="92" height="92" />
+            <span>استوديو ليل</span>
           </div>
         </div>
         {children}
