@@ -828,7 +828,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
       return;
     }
     const durationParts = duration.trim().match(/^(\d{1,2}):([0-5]\d)$/);
-    if (durationParts && Number(durationParts[1]) * 60 + Number(durationParts[2]) > 15 * 60) { setMessage("الحد الأقصى لمدة العمل الصوتي هو 15:00 دقيقة."); return; }
+    if (durationParts && Number(durationParts[1]) * 60 + Number(durationParts[2]) > 15 * 60) { setMessage("الحد الأقصى لمدة العمل هو 15:00 دقيقة."); return; }
     if (mediaType === "video" && !videoFile && !existingVideoUrl) { setMessage("اختر ملف الفيديو أولاً."); return; }
     if (mediaType === "audio" && audioFile && audioFile.size > 50 * 1024 * 1024) {
       setMessage("حجم الملف يتجاوز الحد المسموح (50MB).");
