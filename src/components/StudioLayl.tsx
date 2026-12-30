@@ -2286,15 +2286,8 @@ function RequestModal({
     let orderCode = "";
     let savedItems: { title: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
     let savedTotal = 0;
-    const realCartItems = cartItems.filter((item) => !item.trackId.startsWith("demo-"));
-    const demoCartDetails = selectedCart
-      .filter(({ track }) => track.id.startsWith("demo-"))
-      .map(({ track, quantity }) => {
-        const unit = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
-        return `• ${track.title} — ${quantity} × ${unit.toLocaleString("en-US")} ر.س`;
-      })
-      .join("\n");
-    const combinedDetails = [`موعد التسليم المطلوب: ${deliveryWindow === "أخرى" ? otherDelivery : deliveryWindow}`, details, demoCartDetails ? `أعمال مختارة (معاينة):\n${demoCartDetails}` : ""]
+    const realCartItems = selectedCart.map(({ track, quantity }) => ({ trackId: track.id, quantity }));
+    const combinedDetails = [`موعد التسليم المطلوب: ${deliveryWindow === "أخرى" ? otherDelivery : deliveryWindow}`, details]
       .filter(Boolean)
       .join("\n");
     try {
@@ -2321,22 +2314,13 @@ function RequestModal({
       savedItems = savedOrder.items;
       savedTotal = savedOrder.totalAmount;
     } catch {
-      if (selectedCart.some(({ track }) => track.id.startsWith("demo-"))) {
-        orderCode = "DEMO-PREVIEW";
-        savedItems = selectedCart.map(({ track, quantity }) => {
-          const unitPrice = getActiveTrackPrice(track.priceSAR, track.discountPriceSAR) ?? 0;
-          return { title: track.title, quantity, unitPrice, lineTotal: unitPrice * quantity };
-        });
-        savedTotal = selectedTotal;
-      } else {
-        whatsappWindow?.close();
-        setSaving(false);
-        setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
-        return;
-      }
+      whatsappWindow?.close();
+      setSaving(false);
+      setError("تعذر حفظ الطلب الآن. لم يتم فتح واتساب، حاول مرة أخرى.");
+      return;
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("en-US")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("en-US")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع استوديو ليل الأمسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nموعد التسليم: ${deliveryWindow === "أخرى" ? otherDelivery : deliveryWindow || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع استوديو ليل\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nموعد التسليم: ${deliveryWindow === "أخرى" ? otherDelivery : deliveryWindow || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
