@@ -1681,8 +1681,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         <section className="quote motion-reveal" id="about" data-reveal>
           <div>“</div>
           <p className="parallax-target" data-parallax="0.055" style={{ whiteSpace: "pre-line" }}>
-            {siteCopy["home.quote.text"] || "ليست مجرد زفة؛ إنها نغمة تبقى
-كلما عادت الذاكرة إلى تلك الليلة."}
+            {siteCopy["home.quote.text"] || "ليست مجرد زفة؛ إنها نغمة تبقى\nكلما عادت الذاكرة إلى تلك الليلة."}
           </p>
           <small>{siteCopy["home.quote.signature"] || "استوديو ليل — نصنع صوت لحظتكم"}</small>
         </section>
