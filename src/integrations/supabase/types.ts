@@ -26,6 +26,12 @@ export type Database = {
         Update: {id?:string;kind?:"artist"|"occasion";name?:string;slug?:string;description?:string;image_url?:string;search_term?:string;track_id?:string|null;sort_order?:number;is_active?:boolean;created_at?:string;updated_at?:string};
         Relationships:[{foreignKeyName:"showcase_items_track_id_fkey";columns:["track_id"];isOneToOne:false;referencedRelation:"tracks";referencedColumns:["id"]}];
       };
+      site_content: {
+        Row: { content_key: string; label: string; section: string; content_value: string; is_public: boolean; sort_order: number; updated_at: string };
+        Insert: { content_key: string; label: string; section?: string; content_value?: string; is_public?: boolean; sort_order?: number; updated_at?: string };
+        Update: { content_key?: string; label?: string; section?: string; content_value?: string; is_public?: boolean; sort_order?: number; updated_at?: string };
+        Relationships: [];
+      };
       categories: {
         Row:{id:string;name:string;slug:string;subtitle:string;cover_image_url:string;sort_order:number;is_active:boolean;created_at:string;updated_at:string};
         Insert:{id?:string;name:string;slug:string;subtitle?:string;cover_image_url?:string;sort_order?:number;is_active?:boolean;created_at?:string;updated_at?:string};
