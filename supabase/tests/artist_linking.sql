@@ -51,7 +51,7 @@ begin
 
   -- Deleting the artist outside the admin UI must preserve the text fallback.
   delete from public.showcase_items where id = artist_id;
-  select artist_id, artist into artist_fk, artist_name from public.tracks where id = track_id;
+  select t.artist_id, t.artist into artist_fk, artist_name from public.tracks t where t.id = track_id;
   if artist_fk is not null or artist_name <> 'اختبار فنان بعد التعديل' then
     raise exception 'artist delete did not preserve fallback text and clear FK';
   end if;
