@@ -243,3 +243,12 @@ Acceptance Criteria:
 - [ ] تطبيق migration في بيئة اختبار مصرح بها وتشغيل اختبار SQL rollback-safe وCRUD من الإدارة.
 - [ ] توسيع CMS للنصوص التشغيلية الثابتة (أسماء الأزرار وحقول النماذج والحوارات) إن أراد المالك جعل كل كلمة بالموقع قابلة للتعديل.
 - [ ] لا ترقية لخطة Vercel لتجاوز build-rate-limit؛ انتظر استعادة حد البناء أو استخدم مسار فحص مجاني متاح.
+
+
+## نتيجة التحقق الأخيرة
+- [x] إصلاح lint error الخاص بالنص متعدد الأسطر في الاقتباس الافتراضي.
+- [x] GitHub Actions run `52857680472` ناجح على commit `a82b1b3b409bf223c09600e8bdc188bcbaf8a21a`: Lint + TypeScript + Unit Tests + Production Build.
+- [ ] استعادة Vercel Preview لآخر commit دون ترقية مدفوعة؛ build-rate-limit ما زال يمنع إنشاء Preview حديث.
+- [ ] اختبار روابط Instagram/TikTok العامة في متصفح متصل.
+- [ ] اختبار CRUD لنصوص CMS بعد تطبيق migration في بيئة اختبار مصرح بها.
+- [ ] PR #36 Draft؛ لا دمج ولا نشر Production لهذا الفرع قبل موافقة المالك.
