@@ -431,6 +431,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const { data: fetchedCategories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
   const { data: fetchedSiteContent = [] } = useQuery({ queryKey: ["site-content"], queryFn: () => listSiteContent(), staleTime: 5 * 60 * 1000 });
   const siteCopy = useMemo(() => Object.fromEntries(fetchedSiteContent.map((item) => [item.contentKey, item.contentValue])), [fetchedSiteContent]);
+  const customSiteContent = useMemo(() => fetchedSiteContent.filter((item) => item.section === "home.custom" && item.contentValue.trim()), [fetchedSiteContent]);
   const { data: managedArtists = [] } = useQuery({queryKey:["showcase-artists"],queryFn:()=>listShowcaseItems({data:{kind:"artist"}}),staleTime:60_000});
   const { data: managedOccasions = [] } = useQuery({queryKey:["showcase-occasions"],queryFn:()=>listShowcaseItems({data:{kind:"occasion"}}),staleTime:60_000});
 
@@ -1281,6 +1282,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <button type="button" className="secondary" onClick={() => order()}>اطلب زفّتك الخاصة</button>
           </div>
         </section>
+        {!initialCategory && customSiteContent.length > 0 && <section className="section custom-copy-block motion-reveal" aria-label="محتوى إضافي" data-reveal>
+          {customSiteContent.map((item) => <article key={item.contentKey}><h2>{item.label}</h2><p>{item.contentValue}</p></article>)}
+        </section>}
 
 
         <section className="promo-banner-wrap motion-reveal" aria-label="بطاقة إهداء صوتي" data-reveal>
