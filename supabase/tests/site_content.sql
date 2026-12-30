@@ -13,7 +13,7 @@ update public.site_content
 set content_value = 'بعد التعديل'
 where content_key = 'test.cms.roundtrip';
 
-do $
+do $$
 begin
   if not exists (
     select 1 from public.site_content
