@@ -83,8 +83,9 @@ export const submitOrder = createServerFn({ method: "POST" })
       const ids = [...new Set(data.items.map((item) => item.trackId))];
       const { data: tracks, error: tracksError } = await supabaseAdmin
       .from("tracks")
-        .select("id,title,category,price_sar,discount_price_sar")
-        .in("id", ids);
+        .select("id,title,category,price_sar,discount_price_sar,publication_status")
+        .in("id", ids)
+        .eq("publication_status", "published");
       if (tracksError || !tracks || tracks.length !== ids.length) throw new Error("أحد الأعمال المختارة لم يعد متاحًا");
       const byId = new Map(tracks.map((track) => [track.id, track]));
       items = data.items.map((item) => {
@@ -145,8 +146,14 @@ export const refreshTrackAudio = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: allowed, error: limitError } = await supabaseAdmin.rpc("consume_audio_preview_limit", { p_key_hash:keyHash, p_limit:20 });
     if (limitError || !allowed) throw new Error("AUDIO_PREVIEW_LIMITED");
-    const { data: track, error: trackError } = await supabaseAdmin.from("tracks").select("audio_path").eq("id", data.trackId).maybeSingle();
-    if (trackError || !track?.audio_path) throw new Error("AUDIO_NOT_AVAILABLE");
+    const { data: track, error: trackError } = await supabaseAdmin
+      .from("tracks")
+      .select("audio_path,publication_status,media_type")
+      .eq("id", data.trackId)
+      .maybeSingle();
+    if (trackError || !track || track.publication_status !== "published" || track.media_type !== "audio" || !track.audio_path) {
+      throw new Error("AUDIO_NOT_AVAILABLE");
+    }
     const { data: signed, error } = await supabaseAdmin.storage.from("track-audio").createSignedUrl(track.audio_path, 15 * 60);
     if (error || !signed?.signedUrl) throw new Error("AUDIO_NOT_AVAILABLE");
     return { audioUrl:signed.signedUrl, expiresIn:900 };
