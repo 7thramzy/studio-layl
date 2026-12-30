@@ -60,6 +60,7 @@ import {
   adminListImageAssets,
   adminDeleteImageAsset,
   adminListSiteContent,
+  adminAddSiteContent,
   adminUpdateSiteContent,
   adminDeleteSiteContent,
   adminMoveTrack,
@@ -1160,9 +1161,27 @@ type CategoryRow={id:string;name:string;slug:string;subtitle:string;cover_image_
 
 type SiteContentRow = {content_key:string;label:string;section:string;content_value:string;is_public:boolean;sort_order:number;updated_at:string};
 function SiteContentAdmin({readOnly}:{readOnly:boolean}) {
+ const qc=useQueryClient();
  const {data:items=[],isLoading,isError}=useQuery({queryKey:["site-content-admin"],queryFn:()=>adminListSiteContent()});
+ const [newLabel,setNewLabel]=useState("");
+ const [newValue,setNewValue]=useState("");
+ const [newPublic,setNewPublic]=useState(true);
+ const [adding,setAdding]=useState(false);
+ const add=async()=>{
+  if(!newLabel.trim()||!newValue.trim())return;
+  setAdding(true);
+  try{await adminAddSiteContent({data:{label:newLabel.trim(),contentValue:newValue,isPublic:newPublic}});setNewLabel("");setNewValue("");setNewPublic(true);await qc.invalidateQueries({queryKey:["site-content-admin"]});await qc.invalidateQueries({queryKey:["site-content"]});toast.success("تمت إضافة النص إلى الصفحة الرئيسية");}
+  catch(error){toast.error(error instanceof Error?error.message:"تعذر إضافة النص");}
+  finally{setAdding(false);}
+ };
  return <div className="admin-section-stack">
   <section className="admin-panel-card"><div className="admin-card-heading"><div><span className="admin-kicker">تحرير المحتوى النصي</span><h3>نصوص الصفحات الرئيسية</h3><p>تعديل النصوص المرتبطة بمفاتيح المحتوى دون تغيير الشيفرة. النصوص غير المنشورة لا تظهر للزوار.</p></div></div>
+   {!readOnly&&<div className="admin-site-content-add">
+    <strong>إضافة نص جديد للصفحة الرئيسية</strong>
+    <input value={newLabel} onChange={event=>setNewLabel(event.target.value)} maxLength={120} placeholder="عنوان النص"/>
+    <textarea value={newValue} onChange={event=>setNewValue(event.target.value)} maxLength={5000} rows={3} placeholder="اكتب النص الذي سيظهر للزوار"/>
+    <div className="admin-form-actions"><label className="admin-checkbox"><input type="checkbox" checked={newPublic} onChange={event=>setNewPublic(event.target.checked)}/> ظاهر للزوار</label><button type="button" className="admin-primary" disabled={adding||!newLabel.trim()||!newValue.trim()} onClick={()=>void add()}>{adding?"جارٍ الإضافة...":"إضافة النص"}</button></div>
+   </div>}
    {isLoading?<div className="admin-empty">جارٍ تحميل نصوص الموقع...</div>:isError?<div className="admin-empty">تعذر تحميل النصوص. تحقق من تطبيق ترحيل site_content بعد مصالحة سجل الترحيلات.</div>:items.length===0?<div className="admin-empty">لا توجد نصوص قابلة للتحرير. تأكد من تطبيق ترحيل site_content بعد مراجعة سجل الترحيلات.</div>:<div className="admin-site-content-list">{items.map(item=><SiteContentEditor key={item.content_key} item={item} readOnly={readOnly}/>)}</div>}
   </section>
  </div>;
