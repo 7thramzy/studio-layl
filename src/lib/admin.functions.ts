@@ -562,6 +562,27 @@ export const adminListSiteContent = createServerFn({ method: "GET" }).handler(as
   return data ?? [];
 });
 
+export const adminAddSiteContent = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    label: z.string().trim().min(1).max(120),
+    contentValue: z.string().max(5000),
+    isPublic: z.boolean().default(true),
+  }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const contentKey = "home.custom." + crypto.randomUUID();
+    const { data: row, error } = await db.from("site_content").insert({
+      content_key: contentKey,
+      label: data.label,
+      section: "home.custom",
+      content_value: data.contentValue,
+      is_public: data.isPublic,
+      sort_order: 500,
+    }).select("content_key,label,section,content_value,is_public,sort_order,updated_at").single();
+    if (error || !row) throw new Error("تعذر إضافة النص الجديد");
+    return row;
+  });
+
 export const adminDeleteSiteContent = createServerFn({ method: "POST" })
   .inputValidator(z.object({ contentKey: z.string().trim().min(2).max(120) }))
   .handler(async ({ data }) => {
