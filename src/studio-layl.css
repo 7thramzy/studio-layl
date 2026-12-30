@@ -4848,3 +4848,11 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
 
 .admin-media-card>iframe{display:block;width:100%;aspect-ratio:16/10;border:0;background:#171717;}
 .admin-media-card a{font-size:11px;color:var(--admin-accent,#9a7542);text-decoration:underline;overflow-wrap:anywhere;}
+
+.custom-copy-block{display:grid;gap:18px;}
+.custom-copy-block article{padding:clamp(18px,3vw,30px);border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:0 12px 32px rgba(0,0,0,.035);}
+.custom-copy-block h2{margin:0 0 9px;font-size:clamp(18px,2vw,25px);color:var(--text);}
+.custom-copy-block p{margin:0;color:var(--muted-strong);line-height:1.9;white-space:pre-line;}
+.admin-site-content-add{display:grid;gap:10px;padding:14px;margin:16px 0;border:1px dashed var(--admin-border,#d8cfbf);border-radius:12px;background:var(--admin-soft,#faf8f4);}
+.admin-site-content-add>strong{font-size:13px;}
+.admin-site-content-add input,.admin-site-content-add textarea{width:100%;border:1px solid var(--admin-border,#ded8cc);border-radius:8px;padding:10px;background:var(--admin-input,#fff);color:var(--admin-text,#28251f);font:inherit;}
