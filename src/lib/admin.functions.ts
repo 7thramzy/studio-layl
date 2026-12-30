@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { PublicTrack } from "./studio.server";
+import { isSupportedExternalVideoLinks } from "./external-video-embeds";
 
 type AdminRole = "admin" | "editor" | "viewer";
 const displayArtistName = (value: string) => value === "استوديو ليل الأمسيات" ? "استوديو ليل" : value;
@@ -71,7 +72,7 @@ export const adminListImageAssets = createServerFn({method:"GET"}).handler(async
 });
 export const adminDeleteImageAsset = createServerFn({method:"POST"}).inputValidator(z.object({path:z.string().min(10).max(220).refine((v)=>v.startsWith("admin/")&&v.endsWith(".webp")&&!v.includes("..")&&!v.includes("\\"))})).handler(async({data})=>{
  const db=await requireAdmin(["admin","editor"]); const url=db.storage.from("studio-images").getPublicUrl(data.path).data.publicUrl;
- const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
+ const checks=await Promise.all([db.from("tracks").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("tracks").select("id",{count:"exact",head:true}).eq("video_thumbnail_url",url),db.from("categories").select("id",{count:"exact",head:true}).eq("cover_image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("image_url",url),db.from("hero_slides").select("id",{count:"exact",head:true}).eq("mobile_image_url",url),db.from("showcase_items").select("id",{count:"exact",head:true}).eq("image_url",url)]);
  if(checks.some((r)=>r.error))throw new Error("تعذر التحقق من ارتباط الصورة"); if(checks.some((r)=>(r.count??0)>0))throw new Error("لا يمكن حذف الصورة لأنها مستخدمة في الموقع");
  const {error}=await db.storage.from("studio-images").remove([data.path]); if(error)throw new Error("تعذر حذف الصورة"); return {ok:true};
 });
@@ -82,7 +83,7 @@ const trackInput = z.object({
   description: z.string().trim().max(500),
   artistId: z.string().uuid().nullable().default(null),
   artist: z.string().trim().max(120).default(""),
-  youtubeUrl: z.string().trim().max(500),
+  youtubeUrl: z.string().trim().max(5000).default("").refine(isSupportedExternalVideoLinks, "استخدم روابط YouTube أو Instagram أو TikTok العامة المدعومة."),
   lyrics: z.string().trim().max(5000),
   featured: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(9999).default(0),
@@ -554,6 +555,63 @@ const categoryInput = z.object({
  sortOrder:z.number().int().min(0).max(9999).default(0),
  isActive:z.boolean().default(true),
 });
+export const adminListSiteContent = createServerFn({ method: "GET" }).handler(async () => {
+  const db = await requireAdmin(["admin", "editor", "viewer"]);
+  const { data, error } = await db.from("site_content").select("content_key,label,section,content_value,is_public,sort_order,updated_at").order("sort_order").order("content_key");
+  if (error) throw new Error("تعذر تحميل نصوص الموقع");
+  return data ?? [];
+});
+
+export const adminAddSiteContent = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    label: z.string().trim().min(1).max(120),
+    contentValue: z.string().max(5000),
+    isPublic: z.boolean().default(true),
+  }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const contentKey = "home.custom." + crypto.randomUUID();
+    const { data: row, error } = await db.from("site_content").insert({
+      content_key: contentKey,
+      label: data.label,
+      section: "home.custom",
+      content_value: data.contentValue,
+      is_public: data.isPublic,
+      sort_order: 500,
+    }).select("content_key,label,section,content_value,is_public,sort_order,updated_at").single();
+    if (error || !row) throw new Error("تعذر إضافة النص الجديد");
+    return row;
+  });
+
+export const adminDeleteSiteContent = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ contentKey: z.string().trim().min(2).max(120) }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const { data: row, error } = await db.from("site_content").delete()
+      .eq("content_key", data.contentKey)
+      .select("content_key")
+      .maybeSingle();
+    if (error || !row) throw new Error("تعذر حذف نص الموقع");
+    return { ok: true };
+  });
+
+export const adminUpdateSiteContent = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    contentKey: z.string().trim().min(2).max(120),
+    contentValue: z.string().max(5000),
+    isPublic: z.boolean(),
+  }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const { data: row, error } = await db.from("site_content")
+      .update({ content_value: data.contentValue, is_public: data.isPublic, updated_at: new Date().toISOString() })
+      .eq("content_key", data.contentKey)
+      .select("content_key,content_value,is_public")
+      .maybeSingle();
+    if (error || !row) throw new Error("تعذر حفظ نص الموقع");
+    return row;
+  });
+
 export const adminListCategories = createServerFn({method:"GET"}).handler(async()=>{
  const db=await requireAdmin(["admin","editor","viewer"]);
  const {data,error}=await db.from("categories").select("id,name,slug,subtitle,cover_image_url,sort_order,is_active,created_at").order("sort_order").order("name");

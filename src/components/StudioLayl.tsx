@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio, listShowcaseItems } from "@/lib/studio.functions";
+import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio, listShowcaseItems, listSiteContent } from "@/lib/studio.functions";
 import type { PublicTrack, PublicCategory, PublicHeroSlide } from "@/lib/studio.server";
 import { getActiveTrackPrice, getTrackDiscountPercent } from "@/lib/pricing";
+import { parseExternalVideoLinks, type ExternalVideoEmbed } from "@/lib/external-video-embeds";
 import { listCategories } from "@/lib/studio.functions";
 import {
   AudioLines,
@@ -235,28 +236,10 @@ const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: s
   { label: "معزوفة ناي وعود خاصة", workType: "معزوفة ناي وعود" },
 ];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-type YouTubeVideoItem = { title: string; url: string; embedUrl: string; videoId: string; isVertical: boolean };
+type YouTubeVideoItem = ExternalVideoEmbed;
+const getYouTubeVideos = parseExternalVideoLinks;
 function getYouTubeEmbedUrl(rawUrl: string): string | null {
   return getYouTubeVideos(rawUrl)[0]?.embedUrl ?? null;
-}
-function getYouTubeVideos(rawValue: string | null | undefined): YouTubeVideoItem[] {
-  if (!rawValue) return [];
-  return rawValue.split(/[\n\r]+/).map((line, index) => {
-    const parts = line.split("|");
-    const url = (parts.length > 1 ? parts.slice(1).join("|") : parts[0] ?? "").trim();
-    const title = (parts.length > 1 ? (parts[0] ?? "") : "").trim() || ["النسخة الأصلية", "بدون موسيقى", "نسخة إضافية"][index] || `نسخة ${index + 1}`;
-    try {
-      const parsed = new URL(url);
-      const host = parsed.hostname.replace(/^www\./, "").replace(/^m\./, "");
-      if (!["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) return null;
-      let videoId = "";
-      if (host === "youtu.be") videoId = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
-      else if (parsed.pathname === "/watch") videoId = parsed.searchParams.get("v") ?? "";
-      else videoId = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1] ?? "";
-      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-      return { title, url, videoId, isVertical: parsed.pathname.startsWith("/shorts/") || /عمودي|vertical/i.test(title), embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1` };
-    } catch { return null; }
-  }).filter((item): item is YouTubeVideoItem => Boolean(item));
 }
 const waNum = (p: string) => {
   const d = p.replace(/\D/g, "");
@@ -446,6 +429,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     refetchOnWindowFocus: false,
   });
   const { data: fetchedCategories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
+  const { data: fetchedSiteContent = [] } = useQuery({ queryKey: ["site-content"], queryFn: () => listSiteContent(), staleTime: 5 * 60 * 1000 });
+  const siteCopy = useMemo(() => Object.fromEntries(fetchedSiteContent.map((item) => [item.contentKey, item.contentValue])), [fetchedSiteContent]);
+  const customSiteContent = useMemo(() => fetchedSiteContent.filter((item) => item.section === "home.custom" && item.contentValue.trim()), [fetchedSiteContent]);
   const { data: managedArtists = [] } = useQuery({queryKey:["showcase-artists"],queryFn:()=>listShowcaseItems({data:{kind:"artist"}}),staleTime:60_000});
   const { data: managedOccasions = [] } = useQuery({queryKey:["showcase-occasions"],queryFn:()=>listShowcaseItems({data:{kind:"occasion"}}),staleTime:60_000});
 
@@ -1207,7 +1193,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </section>
         <section className="section best-sellers" aria-label="الأكثر استماعاً">
             <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>استماعاً</em></h2></div>
+              <div><div className="eyebrow"><i /> {siteCopy["home.best_sellers.eyebrow"] || "اختيارات ليل"}</div><h2>{siteCopy["home.best_sellers.title"] || "الأكثر استماعاً"}</h2></div>
               <div className="section-head-actions">
                 <button
                   type="button"
@@ -1247,7 +1233,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </section>
         <section className="section motion-reveal" aria-label="كبار الفنانين" data-reveal>
           <div className="section-head">
-            <div><div className="eyebrow"><i /> أصوات الخليج</div><h2>كبار <em>الفنانين</em></h2></div>
+            <div><div className="eyebrow"><i /> {siteCopy["home.artists.eyebrow"] || "أصوات الخليج"}</div><h2>{siteCopy["home.artists.title"] || "كبار الفنانين"}</h2></div>
             <div className="section-head-actions">
               <button
                 type="button"
@@ -1288,14 +1274,17 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
         <section className="newdesign-intro" aria-label="عن استوديو ليل">
-          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل</div>
-          <h2>ليلتك تستحق زفّة استثنائية</h2>
-          <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
+          <div className="eyebrow">{siteCopy["home.about.eyebrow"] || "أهلاً بكم في عالم استوديو ليل"}</div>
+          <h2>{siteCopy["home.about.title"] || "ليلتك تستحق زفّة استثنائية"}</h2>
+          <p>{siteCopy["home.about.description"] || "زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم."}</p>
           <div className="newdesign-intro-actions">
             <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشف الزفات</button>
             <button type="button" className="secondary" onClick={() => order()}>اطلب زفّتك الخاصة</button>
           </div>
         </section>
+        {!initialCategory && customSiteContent.length > 0 && <section className="section custom-copy-block motion-reveal" aria-label="محتوى إضافي" data-reveal>
+          {customSiteContent.map((item) => <article key={item.contentKey}><h2>{item.label}</h2><p>{item.contentValue}</p></article>)}
+        </section>}
 
 
         <section className="promo-banner-wrap motion-reveal" aria-label="بطاقة إهداء صوتي" data-reveal>
@@ -1330,13 +1319,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head parallax-target" data-parallax="0.035">
             <div>
               <div className="eyebrow">
-                <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
+                <i /> {initialCategory ? "القسم المختار" : (siteCopy["home.library.eyebrow"] || "مكتبة الاستوديو")}
               </div>
               <h2>
-                {initialCategory ? <> {initialCategory} <em>استوديو ليل</em></> : <>أعمال تلامس <em>الإحساس</em></>}
+                {initialCategory ? <> {initialCategory} <em>استوديو ليل</em></> : (siteCopy["home.library.title"] || "أعمال تلامس الإحساس")}
               </h2>
             </div>
-            <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
+            <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : (siteCopy["home.library.description"] || "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة.")}</p>
           </div>
           {discountedTracks.length > 0 && (
             <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
@@ -1482,7 +1471,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         {!initialCategory && <>
         <section className="section category-showcase motion-reveal" aria-label="المناسبات الرئيسية" data-reveal>
           <div className="section-head">
-            <div><div className="eyebrow"><i /> تصفّح حسب القسم</div><h2>تصفح <em>المناسبات</em></h2></div>
+            <div><div className="eyebrow"><i /> {siteCopy["home.categories.eyebrow"] || "تصفح حسب القسم"}</div><h2>{siteCopy["home.categories.title"] || "تصفح المناسبات"}</h2></div>
             <div className="section-head-actions">
               <button
                 type="button"
@@ -1556,10 +1545,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         <section className="section motion-reveal" id="browse-versions" data-reveal>
           <div className="section-head">
             <div>
-              <div className="eyebrow"><i /> تصفّح حسب النسخة</div>
-              <h2>تصفح حسب <em>النسخة الصوتية</em></h2>
+              <div className="eyebrow"><i /> {siteCopy["home.versions.eyebrow"] || "تصفح حسب النسخة"}</div>
+              <h2>{siteCopy["home.versions.title"] || "تصفح حسب النسخة الصوتية"}</h2>
             </div>
-            <p>موسيقى كاملة، إيقاع ودف، مؤثرات بدون موسيقى، أو صوت صافي.</p>
+            <p>{siteCopy["home.versions.description"] || "موسيقى كاملة، إيقاع ودف، مؤثرات بدون موسيقى، أو صوت صافي."}</p>
           </div>
           <div className="version-browse-top">
             <button
@@ -1615,9 +1604,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> المعاينات الموسيقية</div>
-              <h2>استمع لأجواء <em>استوديو ليل</em></h2>
+              <h2>{siteCopy["home.preview.title"] || "استمع لأجواء استوديو ليل"}</h2>
             </div>
-            <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
+            <p>{siteCopy["home.preview.description"] || "مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية."}</p>
           </div>
           <div className="music-spotlight">
             <div className="music-spotlight-copy">
@@ -1652,23 +1641,23 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </div>
             <div>
               <div className="eyebrow">
-                <i /> زفّتك الخاصة
+                <i /> {siteCopy["home.special.eyebrow"] || "زفّتك الخاصة"}
               </div>
-              <h2>زفّتك الخاصة تبدأ من هنا</h2>
-              <p>تحديد العمل المناسب، وتدوين اسم العروس واسم المعرس، مع ترك تفاصيل التنفيذ والتجهيز علينا.</p>
+              <h2>{siteCopy["home.special.title"] || "زفّتك الخاصة تبدأ من هنا"}</h2>
+              <p>{siteCopy["home.special.description"] || "تحديد العمل المناسب، وتدوين اسم العروس واسم المعرس، مع ترك تفاصيل التنفيذ والتجهيز علينا."}</p>
             </div>
             <button className="gold-btn" onClick={() => order()}>
-              اطلب زفّتك الخاصة <ArrowUpLeft />
+              {siteCopy["home.special.cta"] || "اطلب زفّتك الخاصة"} <ArrowUpLeft />
             </button>
           </div>
         </section>
         <section className="section motion-reveal" aria-label="خطوات طلب الزفة" data-reveal>
           <div className="section-head">
             <div>
-              <div className="eyebrow"><i /> خطوات واضحة</div>
-              <h2>كيف تطلب <em>زفّتك؟</em></h2>
+              <div className="eyebrow"><i /> {siteCopy["home.steps.eyebrow"] || "خطوات واضحة"}</div>
+              <h2>{siteCopy["home.steps.title"] || "كيف تطلب زفّتك؟"}</h2>
             </div>
-            <p>رحلة سلسة من اختيار العمل حتى استلام النسخة النهائية.</p>
+            <p>{siteCopy["home.steps.description"] || "رحلة سلسة من اختيار العمل حتى استلام النسخة النهائية."}</p>
           </div>
           <div className="steps-grid">
             <div className="step-card">
@@ -1691,12 +1680,10 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </section>
         <section className="quote motion-reveal" id="about" data-reveal>
           <div>“</div>
-          <p className="parallax-target" data-parallax="0.055">
-            ليست مجرد زفة؛ إنها نغمة تبقى
-            <br />
-            كلما عادت الذاكرة إلى تلك الليلة.
+          <p className="parallax-target" data-parallax="0.055" style={{ whiteSpace: "pre-line" }}>
+            {siteCopy["home.quote.text"] || "ليست مجرد زفة؛ إنها نغمة تبقى\nكلما عادت الذاكرة إلى تلك الليلة."}
           </p>
-          <small>استوديو ليل — نصنع صوت لحظتكم</small>
+          <small>{siteCopy["home.quote.signature"] || "استوديو ليل — نصنع صوت لحظتكم"}</small>
         </section>
         <Reviews />
         </>}
@@ -1716,8 +1703,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             </span>
           </a>
           <div className="footer-intro">
-            <b>زفات خاصة، كورال، شيلات ومعزوفات</b>
-            <span>بكل حب لأجمل لياليكم • تواصلوا معنا مباشرة عبر القناة الأنسب لكم.</span>
+            <b>{siteCopy["footer.description.title"] || "زفات خاصة، كورال، شيلات ومعزوفات"}</b>
+            <span>{siteCopy["footer.description.body"] || "بكل حب لأجمل لياليكم • تواصلوا معنا مباشرة عبر القناة الأنسب لكم."}</span>
           </div>
           <div className="footer-links">
             <a href="#library">الأعمال</a>
@@ -2094,18 +2081,18 @@ function ProductYouTubeVideos({ videos }: { videos: YouTubeVideoItem[] }) {
       <div className="product-youtube-heading"><h3>شاهد نسخ العمل</h3><p>شغّل النسخة التي تناسب مناسبتك دون مغادرة المتجر.</p></div>
       <div className="product-youtube-list">
         {videos.map((video) => (
-          <article className="product-youtube-item" data-orientation={video.isVertical ? "vertical" : "landscape"} key={video.videoId}>
+          <article className="product-youtube-item" data-orientation={video.isVertical ? "vertical" : "landscape"} key={video.url}>
             <div className="product-youtube-preview">
-              {activeId === video.videoId ? (
+              {activeId === video.url ? (
                 <iframe src={video.embedUrl} title={video.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
               ) : (
-                <button type="button" onClick={() => setActiveId(video.videoId)} aria-label={`تشغيل ${video.title}`}>
-                  <img src={`https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`} alt={`معاينة ${video.title}`} loading="lazy" onError={(event) => { event.currentTarget.src = `https://i.ytimg.com/vi/${video.videoId}/mqdefault.jpg`; }} />
+                <button type="button" onClick={() => setActiveId(video.url)} aria-label={`تشغيل ${video.title}`}>
+                  {video.provider === "youtube" ? <img src={`https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`} alt={`معاينة ${video.title}`} loading="lazy" onError={(event) => { event.currentTarget.src = `https://i.ytimg.com/vi/${video.videoId}/mqdefault.jpg`; }} /> : <span className="product-social-video-placeholder">{video.provider === "instagram" ? "Instagram Reel" : "TikTok"}<small>اضغط لتشغيل الفيديو</small></span>}
                   <span className="product-youtube-play"><Play size={25} fill="currentColor" /></span>
                 </button>
               )}
             </div>
-            <div className="product-youtube-caption"><strong>{video.title}</strong>{activeId === video.videoId && <button type="button" onClick={() => setActiveId(null)}>إيقاف المشغل</button>}</div>
+            <div className="product-youtube-caption"><strong>{video.title}</strong>{activeId === video.url && <button type="button" onClick={() => setActiveId(null)}>إيقاف المشغل</button>}</div>
           </article>
         ))}
       </div>
