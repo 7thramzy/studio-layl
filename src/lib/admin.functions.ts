@@ -297,7 +297,7 @@ export const adminCleanupUnattachedTrackVideo = createServerFn({ method: "POST" 
   }))
   .handler(async ({ data }) => {
     const db = await requireAdmin(["admin", "editor"]);
-    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes("..") || data.path.includes("\\\\")) {
+    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes("..") || data.path.includes("\\")) {
       throw new Error("مسار الفيديو غير صالح");
     }
     const { data: track, error } = await db.from("tracks").select("video_path").eq("id", data.trackId).maybeSingle();
