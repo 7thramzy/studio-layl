@@ -26,6 +26,7 @@ describe("external video embeds", () => {
     expect(parseExternalVideoLinks("https://www.tiktok.com/@creator")).toHaveLength(0);
     expect(parseExternalVideoLinks("https://vm.tiktok.com/abc123/")).toHaveLength(0);
     expect(parseExternalVideoLinks("https://example.com/video")).toHaveLength(0);
+    expect(parseExternalVideoLinks("http://www.instagram.com/reel/C8Abc_123/")).toHaveLength(0);
   });
 
   it("validates each non-empty line and supports optional labels", () => {
