@@ -2279,6 +2279,12 @@ function RequestModal({
       window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[name='customerName']")?.focus());
       return;
     }
+    const requestedDelivery = deliveryWindow === "أخرى" ? otherDelivery : deliveryWindow;
+    const combinedDetailsLength = (`موعد التسليم المطلوب: ${requestedDelivery}\n${details}`).length;
+    if (combinedDetailsLength > 1500) {
+      setError("التفاصيل طويلة جدًا؛ اختصر التفاصيل الإضافية حتى يمكن حفظ الطلب.");
+      return;
+    }
     setSaving(true);
     setError("");
     const whatsappWindow = window.open("about:blank", "_blank");
@@ -2383,7 +2389,7 @@ function RequestModal({
                 <button key={option} type="button" className={deliveryWindow === option ? "delivery-opt-btn active" : "delivery-opt-btn"} aria-pressed={deliveryWindow === option} onClick={() => setDeliveryWindow(option)}>{option}</button>
               ))}
             </div>
-            {deliveryWindow === "أخرى" && <input className="other-delivery-input" value={otherDelivery} onChange={(event) => setOtherDelivery(event.target.value)} placeholder="اكتب موعد التسليم المناسب" aria-label="موعد تسليم آخر" />}
+            {deliveryWindow === "أخرى" && <input className="other-delivery-input" maxLength={80} value={otherDelivery} onChange={(event) => setOtherDelivery(event.target.value)} placeholder="اكتب موعد التسليم المناسب" aria-label="موعد تسليم آخر" />}
           </div>
           <button
             type="button"
@@ -2503,9 +2509,11 @@ function RequestModal({
                 التفاصيل
                 <textarea
                   value={details}
+                  maxLength={1350}
                   onChange={(e) => setDetails(e.target.value)}
                   placeholder="الأسماء، الأسلوب، المدة المطلوبة، الإيقاع، وأي تفاصيل تحب إضافتها..."
                 />
+                <small>{details.length}/1350 حرفًا</small>
               </label>
               <small className="request-note-guidance">تُنفّذ الملاحظات والطلبات الإضافية حسب الإمكانية، وسيتم تأكيدها معكم قبل التنفيذ.</small>
             </>
