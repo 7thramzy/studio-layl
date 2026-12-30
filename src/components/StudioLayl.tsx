@@ -942,13 +942,13 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                   {item.name}
                 </button>
               ))}
-              {SUB_OCCASIONS.slice(0, 4).map((sub) => (
+              {managedOccasions.slice(0, 4).map((sub) => (
                 <button
                   type="button"
-                  key={sub.title}
-                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm })}
+                  key={sub.id}
+                  onClick={() => scrollToLibraryWithFilter({ cat: "الكل", query: sub.searchTerm || sub.name })}
                 >
-                  {sub.title}
+                  {sub.name}
                 </button>
               ))}
             </div>
