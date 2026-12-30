@@ -16,6 +16,7 @@ export function parseExternalVideoLinks(rawValue: string | null | undefined): Ex
     const title = (parts.length > 1 ? (parts[0] ?? "") : "").trim() || ["النسخة الأصلية", "بدون موسيقى", "نسخة إضافية"][index] || ("فيديو " + (index + 1));
     try {
       const parsed = new URL(url);
+      if (parsed.protocol !== "https:") return null;
       const host = parsed.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
       if (["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) {
         let videoId = "";
