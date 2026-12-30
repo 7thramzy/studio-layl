@@ -4845,3 +4845,6 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
 .admin-site-content-meta code{font-size:10px;overflow-wrap:anywhere;}
 .admin-site-content-row textarea{width:100%;min-height:68px;resize:vertical;border:1px solid var(--admin-border,#ded8cc);border-radius:8px;padding:10px;background:var(--admin-input,#fff);color:var(--admin-text,#28251f);font:inherit;line-height:1.7;}
 .admin-site-content-row .admin-form-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+
+.admin-media-card>iframe{display:block;width:100%;aspect-ratio:16/10;border:0;background:#171717;}
+.admin-media-card a{font-size:11px;color:var(--admin-accent,#9a7542);text-decoration:underline;overflow-wrap:anywhere;}
