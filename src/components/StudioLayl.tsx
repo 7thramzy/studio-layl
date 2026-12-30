@@ -235,26 +235,38 @@ const CUSTOM_SERVICE_LINKS: { label: string; workType: WorkTypeOption; addon?: s
   { label: "معزوفة ناي وعود خاصة", workType: "معزوفة ناي وعود" },
 ];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-type YouTubeVideoItem = { title: string; url: string; embedUrl: string; videoId: string; isVertical: boolean };
+type YouTubeVideoItem = { title: string; url: string; embedUrl: string; videoId: string; isVertical: boolean; provider: "youtube" | "instagram" | "tiktok" };
 function getYouTubeEmbedUrl(rawUrl: string): string | null {
   return getYouTubeVideos(rawUrl)[0]?.embedUrl ?? null;
 }
 function getYouTubeVideos(rawValue: string | null | undefined): YouTubeVideoItem[] {
   if (!rawValue) return [];
-  return rawValue.split(/[\n\r]+/).map((line, index) => {
+  return rawValue.split(/[\\n\\r]+/).map((line, index) => {
     const parts = line.split("|");
     const url = (parts.length > 1 ? parts.slice(1).join("|") : parts[0] ?? "").trim();
-    const title = (parts.length > 1 ? (parts[0] ?? "") : "").trim() || ["النسخة الأصلية", "بدون موسيقى", "نسخة إضافية"][index] || `نسخة ${index + 1}`;
+    const title = (parts.length > 1 ? (parts[0] ?? "") : "").trim() || ["النسخة الأصلية", "بدون موسيقى", "نسخة إضافية"][index] || `فيديو ${index + 1}`;
     try {
       const parsed = new URL(url);
-      const host = parsed.hostname.replace(/^www\./, "").replace(/^m\./, "");
-      if (!["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) return null;
-      let videoId = "";
-      if (host === "youtu.be") videoId = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
-      else if (parsed.pathname === "/watch") videoId = parsed.searchParams.get("v") ?? "";
-      else videoId = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1] ?? "";
-      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-      return { title, url, videoId, isVertical: parsed.pathname.startsWith("/shorts/") || /عمودي|vertical/i.test(title), embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1` };
+      const host = parsed.hostname.toLowerCase().replace(/^www\\./, "").replace(/^m\\./, "");
+      if (["youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) {
+        let videoId = "";
+        if (host === "youtu.be") videoId = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
+        else if (parsed.pathname === "/watch") videoId = parsed.searchParams.get("v") ?? "";
+        else videoId = parsed.pathname.match(/^\\/(?:embed|shorts|live)\\/([A-Za-z0-9_-]{11})(?:\\/|$)/)?.[1] ?? "";
+        if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+        return { title, url, videoId, provider: "youtube" as const, isVertical: parsed.pathname.startsWith("/shorts/") || /عمودي|vertical/i.test(title), embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1` };
+      }
+      if (host === "instagram.com") {
+        const match = parsed.pathname.match(/^\\/(p|reel|tv)\\/([A-Za-z0-9_-]+)\\/?$/);
+        if (!match?.[1] || !match[2]) return null;
+        return { title, url, videoId: match[2], provider: "instagram" as const, isVertical: match[1] === "reel", embedUrl: `https://www.instagram.com/${match[1]}/${match[2]}/embed` };
+      }
+      if (host === "tiktok.com") {
+        const videoId = parsed.pathname.match(/\\/(?:@[^/]+\\/)?video\\/(\\d+)/)?.[1];
+        if (!videoId) return null;
+        return { title, url, videoId, provider: "tiktok" as const, isVertical: true, embedUrl: `https://www.tiktok.com/embed/v2/${videoId}` };
+      }
+      return null;
     } catch { return null; }
   }).filter((item): item is YouTubeVideoItem => Boolean(item));
 }
@@ -2094,13 +2106,13 @@ function ProductYouTubeVideos({ videos }: { videos: YouTubeVideoItem[] }) {
       <div className="product-youtube-heading"><h3>شاهد نسخ العمل</h3><p>شغّل النسخة التي تناسب مناسبتك دون مغادرة المتجر.</p></div>
       <div className="product-youtube-list">
         {videos.map((video) => (
-          <article className="product-youtube-item" data-orientation={video.isVertical ? "vertical" : "landscape"} key={video.videoId}>
+          <article className="product-youtube-item" data-orientation={video.isVertical ? "vertical" : "landscape"} key={video.url}>
             <div className="product-youtube-preview">
-              {activeId === video.videoId ? (
+              {activeId === video.url ? (
                 <iframe src={video.embedUrl} title={video.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
               ) : (
-                <button type="button" onClick={() => setActiveId(video.videoId)} aria-label={`تشغيل ${video.title}`}>
-                  <img src={`https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`} alt={`معاينة ${video.title}`} loading="lazy" onError={(event) => { event.currentTarget.src = `https://i.ytimg.com/vi/${video.videoId}/mqdefault.jpg`; }} />
+                <button type="button" onClick={() => setActiveId(video.url)} aria-label={`تشغيل ${video.title}`}>
+                  {video.provider === "youtube" ? <img src={`https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`} alt={`معاينة ${video.title}`} loading="lazy" onError={(event) => { event.currentTarget.src = `https://i.ytimg.com/vi/${video.videoId}/mqdefault.jpg`; }} /> : <span className="product-social-video-placeholder">{video.provider === "instagram" ? "Instagram Reel" : "TikTok"}<small>اضغط لتشغيل الفيديو</small></span>}
                   <span className="product-youtube-play"><Play size={25} fill="currentColor" /></span>
                 </button>
               )}
