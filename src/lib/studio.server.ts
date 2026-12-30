@@ -103,6 +103,16 @@ export async function loadTracks(): Promise<PublicTrack[]> {
   }
 }
 
+export type PublicSiteContent = { contentKey: string; contentValue: string };
+export async function loadSiteContent(): Promise<PublicSiteContent[]> {
+  const { data, error } = await publicClient().from("site_content")
+    .select("content_key,content_value")
+    .eq("is_public", true)
+    .order("sort_order");
+  if (error) throw new Error("SITE_CONTENT_QUERY_FAILED");
+  return (data ?? []).map((item) => ({ contentKey: item.content_key, contentValue: item.content_value }));
+}
+
 export async function loadTestimonials(): Promise<PublicTestimonial[]> {
   const { data, error } = await publicClient()
     .from("testimonials")
