@@ -16,6 +16,8 @@ create table if not exists public.site_content (
 
 alter table public.site_content enable row level security;
 grant select on public.site_content to anon, authenticated;
+revoke insert, update, delete on public.site_content from anon, authenticated;
+grant all on public.site_content to service_role;
 
 drop policy if exists "Public can read published site content" on public.site_content;
 create policy "Public can read published site content"
