@@ -53,12 +53,13 @@ set search_path = public
 as $$
 declare
   linked_kind text;
+  linked_name text;
 begin
   if new.artist_id is null then
     return new;
   end if;
 
-  select kind into linked_kind
+  select kind, name into linked_kind, linked_name
   from public.showcase_items
   where id = new.artist_id;
 
@@ -67,6 +68,8 @@ begin
       using errcode = '23514';
   end if;
 
+  -- Keep the legacy text label synchronized for older readers and exports.
+  new.artist := linked_name;
   return new;
 end;
 $$;
@@ -100,3 +103,25 @@ for each row execute function public.prevent_retyping_linked_artist();
 
 comment on column public.tracks.artist_id is
   'Optional relational link to showcase_items.id where kind=artist; tracks.artist remains the legacy display fallback.';
+
+-- Keep the legacy display label synchronized when a linked artist is renamed.
+create or replace function public.sync_linked_track_artist_name()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.kind = 'artist' and old.kind = 'artist'
+     and new.name is distinct from old.name then
+    update public.tracks
+    set artist = new.name
+    where artist_id = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists showcase_items_sync_linked_track_artist_name on public.showcase_items;
+create trigger showcase_items_sync_linked_track_artist_name
+after update of name on public.showcase_items
+for each row execute function public.sync_linked_track_artist_name();
