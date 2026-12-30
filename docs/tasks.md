@@ -132,12 +132,12 @@ Dependencies: إكمال المحاور 1–5؛ فحوص الشيفرة يمكن
 - [x] TypeScript check عبر GitHub Actions على `3595acec67a3b8b6d2074afb43199f131a04b85e`.
 - [ ] تشغيل أحدث Unit tests بعد إضافة 4 اختبارات جديدة؛ آخر run `52852516074` بقي pending بلا jobs وقت التحديث. سابقاً نجحت 15 اختبارات قبل هذه الإضافة.
 - [x] Lint عبر GitHub Actions: ناجح، مع 7 تحذيرات غير حاجبة.
-- [x] بناء Vercel Preview للفرع: READY على commit `f8536689dc8bee4ce9d6c19aaac8bd97df33de80` (قبل تحديث workflow الأخير؛ يلزم انتظار البناء الأحدث).
+- [x] بناء Vercel Preview للفرع: READY على commit `1eb5178d2f1fcd6260868fbe3bfccb091462551e`؛ لم يُنشر Production.
 - [ ] `NITRO_PRESET=vercel npm run build` محلياً؛ لم تتوفر بيئة clone محلية.
 - [x] CI على الفرع الجديد نجح على commit `3595acec67a3b8b6d2074afb43199f131a04b85e`: Lint وTypeScript وUnit tests وProduction build كلها Passed.
-- [ ] مراجعة responsive على 320/390/768/1024/1440px (معاينات Vercel جاهزة لكن لم تتوفر جلسة متصفح تفاعلية للفحص المرئي).
+- [ ] مراجعة responsive على 320/390/768/1024/1440px (معاينة READY لكن لا توجد جلسة متصفح متصلة في Chat mode).
 - [x] مقارنة migration list الفعلي مع main/repo؛ تم اكتشاف اختلاف يستلزم مصالحة قبل الدفع.
-- [ ] تقرير نهائي بعد اختبار Supabase branch ورفع الفيديو ومصالحة migration ledger.
+- [ ] تقرير تسليم نهائي بعد إتاحة متصفح تفاعلي لاختبار الفيديو/الطلب، وبعد مصالحة migration ledger؛ لا تُنشأ بيئة مدفوعة.
 Acceptance Criteria:
 - كل الفحوص المطلوبة ناجحة أو موثقة بسبب تعذرها.
 - لا دمج ولا نشر دون موافقة.
