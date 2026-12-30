@@ -48,6 +48,7 @@ Dependencies: ملفات الذاكرة؛ فحص `showcase_items` و`tracks` وR
 - [x] تحديث Supabase types وعمليات admin list/create/update.
 - [x] تحديث واجهة الإدارة لاختيار الفنان من قائمة artist فقط، مع مسار استثنائي.
 - [x] حماية حذف الفنان المرتبط؛ الاختبار الفعلي للإضافة/التعديل/التعطيل/الحذف ما زال مطلوباً.
+- [x] إضافة اختبار SQL تكاملي rollback-safe في `supabase/tests/artist_linking.sql` لتشغيله على بيئة الاختبار.
 Acceptance Criteria:
 - لا سجل عمل يفقد اسم الفنان النصي.
 - كل artist_id غير فارغ يشير إلى سجل `kind='artist'`.
