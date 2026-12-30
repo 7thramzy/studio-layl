@@ -657,11 +657,11 @@ type TrackVersionCode = (typeof TRACK_VERSION_OPTIONS)[number]["id"];
 function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]; categories:{id:string;name:string}[]; loading:boolean; readOnly:boolean }) {
   const qc = useQueryClient();
   const { data: artistItems = [] } = useQuery({ queryKey: ["showcase-admin", "artist"], queryFn: () => adminListShowcaseItems({ data: { kind: "artist" } }), staleTime: 60_000 });
-  const artistOptions = useMemo(() => Array.from(new Set(["استوديو ليل الأمسيات", ...artistItems.map((item) => item.name)])), [artistItems]);
+  const [title, setTitle] = useState("");
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("زفات عرايس");
   const [description, setDescription] = useState("");
-  const [artist, setArtist] = useState("استوديو ليل الأمسيات");
+  const [artistId, setArtistId] = useState("");
   const [customArtist, setCustomArtist] = useState(false);
   const [customArtistName, setCustomArtistName] = useState("");
   const [duration, setDuration] = useState("03:30");
@@ -687,11 +687,14 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   const [lyrics, setLyrics] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (!customArtist && !artistId && artistItems.length) setArtistId(artistItems[0]!.id);
+  }, [artistItems, customArtist, artistId]);
   const resetForm = () => {
     setTitle("");
     setCategory(categories[0]?.name ?? "");
     setDescription("");
-    setArtist("استوديو ليل الأمسيات");
+    setArtistId(artistItems[0]?.id ?? "");
     setCustomArtist(false);
     setCustomArtistName("");
     setDuration("03:30");
@@ -731,8 +734,21 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setCoverImageUrl(track.coverImageUrl);
     setPublicationStatus(track.publicationStatus);
     setDescription(track.description);
-    if (artistOptions.includes(track.artist)) { setArtist(track.artist); setCustomArtist(false); setCustomArtistName(""); }
-    else { setArtist(artistOptions[0] ?? "استوديو ليل الأمسيات"); setCustomArtist(true); setCustomArtistName(track.artist); }
+    const linkedArtist = artistItems.find((item) => item.id === track.artistId);
+    const legacyMatches = artistItems.filter((item) => item.name.trim().toLocaleLowerCase() === track.artist.trim().toLocaleLowerCase());
+    if (linkedArtist) {
+      setArtistId(linkedArtist.id);
+      setCustomArtist(false);
+      setCustomArtistName("");
+    } else if (legacyMatches.length === 1) {
+      setArtistId(legacyMatches[0]!.id);
+      setCustomArtist(false);
+      setCustomArtistName("");
+    } else {
+      setArtistId("");
+      setCustomArtist(true);
+      setCustomArtistName(track.artist);
+    }
     setDuration(track.duration || "03:30");
     setAudioDurationNotice("");
     const validVersions = track.versions.filter((v): v is TrackVersionCode =>
@@ -808,6 +824,10 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     }
   };
   const save = async () => {
+    if (customArtist ? !customArtistName.trim() : !artistId) {
+      setMessage("اختر فناناً مسجلاً أو أدخل اسم المؤدي للحالة الاستثنائية.");
+      return;
+    }
     const durationParts = duration.trim().match(/^(\d{1,2}):([0-5]\d)$/);
     if (durationParts && Number(durationParts[1]) * 60 + Number(durationParts[2]) > 15 * 60) { setMessage("الحد الأقصى لمدة العمل الصوتي هو 15:00 دقيقة."); return; }
     if (mediaType === "video" && !videoFile && !existingVideoUrl) { setMessage("اختر ملف الفيديو أولاً."); return; }
@@ -849,7 +869,8 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         mediaType,
         category,
         description: description.trim(),
-        artist: (customArtist ? customArtistName : artist).trim() || "استوديو ليل الأمسيات",
+        artistId: customArtist ? null : artistId,
+        artist: customArtist ? customArtistName.trim() : (artistItems.find((item) => item.id === artistId)?.name ?? ""),
         duration: duration.trim() || "03:30",
         versions,
         youtubeUrl: yt.trim(),
@@ -932,8 +953,8 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             </select>
           </label>
           <div className="admin-artist-picker">
-            {customArtist ? <label>اسم المؤدي (حالة استثنائية)<input value={customArtistName} onChange={(event) => setCustomArtistName(event.target.value)} placeholder="اسم غير موجود بالقائمة" /></label> : <label>الفنان / المؤدي<select value={artist} onChange={(event) => setArtist(event.target.value)}>{artistOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>}
-            <button type="button" className="admin-secondary" onClick={() => { if (!customArtist) setCustomArtistName(artist); setCustomArtist((value) => !value); }}>{customArtist ? "الاختيار من قائمة الفنانين" : "إدخال اسم آخر (للحالات النادرة)"}</button>
+            {customArtist ? <label>اسم المؤدي (حالة استثنائية)<input value={customArtistName} onChange={(event) => setCustomArtistName(event.target.value)} placeholder="اسم غير موجود بالقائمة" /></label> : <label>الفنان / المؤدي<select value={artistId} onChange={(event) => setArtistId(event.target.value)} required><option value="">اختر فناناً مسجلاً</option>{artistItems.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_active ? "" : " (غير نشط)"}</option>)}</select></label>}
+            <button type="button" className="admin-secondary" onClick={() => { if (!customArtist) setCustomArtistName(artistItems.find((item) => item.id === artistId)?.name ?? ""); else setArtistId(artistItems[0]?.id ?? ""); setCustomArtist((value) => !value); }}>{customArtist ? "الاختيار من قائمة الفنانين" : "إدخال اسم آخر (للحالات النادرة)"}</button>
           </div>
           <label>
             المدة التقريبية
