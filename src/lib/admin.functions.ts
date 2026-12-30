@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { PublicTrack } from "./studio.server";
 
 type AdminRole = "admin" | "editor" | "viewer";
+const displayArtistName = (value: string) => value === "استوديو ليل الأمسيات" ? "استوديو ليل" : value;
 async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
   const { getAdminSession } = await import("./admin-auth.server");
   const session = await getAdminSession();
@@ -25,7 +26,7 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
     id: t.id, title: t.title, category: t.category, categoryId: t.category_id,
     publicationStatus: t.publication_status, duration: t.duration, description: t.description,
     featured: t.featured, sortOrder: t.sort_order, audioUrl: null,
-    hasAudioPreview: Boolean(t.audio_path), artist: t.artist, artistId: t.artist_id, versions: t.versions,
+    hasAudioPreview: Boolean(t.audio_path), artist: displayArtistName(t.artist), artistId: t.artist_id, versions: t.versions,
     youtubeUrl: t.youtube_url, lyrics: t.lyrics, plays: t.plays,
     priceSAR: t.price_sar === null ? null : Number(t.price_sar),
     discountPriceSAR: t.discount_price_sar === null ? null : Number(t.discount_price_sar),
