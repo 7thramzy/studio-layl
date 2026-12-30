@@ -289,6 +289,29 @@ export const adminAttachTrackVideo = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminCleanupUnattachedTrackVideo = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    trackId: z.string().uuid(),
+    path: z.string().min(1).max(500),
+    thumbnailUrl: z.string().url().max(1000).optional(),
+  }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    if (!data.path.startsWith(`${data.trackId}/`) || data.path.includes("..") || data.path.includes("\\\\")) {
+      throw new Error("مسار الفيديو غير صالح");
+    }
+    const { data: track, error } = await db.from("tracks").select("video_path").eq("id", data.trackId).maybeSingle();
+    if (error) throw new Error("تعذر التحقق من ارتباط الفيديو");
+    // The attach request may have succeeded even if the browser lost its response.
+    // Never delete an object that the database already references.
+    if (track?.video_path !== data.path) {
+      const { error: removeError } = await db.storage.from("track-videos").remove([data.path]);
+      if (removeError) throw new Error("تعذر تنظيف ملف الفيديو غير المرتبط");
+    }
+    if (data.thumbnailUrl) await cleanupImageIfUnused(db, data.thumbnailUrl);
+    return { ok: true };
+  });
+
 export const adminDeleteTrack = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
