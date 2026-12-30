@@ -1043,15 +1043,15 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
             {videoNotice && <small role="status">{videoNotice}</small>}
           </label>}
           <label className="wide">
-            روابط نسخ يوتيوب للعمل (رابط في كل سطر)
+            روابط فيديو العمل (YouTube أو Instagram أو TikTok · رابط في كل سطر)
             <textarea
               dir="ltr"
               rows={4}
               value={yt}
               onChange={(event) => setYt(event.target.value)}
-              placeholder={"الأصلية | https://youtu.be/VIDEO_ID\nبدون موسيقى | https://youtu.be/VIDEO_ID\nنسخة الدف | https://youtu.be/VIDEO_ID"}
+              placeholder={"الأصلية | https://youtu.be/VIDEO_ID\nInstagram | https://www.instagram.com/reel/SHORTCODE/\nTikTok | https://www.tiktok.com/@user/video/VIDEO_ID"}
             />
-            <small>اكتب رابطًا واحدًا في كل سطر. يمكنك إضافة اسم النسخة ثم | ثم رابط يوتيوب. ستظهر المعاينات داخل تفاصيل العمل ولن ينتقل الزائر إلى يوتيوب.</small>
+            <small>أدخل رابطًا عامًا واحدًا في كل سطر من YouTube أو Instagram (منشور/Reel) أو TikTok (رابط فيديو كامل). يمكنك كتابة اسم الفيديو ثم | ثم الرابط. سيُعرض الفيديو داخل تفاصيل العمل إذا سمح المصدر بالتضمين.</small>
           </label>
           <label className="wide">
             كلمات العمل <small>(اختياري)</small>
