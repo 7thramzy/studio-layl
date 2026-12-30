@@ -109,7 +109,10 @@ export async function loadSiteContent(): Promise<PublicSiteContent[]> {
     .select("content_key,content_value")
     .eq("is_public", true)
     .order("sort_order");
-  if (error) throw new Error("SITE_CONTENT_QUERY_FAILED");
+  if (error) {
+    console.warn("[Studio] Editable site copy is unavailable; using built-in defaults.", error);
+    return [];
+  }
   return (data ?? []).map((item) => ({ contentKey: item.content_key, contentValue: item.content_value }));
 }
 
