@@ -45,4 +45,33 @@ describe("orderInputSchema", () => {
   it("rejects an empty name", () => {
     expect(orderInputSchema.safeParse({ ...validOrder, name: "  " }).success).toBe(false);
   });
+
+  it("accepts multiple priced catalogue items with bounded quantities", () => {
+    const result = orderInputSchema.safeParse({
+      ...validOrder,
+      items: [
+        { trackId: "5bcb4d46-82f2-47b8-80ab-3b28512ec556", quantity: 2 },
+        { trackId: "ee9641e8-9eb3-411d-bbbd-b45415c276d1", quantity: 1 },
+      ],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects invalid cart identifiers and quantities", () => {
+    expect(orderInputSchema.safeParse({ ...validOrder, items: [{ trackId: "not-a-uuid", quantity: 1 }] }).success).toBe(false);
+    expect(orderInputSchema.safeParse({ ...validOrder, items: [{ trackId: "5bcb4d46-82f2-47b8-80ab-3b28512ec556", quantity: 0 }] }).success).toBe(false);
+    expect(orderInputSchema.safeParse({ ...validOrder, items: [{ trackId: "5bcb4d46-82f2-47b8-80ab-3b28512ec556", quantity: 21 }] }).success).toBe(false);
+  });
+
+  it("rejects a cart with more than twenty lines", () => {
+    const items = Array.from({ length: 21 }, (_, index) => ({
+      trackId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      quantity: 1,
+    }));
+    expect(orderInputSchema.safeParse({ ...validOrder, items }).success).toBe(false);
+  });
+
+  it("rejects combined order details above the storage limit", () => {
+    expect(orderInputSchema.safeParse({ ...validOrder, details: "x".repeat(1501) }).success).toBe(false);
+  });
 });
