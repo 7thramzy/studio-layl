@@ -121,3 +121,19 @@
 - اختبار SQL لـ `site_content` أضيف rollback-safe لكنه لم يُشغّل بعد.
 - لم يتم اختبار تضمينات Instagram/TikTok مع منشورات حقيقية في متصفح؛ سياسة الخصوصية/الحساب الخاص/منع التضمين من المصدر قد تمنع العرض.
 - لم يتم تطبيق أي migration على Supabase الإنتاج أو إنشاء طلبات أو رفع وسائط إلى الإنتاج.
+
+
+## الحالة الحالية بعد دفعة الشبكات الاجتماعية وCMS — 2026-12-31
+- الفرع الحالي: `feat/studio-layl-social-media-cms`، مبني مباشرة من `main@10c49d3646339a06aad62c366658617bd00848a9`، ومتقدم عن main بـ36 commit عند آخر مقارنة، دون commits متأخرة عن main.
+- PR #35 مدمج. Production deployment المرتبط بـ merge commit `10c49d3` أصبح READY على `https://studio-layl.vercel.app`، deployment id `dpl_EyZstAJmMDhKUrLtciA4nAqk5bMS`.
+- تم تنفيذ دعم تضمين YouTube وInstagram posts/Reels وTikTok full video URLs في نفس حقل الروابط متعدد الأسطر. التحقق الخادمي يقبل HTTPS فقط ويرفض روابط الحسابات والروابط المختصرة.
+- أضيفت اختبارات وحدة لـ YouTube/Instagram/TikTok والروابط غير الصالحة/HTTP.
+- تبويب مكتبة الوسائط يعرض فيديوهات الأعمال، تضمينات الروابط الخارجية، الصور المرتبطة بمراجع الموقع، وملفات WebP داخل مجلد admin. حذف الصور محمي بفحص الارتباط ويشمل الآن صورة البنر للجوال. لا يعتبر هذا جرداً شاملاً لكل كائنات كل Storage buckets.
+- أضيف محرر نصوص لعناوين وأوصاف الأقسام التحريرية الرئيسية في الصفحة الرئيسية والتذييل، مع إظهار/إخفاء وحفظ وحذف. حذف النص يعيد الواجهة إلى النص الافتراضي المدمج. لا يشمل ذلك جميع تسميات الأزرار والنصوص التشغيلية الثابتة في كل النماذج والحوارات؛ توسيع CMS لها مهمة لاحقة.
+- Migration `20261231000200_manageable_site_copy.sql` تضيف جدول `site_content` وسياسة قراءة عامة فقط، وكتابة/حذف عبر Server Functions وجلسة الإدارة المخصصة. لم تطبق migration على Supabase بعد.
+- اختبار SQL rollback-safe موجود في `supabase/tests/site_content.sql` ولم يُشغّل على قاعدة الإنتاج.
+- آخر Preview READY مرصود كان commit `b495d9c14cec26eecfcd10ff7cb5ab072a9dcd59` على الرابط `https://studio-layl-2zk7fby53-ramzys-projects-90515bbd.vercel.app`. commits أحدث واجهت حد Vercel build-rate-limit، فلا تدّع أن آخر كود في الفرع منشور على Preview.
+- GitHub Actions runs السابقة أُلغيت بسبب concurrency مع pushes متتابعة؛ لم يتوفر بعد run نهائي مكتمل على أحدث commit. أعد التحقق من Actions بعد استقرار الفرع.
+- لم يتم فتح متصفح فعلي لاختبار تضمين منشورات عامة، أو تحرير محتوى حقيقي بعد migration. حسابات Instagram الخاصة أو المنشورات التي تمنع التضمين قد لا تعمل.
+- لا تطبق migrations على Supabase production قبل مصالحة سجل migrations (26 في ledger مقابل ملفات repo السابقة) وموافقة المالك. لا تستخدم Supabase Auth ولا تنشئ Supabase branch مدفوع.
+- لا تدمج الفرع الجديد إلى main ولا تنشر Production قبل موافقة المالك.
