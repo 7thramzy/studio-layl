@@ -917,11 +917,8 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
       setMessage(editingId ? "تم تحديث بيانات العمل." : "تمت إضافة العمل إلى المكتبة.");
       await qc.invalidateQueries({ queryKey: ["tracks"] });
     } catch {
-      if (createdTrackId) {
-        await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
-      } else if (uploadedVideoPath) {
-        await supabase.storage.from("track-videos").remove([uploadedVideoPath]).catch(() => undefined);
-      }
+      if (createdTrackId) await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
+      if (uploadedVideoPath) await supabase.storage.from("track-videos").remove([uploadedVideoPath]).catch(() => undefined);
       if (uploadedThumbnailUrl) {
         await adminDeleteImageAsset({ data: { path: uploadedThumbnailUrl.split("/storage/v1/object/public/studio-images/")[1] ? decodeURIComponent(uploadedThumbnailUrl.split("/storage/v1/object/public/studio-images/")[1]!) : "" } }).catch(() => undefined);
       }
