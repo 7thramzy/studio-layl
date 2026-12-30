@@ -94,7 +94,7 @@ const trackInput = z.object({
     if (value === "—") return true;
     const match = value.match(/^(\d{1,2}):([0-5]\d)$/);
     return Boolean(match && Number(match[1]) * 60 + Number(match[2]) <= 15 * 60);
-  }, "الحد الأقصى لمدة العمل الصوتي هو 15:00 دقيقة."),
+  }, "الحد الأقصى لمدة العمل هو 15:00 دقيقة."),
   versions: z.array(z.enum(["full", "daf", "fx", "pure"])).min(1).default(["full", "daf", "fx"]),
 });
 const validateTrackPricing = (
