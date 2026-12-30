@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio, listShowcaseItems } from "@/lib/studio.functions";
+import { listTracks, listTestimonials, listHeroSlides, submitOrder, incrementTrackPlay, refreshTrackAudio, listShowcaseItems, listSiteContent } from "@/lib/studio.functions";
 import type { PublicTrack, PublicCategory, PublicHeroSlide } from "@/lib/studio.server";
 import { getActiveTrackPrice, getTrackDiscountPercent } from "@/lib/pricing";
 import { listCategories } from "@/lib/studio.functions";
@@ -458,6 +458,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
     refetchOnWindowFocus: false,
   });
   const { data: fetchedCategories = [] } = useQuery<PublicCategory[]>({queryKey:["categories"],queryFn:()=>listCategories()});
+  const { data: fetchedSiteContent = [] } = useQuery({ queryKey: ["site-content"], queryFn: () => listSiteContent(), staleTime: 5 * 60 * 1000 });
+  const siteCopy = useMemo(() => Object.fromEntries(fetchedSiteContent.map((item) => [item.contentKey, item.contentValue])), [fetchedSiteContent]);
   const { data: managedArtists = [] } = useQuery({queryKey:["showcase-artists"],queryFn:()=>listShowcaseItems({data:{kind:"artist"}}),staleTime:60_000});
   const { data: managedOccasions = [] } = useQuery({queryKey:["showcase-occasions"],queryFn:()=>listShowcaseItems({data:{kind:"occasion"}}),staleTime:60_000});
 
@@ -1219,7 +1221,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
         </section>
         <section className="section best-sellers" aria-label="الأكثر استماعاً">
             <div className="section-head">
-              <div><div className="eyebrow"><i /> اختيارات ليل</div><h2>الأكثر <em>استماعاً</em></h2></div>
+              <div><div className="eyebrow"><i /> {siteCopy["home.best_sellers.eyebrow"] || "اختيارات ليل"}</div><h2>{siteCopy["home.best_sellers.title"] || "الأكثر استماعاً"}</h2></div>
               <div className="section-head-actions">
                 <button
                   type="button"
@@ -1259,7 +1261,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </section>
         <section className="section motion-reveal" aria-label="كبار الفنانين" data-reveal>
           <div className="section-head">
-            <div><div className="eyebrow"><i /> أصوات الخليج</div><h2>كبار <em>الفنانين</em></h2></div>
+            <div><div className="eyebrow"><i /> {siteCopy["home.artists.eyebrow"] || "أصوات الخليج"}</div><h2>{siteCopy["home.artists.title"] || "كبار الفنانين"}</h2></div>
             <div className="section-head-actions">
               <button
                 type="button"
@@ -1300,9 +1302,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </section>
         <section className="newdesign-intro" aria-label="عن استوديو ليل">
-          <div className="eyebrow">أهلاً بكم في عالم استوديو ليل</div>
-          <h2>ليلتك تستحق زفّة استثنائية</h2>
-          <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
+          <div className="eyebrow">{siteCopy["home.about.eyebrow"] || "أهلاً بكم في عالم استوديو ليل"}</div>
+          <h2>{siteCopy["home.about.title"] || "ليلتك تستحق زفّة استثنائية"}</h2>
+          <p>{siteCopy["home.about.description"] || "زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم."}</p>
           <div className="newdesign-intro-actions">
             <button type="button" onClick={() => document.getElementById("library")?.scrollIntoView({ behavior: "smooth" })}>اكتشف الزفات</button>
             <button type="button" className="secondary" onClick={() => order()}>اطلب زفّتك الخاصة</button>
@@ -1627,9 +1629,9 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> المعاينات الموسيقية</div>
-              <h2>استمع لأجواء <em>استوديو ليل</em></h2>
+              <h2>{siteCopy["home.preview.title"] || "استمع لأجواء استوديو ليل"}</h2>
             </div>
-            <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
+            <p>{siteCopy["home.preview.description"] || "مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية."}</p>
           </div>
           <div className="music-spotlight">
             <div className="music-spotlight-copy">
