@@ -573,6 +573,30 @@ const categoryInput = z.object({
  sortOrder:z.number().int().min(0).max(9999).default(0),
  isActive:z.boolean().default(true),
 });
+export const adminListSiteContent = createServerFn({ method: "GET" }).handler(async () => {
+  const db = await requireAdmin(["admin", "editor", "viewer"]);
+  const { data, error } = await db.from("site_content").select("content_key,label,section,content_value,is_public,sort_order,updated_at").order("sort_order").order("content_key");
+  if (error) throw new Error("تعذر تحميل نصوص الموقع");
+  return data ?? [];
+});
+
+export const adminUpdateSiteContent = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    contentKey: z.string().trim().min(2).max(120),
+    contentValue: z.string().max(5000),
+    isPublic: z.boolean(),
+  }))
+  .handler(async ({ data }) => {
+    const db = await requireAdmin(["admin", "editor"]);
+    const { data: row, error } = await db.from("site_content")
+      .update({ content_value: data.contentValue, is_public: data.isPublic, updated_at: new Date().toISOString() })
+      .eq("content_key", data.contentKey)
+      .select("content_key,content_value,is_public")
+      .maybeSingle();
+    if (error || !row) throw new Error("تعذر حفظ نص الموقع");
+    return row;
+  });
+
 export const adminListCategories = createServerFn({method:"GET"}).handler(async()=>{
  const db=await requireAdmin(["admin","editor","viewer"]);
  const {data,error}=await db.from("categories").select("id,name,slug,subtitle,cover_image_url,sort_order,is_active,created_at").order("sort_order").order("name");
