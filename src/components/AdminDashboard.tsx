@@ -678,6 +678,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
   const [existingVideoUrl, setExistingVideoUrl] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [featured, setFeatured] = useState(false);
+  const [showNewBadge, setShowNewBadge] = useState(false);
   const [sortOrder, setSortOrder] = useState(0);
   const [priceSAR, setPriceSAR] = useState("");
   const [discountPriceSAR, setDiscountPriceSAR] = useState("");
@@ -713,6 +714,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setYt("");
     setLyrics("");
     setFeatured(false);
+    setShowNewBadge(false);
     setSortOrder(0);
     setPriceSAR("");
     setDiscountPriceSAR("");
@@ -758,6 +760,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
     setYt(track.youtubeUrl ?? "");
     setLyrics(track.lyrics);
     setFeatured(track.featured);
+    setShowNewBadge(track.showNewBadge);
     setSortOrder(track.sortOrder);
     setAudioFile(null);
     setMessage("");
@@ -878,6 +881,7 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
         youtubeUrl: yt.trim(),
         lyrics: lyrics.trim(),
         featured,
+        showNewBadge,
         sortOrder,
         priceSAR: parsedPrice,
         discountPriceSAR: parsedDiscountPrice,
@@ -1060,6 +1064,10 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
           <label>
             <input type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />
             اختيار الاستوديو
+          </label>
+          <label>
+            <input type="checkbox" checked={showNewBadge} onChange={(event) => setShowNewBadge(event.target.checked)} />
+            إظهار شارة «جديد» على الكرت
           </label>
           <label>
             ترتيب الظهور
