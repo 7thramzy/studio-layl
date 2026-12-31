@@ -399,13 +399,11 @@ function TrackCard({
           <button type="button" className="track-video-launch" onClick={onVideoPlay} aria-label={`مشاهدة فيديو ${track.title}`}>
             <img className="track-cover-image" src={track.videoThumbnailUrl || coverSrc} alt="" loading="lazy" decoding="async" />
             <span className="track-video-launch-icon"><Play size={28} fill="currentColor" /></span>
-            <span className="track-video-launch-label">مشاهدة الفيديو</span>
           </button>
         ) : youtubeEmbedUrl ? (
           <button type="button" className="track-video-launch" onClick={onVideoPlay} aria-label={`مشاهدة فيديو ${track.title}`}>
             <img className="track-cover-image" src={coverSrc} alt="" loading="lazy" decoding="async" />
             <span className="track-video-launch-icon"><Play size={28} fill="currentColor" /></span>
-            <span className="track-video-launch-label">مشاهدة الفيديو</span>
           </button>
         ) : track.mediaType === "video" ? (
           <div className="track-video-unavailable" role="status"><Play size={24} /><span>الفيديو غير متاح حالياً</span></div>
