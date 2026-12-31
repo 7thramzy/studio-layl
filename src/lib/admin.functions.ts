@@ -16,7 +16,7 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
   const db = await requireAdmin(["admin", "editor", "viewer"]);
   const { data, error } = await db
     .from("tracks")
-    .select("id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,artist_id,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url")
+    .select("id,title,category,category_id,publication_status,duration,description,featured,show_new_badge,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,artist_id,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url")
     .order("sort_order")
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل مكتبة الأعمال");
@@ -25,7 +25,7 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
     return {
     id: t.id, title: t.title, category: t.category, categoryId: t.category_id,
     publicationStatus: t.publication_status, duration: t.duration, description: t.description,
-    featured: t.featured, sortOrder: t.sort_order, audioUrl: null,
+    featured: t.featured, showNewBadge: t.show_new_badge, sortOrder: t.sort_order, audioUrl: null,
     hasAudioPreview: Boolean(t.audio_path), artist: displayArtistName(t.artist), artistId: t.artist_id, versions: t.versions,
     youtubeUrl: t.youtube_url, lyrics: t.lyrics, plays: t.plays,
     priceSAR: t.price_sar === null ? null : Number(t.price_sar),
@@ -85,6 +85,7 @@ const trackInput = z.object({
   youtubeUrl: z.string().trim().max(500),
   lyrics: z.string().trim().max(5000),
   featured: z.boolean().default(false),
+  showNewBadge: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(9999).default(0),
   priceSAR: z.number().min(0).max(1000000).nullable().default(null),
   discountPriceSAR: z.number().min(0).max(1000000).nullable().default(null),
@@ -137,6 +138,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
         featured: data.featured,
+        show_new_badge: data.showNewBadge,
         sort_order: data.sortOrder,
         price_sar: data.priceSAR,
         discount_price_sar: data.discountPriceSAR,
@@ -180,6 +182,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
         featured: data.featured,
+        show_new_badge: data.showNewBadge,
         sort_order: data.sortOrder,
         price_sar: data.priceSAR,
         discount_price_sar: data.discountPriceSAR,

@@ -222,6 +222,7 @@ export type Database = {
           description: string;
           duration: string;
           featured: boolean;
+          show_new_badge: boolean;
           id: string;
           sort_order: number;
           title: string;
@@ -250,6 +251,7 @@ export type Database = {
           description?: string;
           duration?: string;
           featured?: boolean;
+          show_new_badge?: boolean;
           id?: string;
           sort_order?: number;
           title: string;
@@ -278,6 +280,7 @@ export type Database = {
           description?: string;
           duration?: string;
           featured?: boolean;
+          show_new_badge?: boolean;
           id?: string;
           sort_order?: number;
           title?: string;
