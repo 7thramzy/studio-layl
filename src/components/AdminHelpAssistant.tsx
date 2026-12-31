@@ -33,8 +33,8 @@ export default function AdminHelpAssistant({ activeTab }: AdminHelpAssistantProp
   },[query,activeTab]);
   const choose = (item:HelpItem) => { setSelected(item); setQuery(""); };
   return <div className="admin-help-root" dir="rtl">
-    {open && <section className="admin-help-panel" aria-label="مساعد ليل الأمسيات">
-      <header className="admin-help-head"><div className="admin-help-avatar"><Bot size={19}/></div><div><strong>مساعد ليل الأمسيات</strong><small>دليل استخدام لوحة الإدارة · {TAB_NAMES[activeTab] ?? "الإدارة"}</small></div><button type="button" onClick={()=>{setOpen(false);setSelected(null);setQuery("");}} aria-label="إغلاق المساعد"><X size={18}/></button></header>
+    {open && <section className="admin-help-panel" aria-label="مساعد زفات ليل الامسيات">
+      <header className="admin-help-head"><div className="admin-help-avatar"><Bot size={19}/></div><div><strong>مساعد زفات ليل الامسيات</strong><small>دليل استخدام لوحة الإدارة · {TAB_NAMES[activeTab] ?? "الإدارة"}</small></div><button type="button" onClick={()=>{setOpen(false);setSelected(null);setQuery("");}} aria-label="إغلاق المساعد"><X size={18}/></button></header>
       <div className="admin-help-body">
         {selected ? <div className="admin-help-answer"><button className="admin-help-back" type="button" onClick={()=>setSelected(null)}>← العودة للأسئلة</button><h3>{selected.question}</h3><p>{selected.answer}</p><ol>{selected.steps.map((step,index)=><li key={index}>{step}</li>)}</ol><small>قد تختلف أسماء الأزرار بحسب صلاحية حسابك.</small></div> : <>
           <div className="admin-help-welcome"><span><HelpCircle size={17}/> أهلاً بك!</span><p>اسألني كيف تضيف أو تعدّل أو تدير أي شيء في لوحة الإدارة، وسأرشدك خطوة بخطوة.</p></div>
