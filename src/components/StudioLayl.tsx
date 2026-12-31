@@ -411,13 +411,15 @@ function TrackCard({
           <div className="track-video-unavailable" role="status"><Play size={24} /><span>الفيديو غير متاح حالياً</span></div>
         ) : <img className="track-cover-image" src={coverSrc} alt={track.title} loading="lazy" decoding="async" width={640} height={360} sizes="(max-width: 430px) 50vw, (max-width: 760px) 50vw, (max-width: 1050px) 33vw, 25vw" />}
         <span className="num">{String(index + 1).padStart(2, "0")}</span>
-        <button type="button" className={isLiked ? "track-favorite-button track-favorite-overlay liked" : "track-favorite-button track-favorite-overlay"} onClick={onToggleFavorite} aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} title={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}><Heart size={17} fill={isLiked ? "currentColor" : "none"} /></button>
         {!hasVideo && <button className={isLoadingPreview ? "play is-loading" : "play"} onClick={onPlay} disabled={isLoadingPreview} aria-label={isLoadingPreview ? "جارٍ تحميل المعاينة" : isPlaying ? "إيقاف المعاينة" : "تشغيل المعاينة"} aria-busy={isLoadingPreview}>
           {isLoadingPreview ? <LoaderCircle size={17} className="preview-spinner" /> : isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
         </button>}
       </div>
       <div className="track-info">
-        {track.featured && <div className="track-card-flags"><span className="track-new-badge">جديد</span></div>}
+        <div className="track-card-flags">
+          {track.showNewBadge && <span className="track-new-badge">جديد</span>}
+          <button type="button" className={isLiked ? "track-favorite-button track-favorite-inline liked" : "track-favorite-button track-favorite-inline"} onClick={onToggleFavorite} aria-label={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} title={isLiked ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}><Heart size={17} fill={isLiked ? "currentColor" : "none"} /></button>
+        </div>
         <div className="track-meta"><span>{track.category}</span><span><Clock3 size={12} /> {track.duration}</span></div>
         <h3>{track.title}</h3>
         <p className="track-description">{track.description || `أداء: ${track.artist}`}</p>
