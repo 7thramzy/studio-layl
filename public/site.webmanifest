@@ -1,7 +1,7 @@
 {
-  "name": "استوديو ليل",
-  "short_name": "ليل",
-  "description": "استوديو ليل — زفات وشيلات",
+  "name": "ليل الأمسيات",
+  "short_name": "ليل الأمسيات",
+  "description": "ليل الأمسيات — زفات وشيلات",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
