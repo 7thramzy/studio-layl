@@ -307,7 +307,7 @@ type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
 const HERO_FALLBACK: HeroSlideView[] = [
   {
     id: "fallback-luxury",
-    kicker: "زفات زفات ليل الامسيات",
+    kicker: "زفات ليل الامسيات",
     title: "متجرك الأول للزفات الخاصة.",
     body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
     ctaLabel: "اكتشف الزفات",
@@ -821,7 +821,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const activeHeroIndex = Math.min(heroSlide, heroSlides.length - 1);
   const activeHeroSlide = heroSlides[activeHeroIndex] ?? {
     id: "fallback-luxury",
-    kicker: "زفات زفات ليل الامسيات",
+    kicker: "زفات ليل الامسيات",
     title: "متجرك الأول للزفات الخاصة.",
     body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
     ctaLabel: "اكتشف الزفات",
