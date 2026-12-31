@@ -77,12 +77,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ليل الأمسيات | زفات وشيلات" },
+      { title: "زفات ليل الامسيات | زفات وشيلات" },
       { name: "description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
-      { name: "author", content: "ليل الأمسيات" },
-      { property: "og:title", content: "ليل الأمسيات | زفات وشيلات" },
+      { name: "author", content: "زفات ليل الامسيات" },
+      { property: "og:title", content: "زفات ليل الامسيات | زفات وشيلات" },
       { property: "og:description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
-      { name: "twitter:title", content: "ليل الأمسيات | زفات وشيلات" },
+      { name: "twitter:title", content: "زفات ليل الامسيات | زفات وشيلات" },
       { name: "twitter:description", content: "زفات ليل الامسيات أكبر منصة متخصصة في زفات خليجية وزفات الزواج مخصصة بالأسماء في السعودية 🇸🇦 - تنفيذ سريع - جودة عالية - نصمم زفة خاصة بالاسماء وتفاصيلكم لتجربة فريدة" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -161,10 +161,10 @@ function RootShell({ children }: { children: ReactNode }) {
         `}</style>
       </head>
       <body>
-        <div id="layl-splash" role="status" aria-label="جارٍ تحميل ليل الأمسيات">
+        <div id="layl-splash" role="status" aria-label="جارٍ تحميل زفات ليل الامسيات">
           <div className="splash-inner">
-            <img src="/logo.webp" alt="شعار ليل الأمسيات" width="92" height="92" />
-            <span>ليل الأمسيات</span>
+            <img src="/logo.webp" alt="شعار زفات ليل الامسيات" width="92" height="92" />
+            <span>زفات ليل الامسيات</span>
           </div>
         </div>
         {children}
