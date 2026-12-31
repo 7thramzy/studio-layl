@@ -10,7 +10,8 @@ export type PublicTestimonial = {
 };
 
 function displayArtistName(value: string): string {
-  return value === "استوديو ليل الأمسيات" ? "استوديو ليل" : value;
+  const legacyNames = new Set(["استوديو ليل الأمسيات", "استوديو ليل", "استوديو ليال", "ليل الامسيات"]);
+  return legacyNames.has(value.trim()) ? "ليل الأمسيات" : value;
 }
 
 export type PublicTrack = {
