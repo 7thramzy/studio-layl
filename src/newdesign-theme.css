@@ -3424,3 +3424,10 @@ button, a, input, select, textarea {
     max-height: 340px;
   }
 }
+
+
+/* Work-card controls: the favorite button occupies the former "new" badge slot. */
+:root:not(.__unused) .track-card-flags{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;margin:0 0 5px;}
+:root:not(.__unused) .track-favorite-inline{position:static;inset:auto;z-index:auto;display:inline-grid;place-items:center;width:34px;height:30px;min-height:30px;padding:0;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted-strong);box-shadow:none;backdrop-filter:none;}
+:root:not(.__unused) .track-favorite-inline:hover,:root:not(.__unused) .track-favorite-inline.liked{border-color:var(--gold);background:var(--gold);color:#17120a;}
+:root:not(.__unused) .track-card-flags:empty{display:none;}
