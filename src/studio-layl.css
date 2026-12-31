@@ -4826,14 +4826,53 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
 .track-card-flags{justify-content:flex-start;min-height:0;margin:0 0 5px;}
 
 
-/* Work-card artwork: give the image more room and preserve the complete artwork. */
+/* Chord-inspired work carousel and product-card treatment (without copying assets). */
+.best-sellers {
+  padding-block: 18px 10px;
+}
+.best-seller-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(210px, 248px);
+  gap: 14px;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 2px 18px;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 2px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.best-seller-track > .track {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scroll-snap-align: start;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 5px 18px rgba(0,0,0,.08);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.best-seller-track > .track:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
+  box-shadow: 0 10px 24px rgba(0,0,0,.12);
+}
 .track .cover {
+  position: relative;
+  flex: 0 0 auto;
   height: auto;
   min-height: 0;
-  aspect-ratio: 4 / 3;
-  background: #101012;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--panel);
 }
-.track .cover::after { display: none; }
+.track .cover::after { display: none !important; }
 .track .cover .track-cover-image {
   display: block;
   position: absolute;
@@ -4843,7 +4882,9 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
   min-height: 0;
   object-fit: contain;
   object-position: center;
-  background: #101012;
+  padding: 5px;
+  background: var(--panel);
+  opacity: 1;
 }
 .track .cover .track-video-launch {
   position: absolute;
@@ -4854,7 +4895,7 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: #101012;
+  background: var(--panel);
   overflow: hidden;
 }
 .track .cover .track-video-launch .track-cover-image {
@@ -4862,46 +4903,72 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
   opacity: 1;
 }
 .track .cover .track-video-launch::after {
-  background: linear-gradient(180deg, transparent 55%, rgb(0 0 0 / 38%));
+  background: linear-gradient(180deg, transparent 58%, rgb(0 0 0 / 34%));
 }
-.best-seller-track {
-  grid-auto-columns: minmax(240px, 310px);
-  gap: 16px;
-  align-items: stretch;
+.track-favorite-overlay {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: auto;
+  inset-inline-end: auto;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid rgba(0,0,0,.07);
+  border-radius: 50%;
+  background: rgba(255,255,255,.94);
+  color: #5f5960;
+  box-shadow: 0 2px 9px rgba(0,0,0,.13);
+  backdrop-filter: blur(5px);
 }
-.best-seller-track > .track {
-  min-width: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+.track-favorite-overlay:hover,
+.track-favorite-overlay.liked {
+  border-color: var(--gold);
+  background: #fff;
+  color: #b18a43;
 }
-.best-seller-track > .track .cover {
-  flex: 0 0 auto;
-  aspect-ratio: 4 / 3;
-}
+.track-favorite-overlay svg { width: 18px; height: 18px; }
 .best-seller-track > .track .track-info {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  gap: 9px;
   min-width: 0;
+  padding: 13px 14px 15px;
+}
+.best-seller-track > .track .track-info h3 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.best-seller-track > .track .track-card-footer {
+  margin-top: auto;
 }
 @media (max-width: 650px) {
+  .best-sellers { padding-block: 14px 6px; }
   .best-seller-track {
-    grid-auto-columns: minmax(0, min(82vw, 320px));
+    grid-auto-columns: minmax(0, 72vw);
     gap: 12px;
-    padding-inline: 2px;
+    padding: 6px 2px 16px;
   }
-  .best-seller-track > .track .cover {
-    aspect-ratio: 4 / 3;
-  }
-  .cards {
-    gap: 12px;
-  }
+  .best-seller-track > .track .cover,
   .cards > .track .cover {
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 1 / 1;
     min-height: 0;
+  }
+  .best-seller-track > .track .track-info { padding: 11px 12px 13px; }
+  .track-favorite-overlay {
+    top: 10px;
+    left: 10px;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
   }
 }
 @media (max-width: 380px) {
-  .cards { grid-template-columns: 1fr; }
-  .cards > .track .cover { aspect-ratio: 4 / 3; }
-  .best-seller-track { grid-auto-columns: minmax(0, 86vw); }
+  .best-seller-track { grid-auto-columns: 78vw; }
 }
