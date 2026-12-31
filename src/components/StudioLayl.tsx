@@ -300,14 +300,14 @@ const greeting = () => {
     ? "صباح يحمل لكم بداية جميلة"
     : h < 17
       ? "مساء يليق بتفاصيلكم"
-      : "ليلتكم أجمل مع ليل الأمسيات";
+      : "ليلتكم أجمل مع زفات ليل الامسيات";
 };
 type HeroSlideView = PublicHeroSlide & { targetCategoryName?: string };
 
 const HERO_FALLBACK: HeroSlideView[] = [
   {
     id: "fallback-luxury",
-    kicker: "زفات ليل الأمسيات",
+    kicker: "زفات زفات ليل الامسيات",
     title: "متجرك الأول للزفات الخاصة.",
     body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
     ctaLabel: "اكتشف الزفات",
@@ -344,7 +344,7 @@ const HERO_FALLBACK: HeroSlideView[] = [
   },
   {
     id: "fallback-sheilat",
-    kicker: "شيلات ليل الأمسيات",
+    kicker: "شيلات زفات ليل الامسيات",
     title: "صمّم شيلتك بأجمل الأصوات.",
     body: "شيلات زواج، تخرج، مواليد، ترقية، وتقاعد تُنفّذ بالأسماء وبأعلى جودة.",
     ctaLabel: "استكشف الشيلات",
@@ -821,7 +821,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
   const activeHeroIndex = Math.min(heroSlide, heroSlides.length - 1);
   const activeHeroSlide = heroSlides[activeHeroIndex] ?? {
     id: "fallback-luxury",
-    kicker: "زفات ليل الأمسيات",
+    kicker: "زفات زفات ليل الامسيات",
     title: "متجرك الأول للزفات الخاصة.",
     body: "اطلب زفتك باسمك وبتفاصيلك الخاصة بكل احترافية، بموسيقى أو بدون وبجودة استوديو عالية.",
     ctaLabel: "اكتشف الزفات",
@@ -898,12 +898,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <img
             className="brand-logo"
             src="/logo.webp"
-            alt="شعار ليل الأمسيات"
+            alt="شعار زفات ليل الامسيات"
             width={52}
             height={52}
           />
           <span>
-            <b>ليل الأمسيات</b>
+            <b>زفات ليل الامسيات</b>
           </span>
         </a>
         <nav id="primary-navigation" aria-label="التنقل الرئيسي" className={menu ? "nav open" : "nav"}>
@@ -1050,7 +1050,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           id="home"
           onMouseEnter={() => setHeroPaused(true)}
           onMouseLeave={() => setHeroPaused(false)}
-          aria-label="واجهة ليل الأمسيات"
+          aria-label="واجهة زفات ليل الامسيات"
         >
           <div className="hero-cinematic-backdrop" aria-hidden="true">
             <picture>
@@ -1129,8 +1129,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
 
             <div className="hero-cinematic-side">
               <div className="hero-cinematic-brand">
-                <img src="/logo.webp" alt="شعار ليل الأمسيات" width={62} height={62} />
-                <span>ليل الأمسيات</span>
+                <img src="/logo.webp" alt="شعار زفات ليل الامسيات" width={62} height={62} />
+                <span>زفات ليل الامسيات</span>
               </div>
               {activeHeroTrack ? (
                 <div className="hero-audio-card">
@@ -1287,8 +1287,8 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             ))}
           </div>
         </section>
-        <section className="newdesign-intro" aria-label="عن ليل الأمسيات">
-          <div className="eyebrow">أهلاً بكم في عالم ليل الأمسيات</div>
+        <section className="newdesign-intro" aria-label="عن زفات ليل الامسيات">
+          <div className="eyebrow">أهلاً بكم في عالم زفات ليل الامسيات</div>
           <h2>ليلتك تستحق زفّة استثنائية</h2>
           <p>زفات خاصة تُنفّذ باسم العروس والعريس، وأعذب الأصوات الخليجية، ومعزوفات وشيلات تليق بأجمل مناسباتكم.</p>
           <div className="newdesign-intro-actions">
@@ -1333,7 +1333,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
                 <i /> {initialCategory ? "القسم المختار" : "مكتبة الاستوديو"}
               </div>
               <h2>
-                {initialCategory ? <> {initialCategory} <em>ليل الأمسيات</em></> : <>أعمال تلامس <em>الإحساس</em></>}
+                {initialCategory ? <> {initialCategory} <em>زفات ليل الامسيات</em></> : <>أعمال تلامس <em>الإحساس</em></>}
               </h2>
             </div>
             <p>{initialCategory ? "تصفح الأعمال المتاحة في هذا القسم، استمع إلى المعاينات وإضافة الاختيارات إلى السلة متاحة مباشرة." : "استكشف نماذج من أعمالنا، لتحديد الإحساس الأقرب إلى المناسبة."}</p>
@@ -1342,7 +1342,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <aside className="discount-announcement" aria-label="عروض وخصومات حالية">
               <div className="discount-announcement-icon"><Sparkles size={21} /></div>
               <div className="discount-announcement-copy">
-                <strong>عروض وخصومات ليل الأمسيات</strong>
+                <strong>عروض وخصومات زفات ليل الامسيات</strong>
                 <span>خصومات فعلية على {discountedTracks.length.toLocaleString("en-US")} من الأعمال المختارة. اطّلع على السعر قبل وبعد التخفيض.</span>
               </div>
               <button
@@ -1615,7 +1615,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           <div className="section-head">
             <div>
               <div className="eyebrow"><i /> المعاينات الموسيقية</div>
-              <h2>استمع لأجواء <em>ليل الأمسيات</em></h2>
+              <h2>استمع لأجواء <em>زفات ليل الامسيات</em></h2>
             </div>
             <p>مقاطع صوتية حقيقية من مكتبة الاستوديو بتوزيع نقي وجودة احترافية.</p>
           </div>
@@ -1696,7 +1696,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <br />
             كلما عادت الذاكرة إلى تلك الليلة.
           </p>
-          <small>ليل الأمسيات — نصنع صوت لحظتكم</small>
+          <small>زفات ليل الامسيات — نصنع صوت لحظتكم</small>
         </section>
         <Reviews />
         </>}
@@ -1707,12 +1707,12 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
             <img
               className="brand-logo"
               src="/logo.webp"
-              alt="شعار ليل الأمسيات"
+              alt="شعار زفات ليل الامسيات"
               width={48}
               height={48}
             />
             <span>
-              <b>ليل الأمسيات</b>
+              <b>زفات ليل الامسيات</b>
             </span>
           </a>
           <div className="footer-intro">
@@ -1759,7 +1759,7 @@ export default function App({ initialCategory }: { initialCategory?: string } = 
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} ليل الأمسيات — جميع الحقوق محفوظة.</span>
+          <span>© {new Date().getFullYear()} زفات ليل الامسيات — جميع الحقوق محفوظة.</span>
           <span>الأسعار بالريال السعودي الأساس • العملات الأخرى للعرض التقريبي.</span>
         </div>
       </footer>
@@ -2326,7 +2326,7 @@ function RequestModal({
       return;
     }
     const itemLines = savedItems.map((item) => `• ${item.title} — ${item.quantity} × ${item.unitPrice.toLocaleString("en-US")} ر.س = ${(item.unitPrice * item.quantity).toLocaleString("en-US")} ر.س`).join("\n");
-    const msg = `طلب جديد من موقع ليل الأمسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nموعد التسليم: ${deliveryWindow === "أخرى" ? otherDelivery : deliveryWindow || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
+    const msg = `طلب جديد من موقع زفات ليل الامسيات\nرقم الطلب: ${orderCode}\nالاسم: ${name}\nالعروس: ${brideName}\nالمعرس: ${groomName}\nالدولة: ${country}\nطريقة التنفيذ: ${executionMode}\nالجوال: ${phone || "غير محدد"}\n${savedItems.length ? `الأعمال المختارة:\n${itemLines}\nالإجمالي: ${savedTotal.toLocaleString("en-US")} ر.س\n` : ""}نوع العمل: ${type}\nالمناسبة: ${occasion}\nالتاريخ: ${date || "غير محدد"}\nموعد التسليم: ${deliveryWindow === "أخرى" ? otherDelivery : deliveryWindow || "غير محدد"}\nالنسخة: ${ver}\nالإضافات: ${adds.join("، ") || "لا يوجد"}\nالتفاصيل: ${details}`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
     if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
     else window.location.assign(whatsappUrl);
@@ -2560,7 +2560,7 @@ function Reviews() {
           <div className="eyebrow"><i /> تجارب العملاء</div>
           <h2 id="testimonials-title">كلمات <em>تبقى</em></h2>
         </div>
-        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع ليل الأمسيات.</p>
+        <p>آراء اختار أصحابها مشاركتها بعد تجربتهم مع زفات ليل الامسيات.</p>
       </div>
       <div className="testimonial-grid">
         {reviews.map((review) => (
