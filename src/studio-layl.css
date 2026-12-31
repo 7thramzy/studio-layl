@@ -4820,6 +4820,22 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
 
 /* Restore the favorite control to its original top-corner position on each work cover. */
 .track .cover{position:relative;}
-.track-favorite-overlay{position:absolute;top:12px;inset-inline-end:12px;z-index:4;display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(18,18,18,.68);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.22);backdrop-filter:blur(8px);}
-.track-favorite-overlay:hover,.track-favorite-overlay.liked{border-color:var(--gold);background:var(--gold);color:#17120a;}
+.track-favorite-overlay{position:absolute;top:13px;left:13px;right:auto;inset-inline-end:auto;z-index:4;display:grid;place-items:center;width:32px;height:32px;min-height:32px;padding:0;border:1px solid #ffffff30;border-radius:50%;background:#090909aa;color:#ddd;box-shadow:none;backdrop-filter:none;}
+.track-favorite-overlay:hover,.track-favorite-overlay.liked{border-color:var(--gold);background:#090909aa;color:var(--gold);}
+.track-favorite-overlay svg{width:16px;height:16px;}
 .track-card-flags{justify-content:flex-start;min-height:0;margin:0 0 5px;}
+
+
+/* Keep work artwork proportional and legible inside the horizontal best-seller carousel. */
+.best-seller-track{grid-auto-columns:minmax(0,280px);}
+.best-seller-track>.track{min-width:0;overflow:hidden;}
+.best-seller-track>.track .cover{height:auto;aspect-ratio:16/10;min-height:0;}
+.best-seller-track>.track .track-cover-image{width:100%;height:100%;object-fit:cover;object-position:center;}
+@media(max-width:650px){
+  .best-seller-track{grid-auto-columns:minmax(0,min(78vw,280px));gap:12px;padding-inline:2px;}
+  .best-seller-track>.track .cover{aspect-ratio:16/10;height:auto;}
+  .best-seller-track>.track .track-info{min-width:0;}
+}
+@media(max-width:360px){
+  .best-seller-track{grid-auto-columns:minmax(0,82vw);}
+}
