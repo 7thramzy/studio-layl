@@ -16,7 +16,7 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
   const db = await requireAdmin(["admin", "editor", "viewer"]);
   const { data, error } = await db
     .from("tracks")
-    .select("id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,artist_id,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url")
+    .select("id,title,category,category_id,publication_status,duration,description,featured,sort_order,audio_path,media_type,video_path,video_provider,video_uid,video_thumbnail_url,artist,versions,youtube_url,lyrics,plays,price_sar,discount_price_sar,cover_image_url")
     .order("sort_order")
     .order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل مكتبة الأعمال");
@@ -26,7 +26,7 @@ export const adminListTracks = createServerFn({ method: "GET" }).handler(async (
     id: t.id, title: t.title, category: t.category, categoryId: t.category_id,
     publicationStatus: t.publication_status, duration: t.duration, description: t.description,
     featured: t.featured, sortOrder: t.sort_order, audioUrl: null,
-    hasAudioPreview: Boolean(t.audio_path), artist: displayArtistName(t.artist), artistId: t.artist_id, versions: t.versions,
+    hasAudioPreview: Boolean(t.audio_path), artist: displayArtistName(t.artist), artistId: null, versions: t.versions,
     youtubeUrl: t.youtube_url, lyrics: t.lyrics, plays: t.plays,
     priceSAR: t.price_sar === null ? null : Number(t.price_sar),
     discountPriceSAR: t.discount_price_sar === null ? null : Number(t.discount_price_sar),
@@ -132,7 +132,6 @@ export const adminAddTrack = createServerFn({ method: "POST" })
         publication_status: data.publicationStatus,
         media_type: data.mediaType,
         description: data.description,
-        artist_id: data.artistId,
         artist: artistName,
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
@@ -175,7 +174,6 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
         media_type: data.mediaType,
         ...(data.mediaType === "audio" ? { video_path: null, video_thumbnail_url: null, video_uid: null } : {}),
         description: data.description,
-        artist_id: data.artistId,
         artist: artistName,
         youtube_url: data.youtubeUrl || null,
         lyrics: data.lyrics,
@@ -635,10 +633,10 @@ export const adminUpdateShowcaseItem = createServerFn({method:"POST"}).inputVali
 });
 export const adminDeleteShowcaseItem = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
   const db=await requireAdmin(["admin"]);
-  const {data:item,error:itemError}=await db.from("showcase_items").select("id,kind").eq("id",data.id).maybeSingle();
+  const {data:item,error:itemError}=await db.from("showcase_items").select("id,kind,name").eq("id",data.id).maybeSingle();
   if(itemError||!item)throw new Error("العنصر غير موجود");
   if(item.kind==="artist"){
-    const {count,error:linkedError}=await db.from("tracks").select("id",{count:"exact",head:true}).eq("artist_id",data.id);
+    const {count,error:linkedError}=await db.from("tracks").select("id",{count:"exact",head:true}).eq("artist",item.name);
     if(linkedError)throw new Error("تعذر التحقق من الأعمال المرتبطة بالفنان");
     if((count??0)>0)throw new Error("لا يمكن حذف فنان مرتبط بأعمال. عطّل سجل الفنان بدلاً من حذفه حتى لا تفقد العلاقة.");
   }
