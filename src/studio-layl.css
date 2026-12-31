@@ -4826,16 +4826,82 @@ body:has(.admin-order-drawer) .admin-help-root { display: none !important; }
 .track-card-flags{justify-content:flex-start;min-height:0;margin:0 0 5px;}
 
 
-/* Keep work artwork proportional and legible inside the horizontal best-seller carousel. */
-.best-seller-track{grid-auto-columns:minmax(0,280px);}
-.best-seller-track>.track{min-width:0;overflow:hidden;}
-.best-seller-track>.track .cover{height:auto;aspect-ratio:16/10;min-height:0;}
-.best-seller-track>.track .track-cover-image{width:100%;height:100%;object-fit:cover;object-position:center;}
-@media(max-width:650px){
-  .best-seller-track{grid-auto-columns:minmax(0,min(78vw,280px));gap:12px;padding-inline:2px;}
-  .best-seller-track>.track .cover{aspect-ratio:16/10;height:auto;}
-  .best-seller-track>.track .track-info{min-width:0;}
+/* Work-card artwork: give the image more room and preserve the complete artwork. */
+.track .cover {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+  background: #101012;
 }
-@media(max-width:360px){
-  .best-seller-track{grid-auto-columns:minmax(0,82vw);}
+.track .cover::after { display: none; }
+.track .cover .track-cover-image {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  object-position: center;
+  background: #101012;
+}
+.track .cover .track-video-launch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #101012;
+  overflow: hidden;
+}
+.track .cover .track-video-launch .track-cover-image {
+  object-fit: contain;
+  opacity: 1;
+}
+.track .cover .track-video-launch::after {
+  background: linear-gradient(180deg, transparent 55%, rgb(0 0 0 / 38%));
+}
+.best-seller-track {
+  grid-auto-columns: minmax(240px, 310px);
+  gap: 16px;
+  align-items: stretch;
+}
+.best-seller-track > .track {
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.best-seller-track > .track .cover {
+  flex: 0 0 auto;
+  aspect-ratio: 4 / 3;
+}
+.best-seller-track > .track .track-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .best-seller-track {
+    grid-auto-columns: minmax(0, min(82vw, 320px));
+    gap: 12px;
+    padding-inline: 2px;
+  }
+  .best-seller-track > .track .cover {
+    aspect-ratio: 4 / 3;
+  }
+  .cards {
+    gap: 12px;
+  }
+  .cards > .track .cover {
+    aspect-ratio: 4 / 3;
+    min-height: 0;
+  }
+}
+@media (max-width: 380px) {
+  .cards { grid-template-columns: 1fr; }
+  .cards > .track .cover { aspect-ratio: 4 / 3; }
+  .best-seller-track { grid-auto-columns: minmax(0, 86vw); }
 }
