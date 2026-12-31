@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import StudioLayl from "@/components/StudioLayl";
 import { listCategories } from "@/lib/studio.functions";
 export const Route=createFileRoute("/category/$slug")({
- head:()=>({meta:[{title:"التصنيفات | ليل الأمسيات"},{name:"description",content:"تصفح التصنيفات واستمع إلى الأعمال المتاحة من ليل الأمسيات."},{name:"robots",content:"index, follow"}]}),
+ head:()=>({meta:[{title:"التصنيفات | زفات ليل الامسيات"},{name:"description",content:"تصفح التصنيفات واستمع إلى الأعمال المتاحة من زفات ليل الامسيات."},{name:"robots",content:"index, follow"}]}),
  component:CategoryRoute,
 });
 function CategoryRoute(){
