@@ -4,8 +4,8 @@ import AdminDashboard from "@/components/AdminDashboard";
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
-      { title: "لوحة الإدارة | ليل الأمسيات" },
-      { name: "description", content: "إدارة مكتبة ليل الأمسيات والطلبات وآراء العملاء." },
+      { title: "لوحة الإدارة | زفات ليل الامسيات" },
+      { name: "description", content: "إدارة مكتبة زفات ليل الامسيات والطلبات وآراء العملاء." },
       { name: "robots", content: "noindex, nofollow" },
       { name: "theme-color", content: "#171719" },
     ],
