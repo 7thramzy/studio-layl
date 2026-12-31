@@ -10,7 +10,7 @@ export type PublicTestimonial = {
 };
 
 function displayArtistName(value: string): string {
-  const legacyNames = new Set(["استوديو زفات ليل الامسيات", "استوديو ليل", "استوديو ليال", "ليل الامسيات"]);
+  const legacyNames = new Set(["استوديو ليل الأمسيات", "استوديو ليل", "استوديو ليال", "ليل الامسيات", "ليل الأمسيات", "زفات ليل الامسيات"]);
   return legacyNames.has(value.trim()) ? "زفات ليل الامسيات" : value;
 }
 
