@@ -229,7 +229,7 @@ export default function AdminDashboard() {
 function AdminLoading() {
   return (
     <div className="admin-loading">
-      <img src="/logo.webp" alt="ليل الأمسيات" />
+      <img src="/logo.webp" alt="زفات ليل الامسيات" />
       <span>جارٍ تجهيز مساحة الإدارة</span>
     </div>
   );
@@ -240,9 +240,9 @@ function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="admin-portal">
       <header className="admin-mobile-head">
         <a href="/" className="admin-brand">
-          <img src="/logo.webp" alt="ليل الأمسيات" />
+          <img src="/logo.webp" alt="زفات ليل الامسيات" />
           <span>
-            ليل الأمسيات <small>الإدارة</small>
+            زفات ليل الامسيات <small>الإدارة</small>
           </span>
         </a>
         <a href="/" className="admin-back-link">
@@ -251,9 +251,9 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       </header>
       <aside className="admin-sidebar">
         <a href="/" className="admin-brand">
-          <img src="/logo.webp" alt="ليل الأمسيات" />
+          <img src="/logo.webp" alt="زفات ليل الامسيات" />
           <span>
-            ليل الأمسيات <small>لوحة الإدارة</small>
+            زفات ليل الامسيات <small>لوحة الإدارة</small>
           </span>
         </a>
         <div className="admin-sidebar-rule" />
@@ -305,7 +305,7 @@ function AdminLogin({ onSuccess }: { onSuccess: (session: AdminSession) => void 
       <div className="admin-login-mark">
         <ShieldCheck size={22} />
       </div>
-      <div className="admin-kicker">مساحة خاصة · ليل الأمسيات</div>
+      <div className="admin-kicker">مساحة خاصة · زفات ليل الامسيات</div>
       <h1>مرحبًا بك في لوحة الإدارة</h1>
       <p>أدر مكتبة الاستوديو والطلبات وآراء العملاء من مساحة واحدة هادئة وواضحة.</p>
       <div className="admin-login-form">
@@ -458,7 +458,7 @@ function AdminWorkspace({ session, onLogout }: { session: AdminSession; onLogout
       <section className="admin-content">
         <header className="admin-topbar">
           <div>
-            <span className="admin-kicker">ليل الأمسيات / الإدارة</span>
+            <span className="admin-kicker">زفات ليل الامسيات / الإدارة</span>
             <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
           </div>
           <button type="button" className="admin-mobile-menu-trigger" onClick={() => setMobileNavOpen(true)} aria-label="فتح قائمة أقسام الإدارة" aria-expanded={mobileNavOpen}>
@@ -1620,7 +1620,7 @@ function ReviewsAdmin({reviews:initialReviews,readOnly}:{reviews:{id:string;name
 function ReviewAdminRow({review,readOnly,onChange}:{review:{id:string;name:string;body:string;city:string|null;status:string};readOnly:boolean;onChange:()=>void}) {
  const update=async(status:"approved"|"rejected")=>{await adminUpdateReviewStatus({data:{id:review.id,status}});onChange();};
  const remove=async()=>{if(!window.confirm("حذف هذا الرأي؟"))return;await adminDeleteReview({data:{id:review.id}});onChange();};
- return <div className="admin-review-row"><div className="admin-review-mark">“</div><div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city||"عميل ليل الأمسيات"} · {review.status==="approved"?"منشور":review.status==="rejected"?"مرفوض":"بانتظار الموافقة"}</span></div>
+ return <div className="admin-review-row"><div className="admin-review-mark">“</div><div><p>{review.body}</p><strong>{review.name}</strong><span>{review.city||"عميل زفات ليل الامسيات"} · {review.status==="approved"?"منشور":review.status==="rejected"?"مرفوض":"بانتظار الموافقة"}</span></div>
   <div className="admin-review-actions"><button className="admin-secondary" disabled={readOnly||review.status==="rejected"} onClick={()=>void update("rejected")}>رفض النشر</button><button className="admin-primary" disabled={readOnly||review.status==="approved"} onClick={()=>void update("approved")}><CheckCircle2 size={15}/> موافقة</button><button className="admin-icon-danger" disabled={readOnly} onClick={()=>void remove()} aria-label="حذف الرأي"><Trash2 size={16}/></button></div>
  </div>;
 }
