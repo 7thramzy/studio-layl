@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { PublicTrack } from "./studio.server";
 
 type AdminRole = "admin" | "editor" | "viewer";
-const displayArtistName = (value: string) => value === "استوديو ليل الأمسيات" ? "استوديو ليل" : value;
+const displayArtistName = (value: string) => ["استوديو ليل الأمسيات", "استوديو ليل", "استوديو ليال", "ليل الامسيات"].includes(value.trim()) ? "ليل الأمسيات" : value;
 async function requireAdmin(allowedRoles: AdminRole[] = ["admin"]) {
   const { getAdminSession } = await import("./admin-auth.server");
   const session = await getAdminSession();
