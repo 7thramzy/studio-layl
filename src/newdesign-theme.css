@@ -3398,3 +3398,29 @@ button, a, input, select, textarea {
     padding: 12px;
   }
 }
+
+
+/* Compact Chord-inspired horizontal rails: keep cards at a consistent width. */
+:root:not(.__unused) .best-seller-track {
+  grid-auto-columns: minmax(220px, 280px) !important;
+  align-items: stretch;
+}
+:root:not(.__unused) .best-seller-track > .track {
+  width: 100%;
+  max-width: 280px;
+}
+@media (max-width: 760px) {
+  :root:not(.__unused) .best-seller-track {
+    grid-auto-columns: minmax(205px, 78vw) !important;
+  }
+  :root:not(.__unused) .best-seller-track > .track {
+    max-width: 78vw;
+  }
+}
+/* Avoid an excessively tall mobile hero carousel. */
+@media (max-width: 760px) {
+  :root:not(.__unused) .hero.hero-cinematic {
+    aspect-ratio: 16 / 9;
+    max-height: 340px;
+  }
+}
