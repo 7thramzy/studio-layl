@@ -921,14 +921,15 @@ function TracksAdmin({ tracks, categories, loading, readOnly }: { tracks:Track[]
       resetForm();
       setMessage(editingId ? "تم تحديث بيانات العمل." : "تمت إضافة العمل إلى المكتبة.");
       await qc.invalidateQueries({ queryKey: ["tracks"] });
-    } catch {
-      if (createdTrackId) await adminDeleteTrack({ data: { id: createdTrackId } }).catch(() => undefined);
+    } catch (error) {
+      console.error("[Admin] Track save/upload failed", error);
+      if (createdTrackId) await adminDeleteTrack({ data: { id: createdTrackId } }).catch((cleanupError) => console.warn("[Admin] Track rollback failed", cleanupError));
       if (uploadedVideoPath && targetTrackId) {
         await adminCleanupUnattachedTrackVideo({
           data: { trackId: targetTrackId, path: uploadedVideoPath, ...(uploadedThumbnailUrl ? { thumbnailUrl: uploadedThumbnailUrl } : {}) },
-        }).catch(() => undefined);
+        }).catch((cleanupError) => console.warn("[Admin] Video cleanup failed", cleanupError));
       }
-      setMessage("تعذر حفظ بيانات العمل أو رفع ملف الوسائط.");
+      setMessage(error instanceof Error ? `تعذر حفظ بيانات العمل أو رفع ملف الوسائط: ${error.message}` : "تعذر حفظ بيانات العمل أو رفع ملف الوسائط. راجع سجل الإدارة.");
     } finally {
       setBusy(false);
     }
