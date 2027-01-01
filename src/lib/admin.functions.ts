@@ -58,7 +58,7 @@ export const adminUploadImage = createServerFn({ method: "POST" })
     if (bytes.byteLength < 16 || bytes.byteLength > 10 * 1024 * 1024 || bytes.toString("ascii",0,4)!=="RIFF" || bytes.toString("ascii",8,12)!=="WEBP") throw new Error("ملف WebP غير صالح أو يتجاوز الحجم المسموح.");
     const path = `admin/${crypto.randomUUID()}.webp`;
     const { error } = await db.storage.from("studio-images").upload(path, bytes, { contentType:"image/webp", cacheControl:"31536000", upsert:false });
-    if (error) throw new Error("تعذر رفع الصورة إلى مساحة التخزين.");
+    if (error) throw new Error(`تعذر رفع الصورة إلى مساحة التخزين: ${error.message}`);
     const { data: asset } = db.storage.from("studio-images").getPublicUrl(path);
     return { url:asset.publicUrl, path };
   });
@@ -148,7 +148,7 @@ export const adminAddTrack = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error("تعذر إضافة العمل");
+    if (error) throw new Error(`تعذر إضافة العمل: ${error.message}`);
     return track;
   });
 
@@ -193,7 +193,7 @@ export const adminUpdateTrack = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .select("id")
       .maybeSingle();
-    if (error || !track) throw new Error("تعذر تحديث بيانات العمل");
+    if (error || !track) throw new Error(`تعذر تحديث بيانات العمل${error ? `: ${error.message}` : ""}`);
     if (data.mediaType === "audio" && previousTrack.video_path) await db.storage.from("track-videos").remove([previousTrack.video_path]);
     if (data.mediaType === "audio" && previousTrack.video_thumbnail_url) await cleanupImageIfUnused(db, previousTrack.video_thumbnail_url);
     if (previousTrack.cover_image_url !== (data.coverImageUrl || null)) await cleanupImageIfUnused(db, previousTrack.cover_image_url);
@@ -219,7 +219,7 @@ export const adminCreateTrackUpload = createServerFn({ method: "POST" })
     const { data: signed, error } = await db.storage
       .from("track-audio")
       .createSignedUploadUrl(path, { upsert: false });
-    if (error || !signed) throw new Error("تعذر تجهيز رفع الملف الصوتي");
+    if (error || !signed) throw new Error(`تعذر تجهيز رفع الملف الصوتي${error ? `: ${error.message}` : ""}`);
     return { path, token: signed.token };
   });
 
@@ -260,7 +260,7 @@ export const adminCreateTrackVideoUpload = createServerFn({ method: "POST" })
     if (trackError || !track) throw new Error("العمل غير موجود");
     const path = `${data.trackId}/${crypto.randomUUID()}.${data.extension}`;
     const { data: signed, error } = await db.storage.from("track-videos").createSignedUploadUrl(path, { upsert: false });
-    if (error || !signed) throw new Error("تعذر تجهيز رفع الفيديو");
+    if (error || !signed) throw new Error(`تعذر تجهيز رفع الفيديو${error ? `: ${error.message}` : ""}`);
     return { path, token: signed.token };
   });
 
@@ -506,7 +506,7 @@ export const adminAddHeroSlide = createServerFn({ method: "POST" })
       sort_order: data.sortOrder,
       is_active: data.isActive,
     }).select("id").single();
-    if (error || !row) throw new Error("تعذر إضافة الشريحة");
+    if (error || !row) throw new Error(`تعذر إضافة الشريحة${error ? `: ${error.message}` : ""}`);
     return { ok: true, id: row.id };
   });
 
@@ -530,7 +530,7 @@ export const adminUpdateHeroSlide = createServerFn({ method: "POST" })
       is_active: data.isActive,
       updated_at: new Date().toISOString(),
     }).eq("id", data.id).select("id").maybeSingle();
-    if (error || !row) throw new Error("تعذر تحديث الشريحة");
+    if (error || !row) throw new Error(`تعذر تحديث الشريحة${error ? `: ${error.message}` : ""}`);
     if(previous.image_url!==(data.imageUrl||null))await cleanupImageIfUnused(db,previous.image_url);
     if(previous.mobile_image_url!==(data.mobileImageUrl||null))await cleanupImageIfUnused(db,previous.mobile_image_url);
     return { ok: true };
